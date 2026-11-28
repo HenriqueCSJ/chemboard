@@ -16,11 +16,11 @@ ChemBoard is a browser whiteboard for chemistry instructors. Draw Lewis structur
 ## Show how bonds form
 
 <picture>
-  <source media="(prefers-reduced-motion: reduce)" srcset="docs/media/bond-formation-poster.png?v=close-up">
-  <img src="docs/media/bond-formation.gif?v=close-up" alt="Three close-up Lewis pen drags show the H–H stroke growing from the shared pair, the dotted attraction between Na⁺ and Cl⁻ appearing, and a metallic electron sea forming around sodium ions.">
+  <source media="(prefers-reduced-motion: reduce)" srcset="https://raw.githubusercontent.com/HenriqueCSJ/chemboard/bb17bfd41811890abeeeb7a31cc926336fc7592f/docs/media/bond-formation-poster.png">
+  <img src="https://raw.githubusercontent.com/HenriqueCSJ/chemboard/bb17bfd41811890abeeeb7a31cc926336fc7592f/docs/media/bond-formation.gif" alt="Three close-up Lewis pen drags show the H–H stroke growing from the shared pair, the dotted attraction between Na⁺ and Cl⁻ appearing, and a metallic electron sea forming around sodium ions.">
 </picture>
 
-*Press **L** for the Lewis pen. Drag one H electron onto the other H electron, or drag a Na electron onto Cl or a neighboring Na. [Open the full-size animation](https://henriquecsj.github.io/chemboard/docs/media/bond-formation.gif?v=close-up).*
+*Press **L** for the Lewis pen. Drag one H electron onto the other H electron, or drag a Na electron onto Cl or a neighboring Na. [Open the full-size animation](https://raw.githubusercontent.com/HenriqueCSJ/chemboard/bb17bfd41811890abeeeb7a31cc926336fc7592f/docs/media/bond-formation.gif).*
 
 ## Put a structure on the board
 

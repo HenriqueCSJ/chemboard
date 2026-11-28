@@ -9,11 +9,11 @@ Use a caneta de Lewis para construir uma estrutura diante da turma, abra um mode
 ## Formação de ligações
 
 <picture>
-  <source media="(prefers-reduced-motion: reduce)" srcset="media/bond-formation-poster.png?v=close-up">
-  <img src="media/bond-formation.gif?v=close-up" alt="Em três demonstrações em close, o traço H–H cresce a partir do par compartilhado, aparece a atração pontilhada entre Na⁺ e Cl⁻, e um mar de elétrons se forma ao redor dos íons de sódio.">
+  <source media="(prefers-reduced-motion: reduce)" srcset="https://raw.githubusercontent.com/HenriqueCSJ/chemboard/bb17bfd41811890abeeeb7a31cc926336fc7592f/docs/media/bond-formation-poster.png">
+  <img src="https://raw.githubusercontent.com/HenriqueCSJ/chemboard/bb17bfd41811890abeeeb7a31cc926336fc7592f/docs/media/bond-formation.gif" alt="Em três demonstrações em close, o traço H–H cresce a partir do par compartilhado, aparece a atração pontilhada entre Na⁺ e Cl⁻, e um mar de elétrons se forma ao redor dos íons de sódio.">
 </picture>
 
-*Pressione **L** para usar a caneta química. Arraste o elétron de um H até o elétron do outro H, ou arraste o elétron de Na até Cl ou outro Na. [Abrir a animação em tamanho original](https://henriquecsj.github.io/chemboard/docs/media/bond-formation.gif?v=close-up).*
+*Pressione **L** para usar a caneta química. Arraste o elétron de um H até o elétron do outro H, ou arraste o elétron de Na até Cl ou outro Na. [Abrir a animação em tamanho original](https://raw.githubusercontent.com/HenriqueCSJ/chemboard/bb17bfd41811890abeeeb7a31cc926336fc7592f/docs/media/bond-formation.gif).*
 
 ## Comece com uma estrutura de Lewis
 
