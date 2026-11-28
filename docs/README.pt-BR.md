@@ -34,10 +34,10 @@ Com **Selecionar e mover**, arraste um par isolado ao redor de seu átomo. Na **
 
 <picture>
   <source media="(prefers-reduced-motion: reduce)" srcset="media/bond-formation-poster.png">
-  <img src="media/bond-formation.gif" alt="Dois átomos de hidrogênio se aproximam e compartilham um par de elétrons, representado depois pelo traço H–H. O sódio transfere um elétron ao cloro e então os íons Na⁺ e Cl⁻ se atraem. No modelo metálico, elétrons deslocalizados se movem entre cátions de sódio.">
+  <img src="media/bond-formation.gif" alt="O cursor arrasta um elétron de H sobre o elétron de outro H para formar um par compartilhado, transfere um elétron de Na para Cl e arrasta elétrons entre átomos de sódio para formar um mar de elétrons.">
 </picture>
 
-*No H₂, o traço representa o par de elétrons compartilhado. No modelo iônico, a transferência de elétron completa o octeto do cloro e, em seguida, os íons Na⁺ e Cl⁻ se atraem. No sódio sólido, os elétrons de valência ficam deslocalizados entre os cátions.*
+*Com a caneta química (**L**), arraste o elétron de um H até o elétron do outro H para compartilhar o par. Arraste o elétron do Na até o Cl para transferi-lo ou até outro Na para formar um mar de elétrons.*
 
 ## Desenhe cadeias carbônicas e adicione hidrogênios
 

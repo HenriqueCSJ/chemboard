@@ -6294,7 +6294,7 @@ function transferElectron(A, gidx, B, dropAng){
   return `${A.el} perdeu 1 e⁻ → ${A.el}${toSup(qa)}; ${B.el} ganhou 1 e⁻ → ${B.el}${toSup(qb)}`;
 }
 function hasCovalentLink(a, g){ return (g.adj.get(a.id) || []).some(n => n.bond.k === 'cov' || n.bond.k === 'dat'); }
-function shareElectrons(A, ga, B, gb){
+function shareElectrons(A, ga, B, gb, drop){
   const ea = A.e[ga], eb = B.e[gb];
   if (!ea || !eb || ea.n !== 1 || eb.n !== 1) return '';
   const angA = ea.a, angB = eb.a;
@@ -6304,7 +6304,7 @@ function shareElectrons(A, ga, B, gb){
   if (bond && bond.k === 'cov' && bond.o < 3){ from = bond.o; bond.o++; msg = ['', '', 'Segundo par compartilhado: ligação dupla', 'Terceiro par compartilhado: ligação tripla'][bond.o]; }
   else if (!bond){ bond = addObj({t: 'bond', a: A.id, b: B.id, o: 1, k: 'cov'}); msg = 'Par compartilhado: ligação covalente'; }
   else return '';
-  animateShare(A, angA, B, angB, bond, from);
+  animateShare(A, angA, B, angB, bond, from, drop);
   const d = deltaEN(A.el, B.el);
   if (d != null && d >= 0.4 && msg.includes('covalente')) msg += ` polar (ΔEN = ${ptNum(d)})`;
   return msg;
@@ -8191,17 +8191,18 @@ function animK(map, id){
   if (k >= 1){ map.delete(id); return 1; }
   return Math.max(0, k);
 }
-function animateShare(A, angA, B, angB, bond, from){
+function animateShare(A, angA, B, angB, bond, from, drop){
   const ga = atomGeom(A), gb = atomGeom(B);
   const E = bondEnds(A, B);
   const mx = (E.x1 + E.x2) / 2, my = (E.y1 + E.y2) / 2;
   const nx = -Math.sin(E.ang), ny = Math.cos(E.ang), gap = ga.gap / 2;
-  const dur = animDur(800);
+  const dur = animDur(drop ? 440 : 800);
   S.anims.push({type: 'share', t0: now(), dur,
-    a: [A.x + ga.rxE * Math.cos(angA), A.y + ga.ryE * Math.sin(angA)], b: [B.x + gb.rxE * Math.cos(angB), B.y + gb.ryE * Math.sin(angB)],
+    a: drop ? [drop.x, drop.y] : [A.x + ga.rxE * Math.cos(angA), A.y + ga.ryE * Math.sin(angA)],
+    b: [B.x + gb.rxE * Math.cos(angB), B.y + gb.ryE * Math.sin(angB)],
     ta: [mx + nx * gap, my + ny * gap], tb: [mx - nx * gap, my - ny * gap], ca: electronColor(A), cb: electronColor(B), r: ga.dot,
     ka: markMaps(buildGraph()).get(A.id) ?? 0, kb: markMaps(buildGraph()).get(B.id) ?? 0});
-  fadeInBond(bond, dur * 0.85, animDur(400), from);
+  fadeInBond(bond, drop ? dur : dur * 0.85, drop ? 1 : animDur(400), from);
 }
 function animateTransfer(from, to, fromAng, toAng){
   const gf = atomGeom(from), gt = atomGeom(to);
@@ -9795,9 +9796,9 @@ function upLewis(p, q, e){
       if (!p.action) return;
       pushUndo();
       let msg = '';
-      if (p.action === 'metal'){ const sea = makeMetallic([A, p.target]); msg = sea ? metallicMessage(sea) : ''; }
+      if (p.action === 'metal'){ const sea = makeMetallic([A, p.target], true, p); msg = sea ? metallicMessage(sea) : ''; }
       else if (p.action === 'dative') msg = makeDative(A, p.gidx, p.target);
-      else if (p.action === 'share') msg = shareElectrons(A, p.gidx, p.target, p.tgroup);
+      else if (p.action === 'share') msg = shareElectrons(A, p.gidx, p.target, p.tgroup, q);
       else if (p.action === 'transfer') msg = transferElectron(A, p.gidx, p.target, Math.atan2((q.y - p.target.y) / atomGeom(p.target).ryE, (q.x - p.target.x) / atomGeom(p.target).rxE));
       else if (p.action === 'ionize') msg = ionizeElectron(A, p.gidx, q.x, q.y);
       else if (p.action === 'move'){ const G = atomGeom(A); moveElectronGroup(A, p.gidx, Math.atan2((q.y - A.y) / G.ryE, (q.x - A.x) / G.rxE)); }
@@ -18170,7 +18171,7 @@ function seaOf(atomId){ return objs().find(o => isSea(o) && o.ids.includes(atomI
 function seaAtomSet(list){ const s = new Set(); for (const o of list || objs()) if (isSea(o)) for (const id of o.ids) s.add(id); return s; }
 
 /* junta átomos metálicos num mar de elétrons (cria, amplia ou funde mares) */
-function makeMetallic(atoms, animate = true){
+function makeMetallic(atoms, animate = true, drag){
   atoms = atoms.filter(a => a && a.t === 'atom' && isMetal(a.el));
   const seas = [...new Set(atoms.map(a => seaOf(a.id)).filter(Boolean))];
   if (!atoms.length || atoms.some(isLocked) || seas.some(o => isLocked(o) || o.ids.some(id => isLocked(getObj(id))))) return null;
@@ -18185,9 +18186,13 @@ function makeMetallic(atoms, animate = true){
     // os elétrons de valência vão para o mar: o átomo vira cátion
     if (animate){
       const G = atomGeom(a);
-      for (const grp of a.e || []) for (let i = 0; i < grp.n; i++)
-        S.anims.push({type: 'fly', t0: now() + k * 60, dur: animDur(900), x1: a.x + G.rxE * Math.cos(grp.a) + 30 * Math.cos(grp.a + i), y1: a.y + G.ryE * Math.sin(grp.a) + 30 * Math.sin(grp.a + i),
-          dx: -G.rxE * Math.cos(grp.a), dy: -G.ryE * Math.sin(grp.a), color: resolveColor(sea.c || 'p1')});
+      for (const [index, grp] of (a.e || []).entries()){
+        if (drag?.atom === a && drag.gidx === index) continue;
+        for (let i = 0; i < grp.n; i++){
+          S.anims.push({type: 'fly', t0: now() + k * 60, dur: animDur(900), x1: a.x + G.rxE * Math.cos(grp.a) + 30 * Math.cos(grp.a + i), y1: a.y + G.ryE * Math.sin(grp.a) + 30 * Math.sin(grp.a + i),
+            dx: -G.rxE * Math.cos(grp.a), dy: -G.ryE * Math.sin(grp.a), color: resolveColor(sea.c || 'p1')});
+        }
+      }
       chargePop(a, animDur(500) + k * 60);
     }
     a.e = [];

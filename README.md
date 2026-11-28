@@ -41,10 +41,10 @@ Drag a lone pair with **Select** to move it around its atom. With the **Lewis pe
 
 <picture>
   <source media="(prefers-reduced-motion: reduce)" srcset="docs/media/bond-formation-poster.png">
-  <img src="docs/media/bond-formation.gif" alt="Two hydrogen atoms approach and share an electron pair that becomes an H–H bond line. Sodium transfers an electron to chlorine, then Na⁺ and Cl⁻ draw together. Delocalized electrons move among sodium cations in the metallic model.">
+  <img src="docs/media/bond-formation.gif" alt="The pointer drags one hydrogen electron onto another to form a shared pair, pulls sodium’s electron onto chlorine to form Na⁺ and Cl⁻, then drags electrons between sodium atoms to build a shared electron sea.">
 </picture>
 
-*In H₂, one bond line represents the shared electron pair. In the ionic model, electron transfer completes chlorine’s octet, then Na⁺ and Cl⁻ attract. In solid sodium, valence electrons are delocalized among the cations.*
+*With the Lewis pen (**L**), drag one hydrogen electron onto the other hydrogen’s electron to share a pair. Drag Na’s electron onto Cl to transfer it, or onto another Na to start a shared electron sea.*
 
 ## Draw carbon chains and add hydrogens
 
