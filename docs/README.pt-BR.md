@@ -6,12 +6,14 @@ Use a caneta de Lewis para construir uma estrutura diante da turma, abra um mode
 
 **[Abrir ChemBoard ↗](https://henriquecsj.github.io/chemboard/)** · [Aulas de exemplo](#aulas-de-exemplo) · [IC677](#aulas-de-ic677) · [English README](../README.md)
 
+## Formação de ligações
+
 <picture>
-  <source media="(prefers-reduced-motion: reduce)" srcset="media/reaction-playback-poster.webp">
-  <img src="media/reaction-playback.webp" alt="Em um passo da aula no ChemBoard, os átomos dos reagentes se movem e formam dióxido de carbono e água.">
+  <source media="(prefers-reduced-motion: reduce)" srcset="media/bond-formation-poster.png?v=close-up">
+  <img src="media/bond-formation.gif?v=close-up" alt="Em três demonstrações em close, o traço H–H cresce a partir do par compartilhado, aparece a atração pontilhada entre Na⁺ e Cl⁻, e um mar de elétrons se forma ao redor dos íons de sódio.">
 </picture>
 
-*Um passo no painel de combustão do metano. [Reproduzir a gravação com controles](https://henriquecsj.github.io/chemboard/docs/media/reaction-playback.mp4).*
+*Pressione **L** para usar a caneta química. Arraste o elétron de um H até o elétron do outro H, ou arraste o elétron de Na até Cl ou outro Na. [Abrir a animação em tamanho original](https://henriquecsj.github.io/chemboard/docs/media/bond-formation.gif?v=close-up).*
 
 ## Comece com uma estrutura de Lewis
 
@@ -29,15 +31,6 @@ Use a caneta de Lewis para construir uma estrutura diante da turma, abra um mode
 Com **Selecionar e mover** ou a **Caneta química**, arraste o rótulo de uma carga formal ou parcial para reposicioná-lo. O rótulo acompanha o átomo ao mover ou girar a estrutura. Dê um duplo clique no rótulo para restaurar o posicionamento automático.
 
 Com **Selecionar e mover**, arraste um par isolado ao redor de seu átomo. Na **Caneta química**, segure **Shift** antes de começar a arrastar o par para apenas reposicioná-lo. Use **Desfazer** para reverter o ajuste.
-
-## Formação de ligações
-
-<picture>
-  <source media="(prefers-reduced-motion: reduce)" srcset="media/bond-formation-poster.png">
-  <img src="media/bond-formation.gif" alt="O cursor arrasta um elétron de H sobre o elétron de outro H para formar um par compartilhado, transfere um elétron de Na para Cl e arrasta elétrons entre átomos de sódio para formar um mar de elétrons.">
-</picture>
-
-*Com a caneta química (**L**), arraste o elétron de um H até o elétron do outro H para compartilhar o par. Arraste o elétron do Na até o Cl para transferi-lo ou até outro Na para formar um mar de elétrons.*
 
 ## Desenhe cadeias carbônicas e adicione hidrogênios
 
@@ -92,6 +85,13 @@ Abra **Menu → Aulas prontas** e escolha uma aula. As páginas entram depois da
 | **Interações intermoleculares** · 9 páginas | Compare os modelos de sólido, líquido e gás e avance para os exemplos de cada interação. | [Baixar JSON](https://henriquecsj.github.io/chemboard/examples/intermolecular-interactions.json) |
 | **O risco a lápis · Bohr–Rydberg** · 7 cenas | Investigue por que a marca de 550 nm cai entre duas linhas de Balmer. A atividade complementar inclui um gráfico interativo da série e problemas resolvidos de energia do fóton e deposição de cobre. | [Roteiro](../examples/bohr-rydberg.chemboard) · **Aulas prontas** |
 | **Cenas: exemplos** · 5 páginas | Acompanhe a transformação da equação de Arrhenius, o traçado de uma reação ácido–base de Lewis e um gráfico de Maxwell–Boltzmann cujos valores respondem ao controle deslizante. | [Baixar JSON](../examples/scene-examples.json) |
+
+<picture>
+  <source media="(prefers-reduced-motion: reduce)" srcset="media/reaction-playback-poster.webp">
+  <img src="media/reaction-playback.webp" alt="Em um passo da aula no ChemBoard, os átomos dos reagentes se movem e formam dióxido de carbono e água.">
+</picture>
+
+*Um passo no painel de combustão do metano. [Reproduzir a gravação com controles](https://henriquecsj.github.io/chemboard/docs/media/reaction-playback.mp4).*
 
 ![Página de interações intermoleculares com três modelos de partículas e uma tabela comparando os estados físicos.](images/intermolecular-lesson.png)
 

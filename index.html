@@ -7291,6 +7291,7 @@ function drawBond(c, bond, g, marks){
   const style = S.settings.lewis.bondStyle;
   const an = S.bAnim.get(bond.id);
   const bk = animK(S.bAnim, bond.id), ga0 = c.globalAlpha;
+  const growStroke = an?.growStroke && style === 'line' && bond.k === 'cov' && bond.o === 1 && !bond.wd;
   // ordem aumentando (simples → dupla → tripla): a ligação antiga continua visível e a nova surge por cima
   if (an && an.from && bond.k === 'cov' && bk < 1){
     S._glowing = true;
@@ -7302,11 +7303,11 @@ function drawBond(c, bond, g, marks){
   } else {
     if (bk <= 0) return;
     if (bk < 1) S._glowing = true;
-    drawBondBody(bk);
+    drawBondBody(growStroke ? 1 : bk, growStroke ? anEase(bk) : 1);
   }
   afterBondBody();
   return;
-  function drawBondBody(alpha){
+  function drawBondBody(alpha, strokeProgress = 1){
   c.save();
   c.globalAlpha = alpha * ga0;
   const bk = alpha * ga0;
@@ -7355,7 +7356,11 @@ function drawBond(c, bond, g, marks){
   } else {
     const skelBoth = sk && sk.c.has(a.id) && sk.c.has(b.id);
     if (bond.o === 1 && bond.wd && !bond._part && !arDisp) wedge(bond.wd);
-    else if (bond.o === 1 || arDisp) seg(0);
+    else if (bond.o === 1 || arDisp){
+      const inset = (1 - strokeProgress) / 2;
+      seg(0, lerp(E.x1, E.x2, inset), lerp(E.y1, E.y2, inset),
+        lerp(E.x2, E.x1, inset), lerp(E.y2, E.y1, inset));
+    }
     else if (bond.o === 2 && skelBoth && ringInnerSide(bond)){
       // anel em esqueleto: traço no eixo e o segundo traço, mais curto, para dentro do anel
       const R = ringInnerSide(bond);
@@ -8122,12 +8127,12 @@ function composeFrame(){
 
 function drawAnims(c){
   const t = now();
-  S.anims = S.anims.filter(an => t - an.t0 < an.dur + 400);
+  S.anims = S.anims.filter(an => t - an.t0 < an.dur + (an.hold || 0) + 400);
   for (const an of S.anims){
     const k = clamp((t - an.t0) / an.dur, 0, 1);
     const e = k < 0.5 ? 2 * k * k : 1 - Math.pow(-2 * k + 2, 2) / 2;
     if (an.type === 'share'){
-      if (k >= 1) continue;
+      if (t - an.t0 >= an.dur + (an.hold || 0)) continue;
       c.save();
       const ease = 1 - Math.pow(1 - k, 3);
       const pa = [lerp(an.a[0], an.ta[0], ease), lerp(an.a[1], an.ta[1], ease)], pb = [lerp(an.b[0], an.tb[0], ease), lerp(an.b[1], an.tb[1], ease)];
@@ -8184,7 +8189,10 @@ function drawAnims(c){
 S.qAnim = new Map(); S.bAnim = new Map();
 const animDur = ms => ms * (S.settings.lewis.slowAnim ? 2 : 1);
 function chargePop(atom, delay = 0){ if (atom) S.qAnim.set(atom.id, {t0: now() + delay, dur: animDur(650)}); S.dirty = true; }
-function fadeInBond(bond, delay = 0, dur, from){ if (bond) S.bAnim.set(bond.id, {t0: now() + delay, dur: dur || animDur(450), from: from || 0}); S.dirty = true; }
+function fadeInBond(bond, delay = 0, dur, from, growStroke = false){
+  if (bond) S.bAnim.set(bond.id, {t0: now() + delay, dur: dur || animDur(450), from: from || 0, growStroke});
+  S.dirty = true;
+}
 function animK(map, id){
   const an = map.get(id); if (!an) return 1;
   const k = (now() - an.t0) / an.dur;
@@ -8197,12 +8205,14 @@ function animateShare(A, angA, B, angB, bond, from, drop){
   const mx = (E.x1 + E.x2) / 2, my = (E.y1 + E.y2) / 2;
   const nx = -Math.sin(E.ang), ny = Math.cos(E.ang), gap = ga.gap / 2;
   const dur = animDur(drop ? 440 : 800);
-  S.anims.push({type: 'share', t0: now(), dur,
+  const growStroke = !!drop && !from && S.settings.lewis.bondStyle === 'line';
+  const hold = growStroke ? animDur(220) : 0;
+  S.anims.push({type: 'share', t0: now(), dur, hold,
     a: drop ? [drop.x, drop.y] : [A.x + ga.rxE * Math.cos(angA), A.y + ga.ryE * Math.sin(angA)],
     b: [B.x + gb.rxE * Math.cos(angB), B.y + gb.ryE * Math.sin(angB)],
     ta: [mx + nx * gap, my + ny * gap], tb: [mx - nx * gap, my - ny * gap], ca: electronColor(A), cb: electronColor(B), r: ga.dot,
     ka: markMaps(buildGraph()).get(A.id) ?? 0, kb: markMaps(buildGraph()).get(B.id) ?? 0});
-  fadeInBond(bond, drop ? dur : dur * 0.85, drop ? 1 : animDur(400), from);
+  fadeInBond(bond, drop ? dur + hold : dur * 0.85, growStroke ? animDur(340) : drop ? 1 : animDur(400), from, growStroke);
 }
 function animateTransfer(from, to, fromAng, toAng){
   const gf = atomGeom(from), gt = atomGeom(to);
@@ -10240,7 +10250,7 @@ function drawOverlaysWorld(c, g){
         c.fillStyle = withAlpha(acc, 0.18); c.strokeStyle = withAlpha(acc, 0.6); c.lineWidth = 1.5 / s;
         c.beginPath(); c.arc(ex, ey, G.gap * 0.95, 0, TAU); c.fill(); c.stroke();
       }
-    } else if (hv.type === 'bond'){
+    } else if (hv.type === 'bond' && !S.bAnim.has(hv.bond.id)){
       const a = getObj(hv.bond.a), b = getObj(hv.bond.b);
       if (a && b){ const E = bondEnds(a, b); c.strokeStyle = withAlpha(acc, 0.3); c.lineWidth = 10 / s; c.lineCap = 'round';
         c.beginPath(); c.moveTo(E.x1, E.y1); c.lineTo(E.x2, E.y2); c.stroke(); }

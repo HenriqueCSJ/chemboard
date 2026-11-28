@@ -13,12 +13,14 @@
 
 ChemBoard is a browser whiteboard for chemistry instructors. Draw Lewis structures as you explain them, open 3D models to discuss geometry, and guide the class through saved panels. No account or installation is required.
 
+## Show how bonds form
+
 <picture>
-  <source media="(prefers-reduced-motion: reduce)" srcset="docs/media/reaction-playback-poster.webp">
-  <img src="docs/media/reaction-playback.webp" alt="During a ChemBoard presentation, the atoms in methane and oxygen move into carbon dioxide and water as the teacher advances a step.">
+  <source media="(prefers-reduced-motion: reduce)" srcset="docs/media/bond-formation-poster.png?v=close-up">
+  <img src="docs/media/bond-formation.gif?v=close-up" alt="Three close-up Lewis pen drags show the H–H stroke growing from the shared pair, the dotted attraction between Na⁺ and Cl⁻ appearing, and a metallic electron sea forming around sodium ions.">
 </picture>
 
-*One step in the methane combustion panel. The original reactants fade as the products form. [Play the recording with controls](https://henriquecsj.github.io/chemboard/docs/media/reaction-playback.mp4).*
+*Press **L** for the Lewis pen. Drag one H electron onto the other H electron, or drag a Na electron onto Cl or a neighboring Na. [Open the full-size animation](https://henriquecsj.github.io/chemboard/docs/media/bond-formation.gif?v=close-up).*
 
 ## Put a structure on the board
 
@@ -36,15 +38,6 @@ ChemBoard is a browser whiteboard for chemistry instructors. Draw Lewis structur
 With **Select** or the **Lewis pen**, drag a formal or partial charge label to reposition it. The label follows its atom when you move or rotate the structure. Double-click the label to restore automatic placement.
 
 Drag a lone pair with **Select** to move it around its atom. With the **Lewis pen**, hold **Shift** before you start dragging the pair to move it without a chemistry action. Use **Undo** to reverse the placement.
-
-## Show how bonds form
-
-<picture>
-  <source media="(prefers-reduced-motion: reduce)" srcset="docs/media/bond-formation-poster.png">
-  <img src="docs/media/bond-formation.gif" alt="The pointer drags one hydrogen electron onto another to form a shared pair, pulls sodium’s electron onto chlorine to form Na⁺ and Cl⁻, then drags electrons between sodium atoms to build a shared electron sea.">
-</picture>
-
-*With the Lewis pen (**L**), drag one hydrogen electron onto the other hydrogen’s electron to share a pair. Drag Na’s electron onto Cl to transfer it, or onto another Na to start a shared electron sea.*
 
 ## Draw carbon chains and add hydrogens
 
@@ -102,6 +95,13 @@ Open **Menu → Ready-made lectures** (**Aulas prontas**) and insert a lecture a
 | **Intermolecular interactions** · 9 pages | Start with the moving solid, liquid, and gas models. Advance to compare ion–dipole, dipole–dipole, induced-dipole, London dispersion, and hydrogen-bonding examples. | [Download JSON](https://henriquecsj.github.io/chemboard/examples/intermolecular-interactions.json) |
 | **O risco a lápis · Bohr–Rydberg** · 7 scenes | Ask why 550 nm sits between two Balmer lines. The spectrum, pencil mark, and energy caliper carry across scenes. The related activity adds a draggable Balmer graph and worked problems on photon energy and copper deposition. | [Scene source](examples/bohr-rydberg.chemboard) · **Ready-made lectures** |
 | **Cenas: exemplos** · 5 pages | Watch Arrhenius equations transform, trace a Lewis acid–base reaction, and vary a Maxwell–Boltzmann graph whose labels update live. | [Download JSON](examples/scene-examples.json) · **Ready-made lectures** |
+
+<picture>
+  <source media="(prefers-reduced-motion: reduce)" srcset="docs/media/reaction-playback-poster.webp">
+  <img src="docs/media/reaction-playback.webp" alt="During a ChemBoard presentation, the atoms in methane and oxygen move into carbon dioxide and water as the teacher advances a step.">
+</picture>
+
+*One step in the methane combustion panel. The original reactants fade as the products form. [Play the recording with controls](https://henriquecsj.github.io/chemboard/docs/media/reaction-playback.mp4).*
 
 ![The first page of the intermolecular interactions lecture, with moving particle models above a comparison table.](docs/images/intermolecular-lesson.png)
 
