@@ -5,26 +5,23 @@ A page script turns a ChemBoard page into an animated slide. It is a short text 
 Applying a script creates ordinary board objects that you can move, edit and draw over. Applying it again rebuilds only what the previous script created. A script error names its line and leaves the page as it was.
 
 ```text
-# Lines starting with # are comments.
-frame 2400 1350
-text title "Arrhenius equation" at 140 110 size 84 bold
-equation e1 "k = A\,e^{-E_a/RT}" center 1200 560 size 150
-equation e2 "\ln k = \ln A - \frac{E_a}{RT}" over e1 size 150
-text note "activation energy" center 1200 900 size 48 color orange
+page "Arrhenius equation"
+equation e1 "k = A\,\mathrm{e}^{-\frac{E_a}{RT}}" center 1200 650 size 144
+equation e2 "\ln(k) = \ln\left(A\,\mathrm{e}^{-\frac{E_a}{RT}}\right)" over e1 size 144
+equation e3 "\ln(k) = \ln(A) + \ln\left(\mathrm{e}^{-\frac{E_a}{RT}}\right)" over e1 size 144
+equation e4 "\ln k = \ln A - \frac{E_a}{RT}" over e1 size 144
 
-write title
-step
+step "Write the Arrhenius equation"
 write e1
-step
-indicate e1 "E_a" color orange
-with appear note from below
-step
-disappear note
-transform e1 into e2
-step
-surround e2 "\frac{E_a}{RT}" color blue
-step
-transform e2 into e1
+step "Apply ln to both sides"
+rewrite e1 into e2
+step "Split the product"
+rewrite e2 into e3
+step "Cancel ln and the base e"
+strike e3 "\ln" 3 keep color orange
+with strike e3 "\mathrm{e}" keep color orange
+step "Bring down the exponent"
+rewrite e3 into e4
 ```
 
 Every instruction has an English and a Portuguese form, and the two can be mixed. Names start with a letter and contain no spaces or dots. Numbers accept a decimal comma or point (`1,5` or `1.5`), so separate list items with a comma followed by a space.
@@ -85,12 +82,14 @@ An object without a position goes below the previous one. Colors are `blue`, `re
 | `disappear a to above` | `some a para cima` | Fades out. |
 | `erase a` and `shrink a` | `apaga a` and `encolhe a` | The reverse of `write` and of `grow`. |
 | `transform a into b` | `transforma a em b` | Matching glyphs and strokes travel to their new place, and the rest fades out and in. `a` leaves the scene. On a later step, `transform b into a` brings the same named object back. |
+| `rewrite a into b` | `reescreve a em b` | For equations. Erases old notation, moves shared terms, then writes new notation. Give an ambiguous term the same `\term{name}{...}` tag in both equations to pair it explicitly. |
 | `copy a into b` | `copia a em b` | The same transformation, keeping `a`. |
 | `react h2, o2 into w1, w2` | `reage h2, o2 em w1, w2` | For molecules. Every atom travels from the reactants to the products, bonds break and form, and the reactants stay dimmed. Add `out` (`some`) to remove them. Draw every atom on both sides, and put this line first in its step. |
 | `indicate a "part" color orange` | `destaca a "trecho" cor laranja` | Pulses and changes color for a moment. Without a part, the whole object. |
 | `flash a` and `wiggle a` | `pisca a` and `balanca a` | Other ways of calling attention. |
 | `surround a "part" keep oval` | `contorna a "trecho" fica oval` | Draws a box around the object or part and removes it. `keep` leaves it, and `oval` changes the shape. |
 | `underline a "part" keep` | `sublinha a "trecho" fica` | Draws a line under the object or part. |
+| `strike a "part" 2 keep` | `risca a "trecho" 2 fica` | Draws a cancellation slash through the second occurrence. Omit the number to strike every occurrence. `keep` leaves the slash attached while the object remains visible. |
 | `color a "part" red` | `cor a "trecho" vermelho` | Changes the color for the rest of the page. |
 | `move a to X Y` or `move a by DX DY scale 0.8` | `move a para X Y` or `move a por DX DY escala 0,8` | Moves the center to a point, or by an offset. `scale a 1.5` and `rotate a 30` also work alone. |
 | `count n to 1200` | `conta n ate 1200` | The first number in text `n` counts up or down to the value. `from 0` and `decimals 2` are optional. |

@@ -20700,10 +20700,11 @@ function formulaTerms(o){
     ({id, label, explicit, x, y, w, h, cx, cy, baselineX, baselineY}));
 }
 const FORMULA_MOTION_CACHE = new Map();
-function formulaMotionPlan(from, to, pairs){
+const FORMULA_REWRITE_ERASE = 0.22;
+function formulaMotionPlan(from, to, pairs, staged){
   // Value keys catch in-place edits; the layout epoch catches font changes.
   const signature = o => [o.s, o.x, o.y, o.fs, o.bold, o.font, o.math, o.chem, o.turn, o.c];
-  const key = JSON.stringify([LAYOUT_EPOCH, signature(from), signature(to), pairs]);
+  const key = JSON.stringify([LAYOUT_EPOCH, signature(from), signature(to), pairs, staged]);
   if (FORMULA_MOTION_CACHE.has(key)) return FORMULA_MOTION_CACHE.get(key);
   const A = formulaParts(from), B = formulaParts(to), aById = new Map(A.map(q => [q.id, q])), bById = new Map(B.map(q => [q.id, q]));
   const requested = [...(Array.isArray(pairs) ? pairs : []),
@@ -20722,8 +20723,10 @@ function formulaMotionPlan(from, to, pairs){
   // use their nearest occurrence as a deterministic fallback.
   for (const a of A.filter(q => !q.explicit)){
     if (overlaps(a, usedA)) continue;
+    // Rewriting a group draws its scalable delimiters around the new contents.
+    if (staged && a.label.startsWith('delimiter:')) continue;
     const candidates = B.filter(b => !b.explicit && !!a.scaffold === !!b.scaffold && a.label === b.label && !overlaps(b, usedB));
-    candidates.sort((b, d) => Math.hypot(b.cx - a.cx, b.cy - a.cy) - Math.hypot(d.cx - a.cx, d.cy - a.cy));
+    if (!staged) candidates.sort((b, d) => Math.hypot(b.cx - a.cx, b.cy - a.cy) - Math.hypot(d.cx - a.cx, d.cy - a.cy));
     add(a, candidates[0]);
   }
   const remainder = (parts, used) => {
@@ -20751,15 +20754,22 @@ function formulaMotionPlan(from, to, pairs){
   FORMULA_MOTION_CACHE.set(key, plan);
   return plan;
 }
-function drawFormulaTransition(c, from, to, k, pairs){
+function drawFormulaTransition(c, from, to, k, pairs, staged){
   k = clamp(Number(k) || 0, 0, 1);
   if (k === 0){ drawText(c, from); return; }
   if (k === 1){ drawText(c, to); return; }
-  const plan = formulaMotionPlan(from, to, pairs);
+  const plan = formulaMotionPlan(from, to, pairs, staged);
+  const eraseEnd = plan.exits.length ? FORMULA_REWRITE_ERASE : 0;
+  const writeStart = plan.enters.length ? (plan.exits.length ? 0.66 : 0.54) : 1;
+  const phase = (start, end) => fxSmooth(clamp((k - start) / (end - start), 0, 1));
+  const erase = staged ? (eraseEnd ? phase(0, eraseEnd) : 1) : k;
+  const move = staged ? phase(eraseEnd, writeStart) : k;
+  const write = staged ? (writeStart < 1 ? phase(writeStart, 1) : 0) : k;
   // Complementary local clips replace ink progressively without animated alpha
   // or a midpoint replacement. Padding covers italic overhang and chalk shadows.
-  const paint = (part, ref, x, y, angle, width, height, side) => {
-    const b = part.b, pad = Math.max(3, ref.fs * 0.18), span = width + 2 * pad, cut = -width / 2 - pad + span * k;
+  const paint = (part, ref, x, y, angle, width, height, side, progress = move) => {
+    if ((side === 'enter' && progress === 0) || (side === 'exit' && progress === 1)) return;
+    const b = part.b, pad = Math.max(3, ref.fs * 0.18), span = width + 2 * pad, cut = -width / 2 - pad + span * progress;
     c.save(); const skip = c._formulaSkip; c._formulaSkip = null;
     try {
       c.fillStyle = resolveColor(ref.c); c.textAlign = 'left'; c.textBaseline = 'alphabetic';
@@ -20767,7 +20777,7 @@ function drawFormulaTransition(c, from, to, k, pairs){
       c.translate(x, y); c.rotate(angle);
       if (side !== 'full'){
         c.beginPath(); c.rect(side === 'enter' ? -width / 2 - pad : cut, -height / 2 - pad,
-          side === 'enter' ? span * k : span * (1 - k), height + 2 * pad); c.clip();
+          side === 'enter' ? span * progress : span * (1 - progress), height + 2 * pad); c.clip();
       }
       c.scale(width / Math.max(0.001, b.w), height / Math.max(0.001, b.a + b.d));
       b.draw(c, -b.w / 2, (b.a - b.d) / 2);
@@ -20790,19 +20800,19 @@ function drawFormulaTransition(c, from, to, k, pairs){
   };
   residual(from, plan.layoutA, plan.skipA, false); residual(to, plan.layoutB, plan.skipB, true);
   for (const m of plan.matched){
-    const {a, b, dx, dy, distance, da} = m, arc = m.arc * Math.sin(Math.PI * k);
-    const x = a.cx + dx * k - dy / (distance || 1) * arc, y = a.cy + dy * k + dx / (distance || 1) * arc;
-    const width = a.b.w + (b.b.w - a.b.w) * k, height = a.b.a + a.b.d + (b.b.a + b.b.d - a.b.a - a.b.d) * k;
+    const {a, b, dx, dy, distance, da} = m, arc = m.arc * Math.sin(Math.PI * move);
+    const x = a.cx + dx * move - dy / (distance || 1) * arc, y = a.cy + dy * move + dx / (distance || 1) * arc;
+    const width = lerp(a.b.w, b.b.w, move), height = lerp(a.b.a + a.b.d, b.b.a + b.b.d, move), angle = a.angle + da * move;
     if (a.b.motionInk && a.b.motionInk === b.b.motionInk && from.c === to.c){
       // Identical ink is painted exactly once and remains fully opaque.
-      paint(a, from, x, y, a.angle + da * k, width, height, 'full');
+      paint(a, from, x, y, angle, width, height, 'full');
     } else {
-      paint(a, from, x, y, a.angle + da * k, width, height, 'exit');
-      paint(b, to, x, y, a.angle + da * k, width, height, 'enter');
+      paint(a, from, x, y, angle, width, height, 'exit');
+      paint(b, to, x, y, angle, width, height, 'enter');
     }
   }
-  for (const a of plan.exits) paint(a, from, a.cx, a.cy, a.angle, a.b.w, a.b.a + a.b.d, 'exit');
-  for (const b of plan.enters) paint(b, to, b.cx, b.cy, b.angle, b.b.w, b.b.a + b.b.d, 'enter');
+  for (const a of plan.exits) paint(a, from, a.cx, a.cy, a.angle, a.b.w, a.b.a + a.b.d, 'exit', erase);
+  for (const b of plan.enters) paint(b, to, b.cx, b.cy, b.angle, b.b.w, b.b.a + b.b.d, 'enter', write);
 }
 
 function insertEquation(at){
@@ -27886,7 +27896,7 @@ function buildLectureAnim(){
        o.fxOut {k, t, d, …}: como sai no passo de o.stOut: 'fade' (dir = para onde vai), 'erase' (o contrário
                de 'draw'), 'shrink', 'tf' (vira outro objeto)
        o.fxDo  [{at: [parada, passo], k, t, d, …}]: o que acontece com ele nos outros passos
-               'ind' destaca (pulsa e muda de cor) · 'wig' balança · 'flash' · 'circ' contorna · 'under' sublinha
+               'ind' destaca (pulsa e muda de cor) · 'wig' balança · 'flash' · 'circ' contorna · 'under' sublinha · 'strike' risca
                (part: trecho do texto; n: qual ocorrência; c: cor; keep: fica no quadro)
                'mv' move, escala e gira (dx, dy, sc, rot, em torno de cx, cy) · 'col' muda de cor (part, c)
                'num' o primeiro número do texto conta até um valor (to, dec) · 'par' um parâmetro de gráfico vai até um valor (p, to)
@@ -27905,7 +27915,8 @@ const FX = {cache: new Map(), morph: new Map(), sig: '', cv: null, has: false, h
 const FX_CAM = 850;                    // ms que a câmera leva de uma parada à outra nas páginas com roteiro
 const FX_TYPES = new Set(['text', 'shape', 'ink', 'atom', 'bond', 'brk', 'table', 'chart', 'mo', 'ptab', 'card', 'link', 'matrix', 'spatial']);
 const FX_IN = new Set(['draw', 'fade', 'grow', 'tf']), FX_OUT = new Set(['fade', 'erase', 'shrink', 'tf']);
-const FX_DO = new Set(['ind', 'wig', 'flash', 'circ', 'under', 'mv', 'col', 'num', 'par', 'bind']);
+const FX_MARKS = new Set(['circ', 'under', 'strike']);
+const FX_DO = new Set(['ind', 'wig', 'flash', ...FX_MARKS, 'mv', 'col', 'num', 'par', 'bind']);
 const FX_ACCENT = 'p4';
 const fxSmooth = k => k <= 0 ? 0 : k >= 1 ? 1 : k * k * k * (k * (6 * k - 15) + 10);
 const fxBump = k => fxSmooth(k < 0.5 ? 2 * k : 2 - 2 * k);       // vai e volta
@@ -27979,12 +27990,13 @@ function fxDur(o, f){
     case 'erase': { const n = fxGuess(o); return n < 15 ? 0.7 : Math.min(1.6, 0.7 + (n - 15) * 0.02); }
     case 'fade': return 0.55;
     case 'grow': case 'shrink': return 0.6;
-    case 'tf': return 1.25;
+    case 'tf': return f.staged ? 1.55 : 1.25;
     case 'ind': return 0.9;
     case 'wig': return 1;
     case 'flash': return 0.7;
     case 'circ': return f.keep ? 0.75 : 1.6;
     case 'under': return f.keep ? 0.6 : 1.4;
+    case 'strike': return f.keep ? 0.45 : 1;
     case 'mv': return 0.9;
     case 'travel': return 1.6;
     case 'col': return 0.5;
@@ -28294,10 +28306,16 @@ function fxPartSel(R, G, part, nth){
   let sel = null;
   const use = nth > 0 ? hits.slice(nth - 1, nth) : hits;
   if (use.length){
-    sel = {u: new Set(), ops: new Set(), bb: null};
-    for (const i of use) for (let j = 0; j < seq.length; j++){
-      const q = all[i + j]; sel.u.add(q.u);
-      sel.bb = sel.bb ? [Math.min(sel.bb[0], q.bb[0]), Math.min(sel.bb[1], q.bb[1]), Math.max(sel.bb[2], q.bb[2]), Math.max(sel.bb[3], q.bb[3])] : q.bb.slice();
+    const union = (a, b) => a ? [Math.min(a[0], b[0]), Math.min(a[1], b[1]), Math.max(a[2], b[2]), Math.max(a[3], b[3])] : b.slice();
+    sel = {u: new Set(), ops: new Set(), bb: null, matches: []};
+    for (const i of use){
+      let box = null;
+      for (let j = 0; j < seq.length; j++){
+        const q = all[i + j]; sel.u.add(q.u);
+        box = union(box, q.bb);
+      }
+      sel.matches.push(box);
+      sel.bb = union(sel.bb, box);
     }
     // barras de fração, radicais e outros traços que ficam dentro do trecho vão junto
     const px = (sel.bb[2] - sel.bb[0]) * 0.04 + 1, py = (sel.bb[3] - sel.bb[1]) * 0.04 + 1;
@@ -28571,7 +28589,7 @@ function fxMorphDraw(c, A, B, u){
   c.restore();
 }
 
-/* ---------- contorno, sublinhado e clarão (desenhados por cima do objeto) ---------- */
+/* ---------- contorno, sublinhado, risco e clarão (desenhados por cima do objeto) ---------- */
 function fxRoundRectPath(c, x, y, w, hh, r){
   c.moveTo(x + r, y); c.arcTo(x + w, y, x + w, y + hh, r); c.arcTo(x + w, y + hh, x, y + hh, r); c.arcTo(x, y + hh, x, y, r); c.arcTo(x, y, x + w, y, r); c.closePath();
 }
@@ -28592,6 +28610,16 @@ function fxOverlay(c, R, G, ov, k){
   if (a.k === 'under'){
     const y = tb[3] + pad * 0.6, x1 = tb[0] - pad * 0.15, x2 = tb[2] + pad * 0.15;
     c.beginPath(); c.moveTo(x1, y); c.lineTo(lerp(x1, x2, draw), y); c.stroke();
+  } else if (a.k === 'strike'){
+    c.lineWidth = Math.max(c.lineWidth, 6 * k);
+    c.beginPath();
+    for (const [left, top, right, bottom] of sel ? sel.matches : [tb]){
+      const height = bottom - top, middle = (top + bottom) / 2;
+      const x1 = left - height * 0.09, x2 = right + height * 0.09;
+      const y1 = middle + height * 0.27, y2 = middle - height * 0.27;
+      c.moveTo(x1, y1); c.lineTo(lerp(x1, x2, draw), lerp(y1, y2, draw));
+    }
+    c.stroke();
   } else if (a.k === 'circ'){
     const x = tb[0] - pad, y = tb[1] - pad, w = wid + 2 * pad, hh = hgt + 2 * pad;
     let L;
@@ -28623,8 +28651,19 @@ function fxGroupDraw(c, G){
   const base = fxMatArr(c.getTransform()), pl = G.plan;
   if (pl.morph && G.src?.items.length === 1 && G.items.length === 1){
     const [a] = G.src.items, [b] = G.items;
-    if (isFormulaForMotion(a) && isFormulaForMotion(b) && (a.s.includes('\\term{') || b.s.includes('\\term{'))){
-      drawFormulaTransition(c,sceneObjectPose(a,G.src.M),sceneObjectPose(b,pl.M),fxSmooth(pl.morph.u));
+    const {staged, u} = pl.morph;
+    if (isFormulaForMotion(a) && isFormulaForMotion(b) && (staged || a.s.includes('\\term{') || b.s.includes('\\term{'))){
+      drawFormulaTransition(c, sceneObjectPose(a, G.src.M), sceneObjectPose(b, pl.M), staged ? u : fxSmooth(u), null, staged);
+      // Keep cancellation marks on the outgoing ink as it is erased.
+      if (staged && u < FORMULA_REWRITE_ERASE && G.src.strikes?.length){
+        const R = fxRec(G.src.items, G.index, base, G.src.key);
+        if (!R.failed){
+          c.save();
+          c.setTransform(...(G.src.M ? fxDev(base, G.src.M) : [1, 0, 0, 1, 0, 0]));
+          for (const mark of G.src.strikes) fxOverlay(c, R, G.src, {a: mark, u: 1 - u / FORMULA_REWRITE_ERASE, live: true}, fxScaleOf(base));
+          c.restore();
+        }
+      }
       return;
     }
   }
@@ -28665,7 +28704,7 @@ function fxGroupDraw(c, G){
   for (const a of pl.cols || []){ const sel = a.part ? fxPartSel(R, G, a.part, a.n) : null; if (a.part && !sel) continue; tints.push({sel, c: fxRGBA(resolveColor(a.c || FX_ACCENT)), k: a.k}); }
   for (const f of pl.fxs || []){
     const a = f.a;
-    if (a.k === 'circ' || a.k === 'under' || a.k === 'flash'){ overlays.push({a, u: f.u, live: true}); continue; }
+    if (FX_MARKS.has(a.k) || a.k === 'flash'){ overlays.push({a, u: f.u, live: true}); continue; }
     const sel = a.part ? fxPartSel(R, G, a.part, a.n) : null;
     if (a.part && !sel) continue;
     const tb = sel ? sel.bb : [db.x1, db.y1, db.x2, db.y2], b = fxBump(f.u);
@@ -28683,7 +28722,7 @@ function fxGroupDraw(c, G){
   fxReplay(c, R, P);
   if (overlays.length){
     c.save(); c.setTransform(...(Mdev || [1, 0, 0, 1, 0, 0]));
-    c.globalAlpha *= alpha * G.items.reduce((m, x) => Math.min(m, x._alpha != null ? x._alpha : 1), 1);      // a caixa e o sublinhado esmaecem junto com o objeto
+    c.globalAlpha *= alpha * G.items.reduce((m, x) => Math.min(m, x._alpha != null ? x._alpha : 1), 1);
     for (const ov of overlays) fxOverlay(c, R, G, ov, k);
     c.restore();
   }
@@ -28874,7 +28913,7 @@ function fxPlan(o, T, p, fwd, ts){
   if (e === 'in' && f){
     const [t, d] = fxTime(o, f), u = (ts - t) / d;
     if (u < 0) P().hide = true;
-    else if (u < 1){ if (f.k === 'tf') P().morph = {from: f.from, u}; else P().enter = {k: f.k, u, dir: f.dir}; }
+    else if (u < 1){ if (f.k === 'tf') P().morph = {from: f.from, u, staged: f.staged}; else P().enter = {k: f.k, u, dir: f.dir}; }
   } else if (e === 'out' && f){
     const [t, d] = fxTime(o, f), u = (ts - t) / d;
     if (f.k === 'tf'){ if (u >= 0) P().hide = true; }             // a transformação desenha as partes deste objeto
@@ -28916,7 +28955,7 @@ function fxPlan(o, T, p, fwd, ts){
       }
     } else if (a.k === 'par'){
       if (o.t === 'chart' && a.p) (P().pars || (pl.pars = [])).push({p: a.p, to: +a.to, k: anEase(u), pos: q});
-    } else if (a.k === 'circ' || a.k === 'under'){
+    } else if (FX_MARKS.has(a.k)){
       if (live && u < 1){ if (ts >= t) (P().fxs || (pl.fxs = [])).push({a, u}); }
       else if (a.keep) (P().keeps || (pl.keeps = [])).push(a);
     } else if (FX_DO.has(a.k)){
@@ -29023,7 +29062,11 @@ function sceneFx(DL, pg, T, p, pf, el, runs, snapshot = false){
     if (pl.M) for (const x of items) FX.moved.set(x.id, pl.M);
     if (pl.morph){
       const src = (byName.get(pl.morph.from) || []).filter(x => !items.includes(x));
-      if (src.length){ const sp = plans.get(src[0].id); G.src = {items: src, key: fxKey(src), M: sp && sp.M ? sp.M : null}; }
+      if (src.length){
+        const sp = plans.get(src[0].id);
+        G.src = {items: src, index, key: fxKey(src), M: sp?.M || null};
+        if (pl.morph.staged && sp?.keeps) G.src.strikes = sp.keeps.filter(a => a.k === 'strike');
+      }
     }
     return G;
   };
@@ -30509,9 +30552,11 @@ const SC_CMD = {
   some: 'fadeout', sumir: 'fadeout', desaparece: 'fadeout', desaparecer: 'fadeout', disappear: 'fadeout', fadeout: 'fadeout', hide: 'fadeout',
   apaga: 'erase', apagar: 'erase', erase: 'erase', unwrite: 'erase', uncreate: 'erase', encolhe: 'shrink', encolher: 'shrink', shrink: 'shrink',
   transforma: 'tf', transformar: 'tf', transform: 'tf', morph: 'tf', copia: 'tfc', copiar: 'tfc', copy: 'tfc', reage: 'rx', reagir: 'rx', react: 'rx',
+  reescreve: 'rewrite', reescrever: 'rewrite', rewrite: 'rewrite',
   destaca: 'ind', destacar: 'ind', indicate: 'ind', highlight: 'ind', emphasize: 'ind',
   contorna: 'circ', contornar: 'circ', circunda: 'circ', circundar: 'circ', circumscribe: 'circ', surround: 'circ',
   sublinha: 'under', sublinhar: 'under', underline: 'under', pisca: 'flash', piscar: 'flash', flash: 'flash',
+  risca: 'strike', riscar: 'strike', strike: 'strike',
   balanca: 'wig', balancar: 'wig', wiggle: 'wig', move: 'mv', mover: 'mv', escala: 'scale', escalar: 'scale', scale: 'scale',
   gira: 'rot', girar: 'rot', rotate: 'rot', cor: 'col', color: 'col', colour: 'col', pinta: 'col', pintar: 'col', recolor: 'col',
   conta: 'num', contar: 'num', count: 'num', varia: 'par', variar: 'par', vary: 'par', sweep: 'par',
@@ -30780,7 +30825,7 @@ function scParseAnim(cmd, C, ln, together){
     if (C.isS()){ tg.part = C.str(); if (C.isN() && !C.peek().u && cmd !== 'scale' && cmd !== 'rot') tg.n = Math.max(1, Math.round(C.num())); }
     st.tg.push(tg);
   } while (C.comma());
-  if (cmd === 'tf' || cmd === 'tfc' || cmd === 'rx'){
+  if (cmd === 'tf' || cmd === 'tfc' || cmd === 'rewrite' || cmd === 'rx'){
     if (!C.eatW('em', 'into', 'in', 'para', 'to')) throw C.bad('esperava "em" e o nome do objeto de destino');
     st.to = []; do st.to.push({name: C.name('esperava o nome do objeto de destino')}); while (C.comma());
   }
@@ -31163,7 +31208,7 @@ function scRunTransaction(pg, prog){
     const lag = o.lag || 0;
     const tm = (i, d) => ({t: +(t0 + i * lag).toFixed(3), ...(d ? {d} : {})});
     const span = (i, d) => { total = Math.max(total, i * lag + d); };
-    const noPart = () => { if (st.tg.some(t => t.part != null)) throw scErr(ln, tt('trecho entre aspas só vale para destacar, contornar, sublinhar e mudar a cor')); };
+    const noPart = () => { if (st.tg.some(t => t.part != null)) throw scErr(ln, tt('trecho entre aspas só vale para destacar, contornar, sublinhar, riscar e mudar a cor')); };
     const texts = (t, L) => { if (t.part == null) return L; const q = L.filter(x => x.t === 'text' || x.t === 'table' || x.t === 'chart'); if (!q.length) throw scErr(ln, `“${t.name}” ${tt('não tem texto para procurar o trecho')}`); return q; };
     if (SY_ACTIONS.has(k)) span(0,syCompile(st,X,group,visible,at,tm));
     else if (SP_ACTIONS.has(k)) span(0,spCompile(st,X,group,visible,at,tm));
@@ -31186,19 +31231,26 @@ function scRunTransaction(pg, prog){
         span(i, visibility(L, false, {k:fk, ...tm(i, o.d), ...(o.dir ? {dir:o.dir} : {})}));
         u.out = at();
       });
-    } else if (k === 'tf' || k === 'tfc'){
+    } else if (k === 'tf' || k === 'tfc' || k === 'rewrite'){
       noPart();
+      const staged = k === 'rewrite';
+      const rewriteError = () => scErr(ln, LANG === 'en'
+        ? 'Rewrite needs one equation on each side.'
+        : 'Reescreve precisa de uma equação de cada lado.');
+      if (staged && (st.tg.length !== 1 || st.to.length !== 1)) throw rewriteError();
       if (st.tg.length !== st.to.length && st.tg.length !== 1) throw scErr(ln, tt('transforma: um destino para cada origem (ou uma origem só)'));
       st.to.forEach((t, i) => {
         const src = st.tg[st.tg.length === 1 ? 0 : i], A = group(src.name, ln), B = group(t.name, ln);
         if (src.name === t.name) throw scErr(ln, tt('origem e destino são o mesmo objeto'));
+        if (staged && ![A, B].every(items => items.length === 1 && isFormulaForMotion(items[0]))) throw rewriteError();
         visible(src.name, ln);
         const ub = canEnter(t.name, ln);
         fxOk(src.name, A, ln); fxOk(t.name, B, ln);
-        span(i, visibility(B, true, {k:'tf', from:src.name, ...tm(i, o.d)}, !!ub.out));
+        const effect = {k:'tf', ...tm(i, o.d), ...(staged ? {staged: true} : {})};
+        span(i, visibility(B, true, {...effect, from:src.name}, !!ub.out));
         ub.in = at(); delete ub.out;
-        if (k === 'tf' && (st.tg.length > 1 || i === st.to.length - 1)){
-          visibility(A, false, {k:'tf', ...tm(i, o.d)});
+        if (k !== 'tfc' && (st.tg.length > 1 || i === st.to.length - 1)){
+          visibility(A, false, effect);
           use(src.name).out = at();
         }
       });
@@ -31219,14 +31271,14 @@ function scRunTransaction(pg, prog){
       for (const t of st.to) use(t.name).in = at();
       if (o.out) for (const t of st.tg) use(t.name).out = at();
       total = anDur(AN_MORPH) / 1000;
-    } else if (k === 'ind' || k === 'circ' || k === 'under' || k === 'flash' || k === 'wig' || k === 'col'){
+    } else if (k === 'ind' || FX_MARKS.has(k) || k === 'flash' || k === 'wig' || k === 'col'){
       st.tg.forEach((t, i) => {
         const L = texts(t, group(t.name, ln));
         visible(t.name, ln);
         fxOk(t.name, L, ln);
         let d = 0;
         for (const x of L){
-          const f = {at: at(), k, ...tm(i, o.d), ...(o.c ? {c: o.c} : {}), ...(t.part != null ? {part: t.part} : {}), ...(t.n ? {n: t.n} : {}), ...(o.keep && (k === 'circ' || k === 'under') ? {keep: true} : {}), ...(o.shape && k === 'circ' ? {shape: o.shape} : {})};
+          const f = {at: at(), k, ...tm(i, o.d), ...(o.c ? {c: o.c} : {}), ...(t.part != null ? {part: t.part} : {}), ...(t.n ? {n: t.n} : {}), ...(o.keep && FX_MARKS.has(k) ? {keep: true} : {}), ...(o.shape && k === 'circ' ? {shape: o.shape} : {})};
           (x.fxDo || (x.fxDo = [])).push(f); d = Math.max(d, fxDur(x, f));
         }
         span(i, d);
@@ -31424,46 +31476,40 @@ function sceneSetName(ids, name){
 }
 
 /* ---------- janela do roteiro ---------- */
-const SC_SAMPLE = {pt: `# Um slide em poucos cliques. Linhas com # são comentários.
-quadro 2400 1350
-texto titulo "Equação de Arrhenius" em 140 110 tamanho 84 negrito
-equacao e1 "k = A\\,e^{-E_a/RT}" centro 1200 560 tamanho 150
-equacao e2 "\\ln k = \\ln A - \\frac{E_a}{RT}" sobre e1 tamanho 150
-texto nota "energia de ativação" centro 1200 900 tamanho 48 cor laranja
+const SC_SAMPLE = {pt: `pagina "Equação de Arrhenius"
+equacao e1 "k = A\\,\\mathrm{e}^{-\\frac{E_a}{RT}}" centro 1200 650 tamanho 144
+equacao e2 "\\ln(k) = \\ln\\left(A\\,\\mathrm{e}^{-\\frac{E_a}{RT}}\\right)" sobre e1 tamanho 144
+equacao e3 "\\ln(k) = \\ln(A) + \\ln\\left(\\mathrm{e}^{-\\frac{E_a}{RT}}\\right)" sobre e1 tamanho 144
+equacao e4 "\\ln k = \\ln A - \\frac{E_a}{RT}" sobre e1 tamanho 144
 
-escreve titulo
-passo
+passo "Escrever a equação de Arrhenius"
 escreve e1
-passo
-destaca e1 "E_a" cor laranja
-junto aparece nota de baixo
-passo
-some nota
-transforma e1 em e2
-passo
-contorna e2 "\\frac{E_a}{RT}" cor azul
-passo
-transforma e2 em e1
-`, en: `# A slide in a few clicks. Lines starting with # are comments.
-frame 2400 1350
-text title "Arrhenius equation" at 140 110 size 84 bold
-equation e1 "k = A\\,e^{-E_a/RT}" center 1200 560 size 150
-equation e2 "\\ln k = \\ln A - \\frac{E_a}{RT}" over e1 size 150
-text note "activation energy" center 1200 900 size 48 color orange
+passo "Aplicar ln aos dois lados"
+reescreve e1 em e2
+passo "Separar o produto"
+reescreve e2 em e3
+passo "Cancelar o ln com a base e"
+risca e3 "\\ln" 3 fica cor laranja
+junto risca e3 "\\mathrm{e}" fica cor laranja
+passo "Baixar o expoente"
+reescreve e3 em e4
+`, en: `page "Arrhenius equation"
+equation e1 "k = A\\,\\mathrm{e}^{-\\frac{E_a}{RT}}" center 1200 650 size 144
+equation e2 "\\ln(k) = \\ln\\left(A\\,\\mathrm{e}^{-\\frac{E_a}{RT}}\\right)" over e1 size 144
+equation e3 "\\ln(k) = \\ln(A) + \\ln\\left(\\mathrm{e}^{-\\frac{E_a}{RT}}\\right)" over e1 size 144
+equation e4 "\\ln k = \\ln A - \\frac{E_a}{RT}" over e1 size 144
 
-write title
-step
+step "Write the Arrhenius equation"
 write e1
-step
-indicate e1 "E_a" color orange
-with appear note from below
-step
-disappear note
-transform e1 into e2
-step
-surround e2 "\\frac{E_a}{RT}" color blue
-step
-transform e2 into e1
+step "Apply ln to both sides"
+rewrite e1 into e2
+step "Split the product"
+rewrite e2 into e3
+step "Cancel ln and the base e"
+strike e3 "\\ln" 3 keep color orange
+with strike e3 "\\mathrm{e}" keep color orange
+step "Bring down the exponent"
+rewrite e3 into e4
 `};
 const SC_HELP = {pt: [
   ['Objetos', [
@@ -31481,9 +31527,11 @@ const SC_HELP = {pt: [
     ['aparece a de baixo · cresce a', 'entram esmaecendo ou crescendo'],
     ['some a para cima · apaga a · encolhe a', 'saem de cena'],
     ['transforma a em b', 'as partes iguais viajam e a sai. Em outro passo, transforma b em a traz a de volta.'],
+    ['reescreve a em b', 'apaga a notação antiga, move os termos em comum e escreve a notação nova. Funciona com equações.'],
     ['reage h2, o2 em agua', 'reação: os átomos viajam dos reagentes para os produtos (… some: os reagentes somem)'],
     ['destaca a "trecho" cor laranja', 'pulsa; sem trecho, o objeto inteiro. Também: pisca, balanca'],
     ['contorna a "trecho" fica · sublinha a', 'caixa ou linha; fica = não some; oval = contorno oval'],
+    ['risca a "trecho" 2 fica', 'traça um risco na segunda ocorrência do trecho. Use fica para mantê-lo.'],
     ['cor a "trecho" vermelho', 'muda de cor e fica'],
     ['move a para X Y · move a por DX DY escala 0,8 · gira a 30', 'move, escala e gira'],
     ['conta n ate 1200 · varia g.T ate 1200', 'o número do texto conta; o parâmetro do gráfico varre'],
@@ -31511,9 +31559,11 @@ const SC_HELP = {pt: [
     ['appear a from below · grow a', 'enter by fading or growing'],
     ['disappear a to above · erase a · shrink a', 'leave the scene'],
     ['transform a into b', 'matching parts travel and a leaves. On a later step, transform b into a brings a back.'],
+    ['rewrite a into b', 'erases old notation, moves shared terms, then writes new notation. Works with equations.'],
     ['react h2, o2 into water', 'reaction: the atoms travel from reactants to products (… out: the reactants disappear)'],
     ['indicate a "part" color orange', 'pulses; with no part, the whole object. Also: flash, wiggle'],
     ['surround a "part" keep · underline a', 'box or line; keep = it stays; oval = oval outline'],
+    ['strike a "part" 2 keep', 'draws a slash through the second occurrence. Use keep to leave it visible.'],
     ['color a "part" red', 'changes color and stays'],
     ['move a to X Y · move a by DX DY scale 0.8 · rotate a 30', 'move, scale and rotate'],
     ['count n to 1200 · vary g.T to 1200', 'the number in the text counts; the chart parameter sweeps'],
@@ -31632,8 +31682,10 @@ SCENE ("step" waits for a click; lines before the first step play on arrival; in
   write a, b            (text is written glyph by glyph, shapes/molecules/charts are traced; draw/create are synonyms)
   appear a from below | grow a | disappear a to above | erase a | shrink a
   transform a into b    (matching glyphs travel; "copy a into b" keeps a; "transform b into a" on a later step brings a back)
+  rewrite a into b      (equations only: erase old notation, move shared terms, then write new notation; use \\term{name}{...} to pair ambiguous terms)
   react h2, o2 into w1, w2   (molecules only: every atom travels from the reactants to the products; reactants dim, or disappear with "out"; draw every atom on both sides)
   indicate a ["part"] [color orange] | flash a | wiggle a | surround a ["part"] [keep] [oval] | underline a ["part"] [keep]
+  strike a "part" [occurrence] [keep] [color orange]    (draws a cancellation slash over the chosen match or all matches)
   color a ["part"] red  (stays) | move a to X Y | move a by DX DY scale 0.8 | scale a 1.5 | rotate a 30
   count n to 1200       (first number in text n counts) | vary g.T to 1200 (chart parameter) | play d (object's own animation) | dim a
   follow n g.T | follow v g "sqrt(2*8.314*T/0.028)" [decimals 1]   (from this step on, the first number in text n shows parameter T of chart g, or a formula of g's parameters, live: scripted sweeps and the presenter's hand on the slider both move it)
@@ -31720,7 +31772,7 @@ Object.assign(EN, {
   'a tabela não tem linhas: escreva-as embaixo, começando com |': 'the table has no rows: write them below, starting with |',
   'tipo de seta desconhecido': 'unknown arrow kind', 'não consegui medir o objeto': 'could not measure the object', 'não consegui medir': 'could not measure',
   'não existe objeto chamado': 'there is no object called', 'já saiu de cena': 'has already left the scene', 'retângulo da câmera pequeno demais': 'camera rectangle too small',
-  'trecho entre aspas só vale para destacar, contornar, sublinhar e mudar a cor': 'a quoted part only works with indicate, surround, underline and color',
+  'trecho entre aspas só vale para destacar, contornar, sublinhar, riscar e mudar a cor': 'a quoted part only works with indicate, surround, underline, strike and color',
   'não tem texto para procurar o trecho': 'has no text to look for the part', 'já entrou em cena antes; um objeto só entra uma vez': 'has already entered the scene; an object enters only once',
   'transforma: um destino para cada origem (ou uma origem só)': 'transform: one target for each source (or a single source)', 'origem e destino são o mesmo objeto': 'source and target are the same object',
   'reage: os dois lados precisam ser moléculas': 'react: both sides must be molecules', 'reage: não encontrei átomos iguais dos dois lados': 'react: found no matching atoms on the two sides',
