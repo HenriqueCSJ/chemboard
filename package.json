@@ -1,0 +1,14 @@
+{
+  "name": "chemboard",
+  "private": true,
+  "scripts": {
+    "build": "node scripts/build-offline.mjs",
+    "check:offline": "node scripts/build-offline.mjs --check",
+    "test": "node --test tests/board-file.test.mjs",
+    "test:browser": "playwright test"
+  },
+  "devDependencies": {
+    "@playwright/test": "1.65.1",
+    "esbuild": "0.28.2"
+  }
+}

@@ -4462,6 +4462,9 @@ three/build/three.module.js:
 
 </script>
 <script>
+/* BEGIN GENERATED BOARD FILE CODEC */
+var BoardFileCodec=(()=>{var d=Object.defineProperty;var h=Object.getOwnPropertyDescriptor;var A=Object.getOwnPropertyNames;var b=Object.prototype.hasOwnProperty;var x=(e,s)=>{for(var r in s)d(e,r,{get:s[r],enumerable:!0})},I=(e,s,r,o)=>{if(s&&typeof s=="object"||typeof s=="function")for(let i of A(s))!b.call(e,i)&&i!==r&&d(e,i,{get:()=>s[i],enumerable:!(o=h(s,i))||o.enumerable});return e};var w=e=>I(d({},"__esModule",{value:!0}),e);var S={};x(S,{isBoardDocument:()=>m,normalizeBoardDocument:()=>F,readBoardFile:()=>L,writeBoardFile:()=>N});var p=e=>e!==null&&typeof e=="object"&&!Array.isArray(e),g=e=>Array.isArray(e)&&e.every(s=>p(s)&&typeof s.t=="string");function m(e){return p(e)&&Array.isArray(e.pages)&&e.pages.length>0&&e.pages.every(s=>p(s)&&g(s.objects))}function v(e,s){for(let r of e.pages){let o=r.motionLesson;if(!p(o)||!Object.hasOwn(o,"sourceIndex"))continue;let i=o.sourceIndex;if(!Array.isArray(s)||!Number.isSafeInteger(i)||i<0||typeof s[i]!="string"||!s[i])return!1;o.source=s[i],delete o.sourceIndex}return!0}function L(e){let s;try{s=JSON.parse(e)}catch{return null}if(!s)return null;if(s.lousaQuimica&&Array.isArray(s.objects))return g(s.objects)?{kind:"clipboard",data:s}:null;let r=s.doc||s;return!m(r)||!v(r,s.lessonSources)?null:{kind:"board",doc:r,assets:s.assets}}function N(e,s,{includeScripts:r=!0,makeId:o}={}){let i=[],c=new Map,u=new Map,f=e.pages.map(n=>{let t={...n};!r&&t.script&&(t.scriptOmitted=!0,delete t.script);let l=t.motionLesson,a=l?.source;return!a||r&&typeof a!="string"||(t.motionLesson={...l},delete t.motionLesson.source,r?(c.has(a)||(c.set(a,i.length),i.push(a)),t.motionLesson.sourceIndex=c.get(a)):(l.kind==="scene"&&!l.sequenceId&&(u.has(a)||u.set(a,o()),t.motionLesson.sequenceId=u.get(a)),t.motionLesson.sourceOmitted=!0)),t});return JSON.stringify({app:"lousa-quimica",v:2,doc:{...e,pages:f},assets:s,...i.length?{lessonSources:i}:{}})}var y=(e,s,r)=>Math.min(r,Math.max(s,e));function O(e){if(!Array.isArray(e)||e.length!==4||!e.every(Number.isFinite))return!1;let s=e[2]-e[0],r=e[3]-e[1];return Number.isFinite(s)&&s>0&&Number.isFinite(r)&&r>0}function F(e,{defaultView:s,minScale:r,maxScale:o,defaultName:i,makeId:c,fitStop:u}){e.cur=Number.isSafeInteger(e.cur)?y(e.cur,0,e.pages.length-1):0;let f=new Set;for(let n of e.pages){let t=n.view;!t||![t.s,t.ox,t.oy].every(Number.isFinite)||t.s<=0?n.view=s():t.s=y(t.s,r,o),(typeof n.name!="string"||!n.name)&&(n.name=i),(typeof n.id!="string"||!n.id||f.has(n.id))&&(n.id=c()),f.add(n.id),n.stops&&!(Array.isArray(n.stops)&&n.stops.every(O))&&delete n.stops,u&&n.stops?.length&&(n.view=u(...n.stops[0]))}}return w(S);})();
+/* END GENERATED BOARD FILE CODEC */
 (() => {
 'use strict';
 /* ============================================================
@@ -5923,7 +5926,7 @@ async function loadDoc(){
     if (!json) continue;
     try {
       const d = JSON.parse(json);
-      if (validBoardDoc(d)){
+      if (BoardFileCodec.isBoardDocument(d)){
         const embedded = d.assets; delete d.assets;
         normalizeBoardDoc(d);
         await prepareDocAssets(d, embedded);
@@ -11960,101 +11963,34 @@ function saveBoard(){
     h('button', {class:'btn', onclick:() => { closeModal(); saveBoardFile(scripts.checked); }}, 'Salvar')
   ]);
 }
-function omitBoardSources(doc){
-  // A cópia exportada mantém os passos compilados e o vínculo das cenas.
-  const sequenceIds = new Map();
-  for (const pg of doc.pages){
-    if (pg.script){
-      pg.scriptOmitted = true;
-      delete pg.script;
-    }
-    const lesson = pg.motionLesson;
-    if (!lesson?.source) continue;
-    if (lesson.kind === 'scene' && !lesson.sequenceId){
-      if (!sequenceIds.has(lesson.source)) sequenceIds.set(lesson.source, uid());
-      lesson.sequenceId = sequenceIds.get(lesson.source);
-    }
-    lesson.sourceOmitted = true;
-    delete lesson.source;
-  }
-}
-function packBoardLessonSources(doc){
-  // Um roteiro de aula pode ser compartilhado por todas as cenas no arquivo.
-  const sources = [], indices = new Map();
-  for (const pg of doc.pages){
-    const lesson = pg.motionLesson, source = lesson?.source;
-    if (typeof source !== 'string' || !source) continue;
-    if (!indices.has(source)){
-      indices.set(source, sources.length);
-      sources.push(source);
-    }
-    lesson.sourceIndex = indices.get(source);
-    delete lesson.source;
-  }
-  return sources;
-}
-function restoreBoardLessonSources(doc, sources){
-  for (const pg of doc.pages){
-    const lesson = pg.motionLesson;
-    if (!boardRecord(lesson) || !Object.hasOwn(lesson, 'sourceIndex')) continue;
-    const i = lesson.sourceIndex;
-    if (!Array.isArray(sources) || !Number.isSafeInteger(i) || i < 0 ||
-        typeof sources[i] !== 'string' || !sources[i]) return false;
-    lesson.source = sources[i];
-    delete lesson.sourceIndex;
-  }
-  return true;
-}
 async function saveBoardFile(includeScripts = true){
   if (S.editing) commitTextEdit();
   if (S.cellEdit) tableCommitEdit();
   const doc = JSON.parse(serializeDoc());
-  if (!includeScripts) omitBoardSources(doc);
-  const lessonSources = includeScripts ? packBoardLessonSources(doc) : [];
   const assets = await exportAssets(doc.pages.flatMap(p => p.objects));
-  const data = JSON.stringify({app: 'lousa-quimica', v: 2, doc, assets,
-    ...(lessonSources.length ? {lessonSources} : {})});
+  const data = BoardFileCodec.writeBoardFile(doc, assets, {includeScripts, makeId: uid});
   const d = new Date();
   const name = `quadro-${d.getFullYear()}${String(d.getMonth() + 1).padStart(2, '0')}${String(d.getDate()).padStart(2, '0')}.json`;
   await saveFile(name, new Blob([data], {type: 'application/json'}));
 }
-const boardRecord = v => v !== null && typeof v === 'object' && !Array.isArray(v);
-const validBoardObjects = objects => Array.isArray(objects) && objects.every(o => boardRecord(o) && typeof o.t === 'string');
-function validBoardDoc(doc){
-  return boardRecord(doc) && Array.isArray(doc.pages) && doc.pages.length > 0 &&
-    doc.pages.every(pg => boardRecord(pg) && validBoardObjects(pg.objects));
-}
 function normalizeBoardDoc(doc, fitStops = false){
-  doc.cur = Number.isSafeInteger(doc.cur) ? clamp(doc.cur, 0, doc.pages.length - 1) : 0;
-  const pageIds = new Set();
-  for (const pg of doc.pages){
-    const v = pg.view;
-    if (!v || ![v.s, v.ox, v.oy].every(Number.isFinite) || v.s <= 0){
-      pg.view = {ox: innerWidth / 2, oy: innerHeight / 2, s: 1};
-    } else v.s = clamp(v.s, ZMIN, ZMAX);
-    if (typeof pg.name !== 'string' || !pg.name) pg.name = tt('Página');
-    if (typeof pg.id !== 'string' || !pg.id || pageIds.has(pg.id)) pg.id = uid();
-    pageIds.add(pg.id);
-    if (pg.stops && !(Array.isArray(pg.stops) && pg.stops.every(r =>
-      Array.isArray(r) && r.length === 4 && r.every(Number.isFinite) &&
-      Number.isFinite(r[2] - r[0]) && r[2] > r[0] && Number.isFinite(r[3] - r[1]) && r[3] > r[1]
-    ))) delete pg.stops;
-    if (fitStops && pg.stops && pg.stops.length) pg.view = viewForRect(...pg.stops[0]);
-  }
+  BoardFileCodec.normalizeBoardDocument(doc, {
+    defaultView: () => ({ox: innerWidth / 2, oy: innerHeight / 2, s: 1}),
+    defaultName: tt('Página'), minScale: ZMIN, maxScale: ZMAX, makeId: uid,
+    fitStop: fitStops ? viewForRect : undefined
+  });
 }
 // Abre um arquivo de quadro. Se o quadro atual tem conteúdo, pergunta antes: adicionar as páginas ou substituir.
 function openBoardFile(text, mode){
-  let d = null;
-  try { d = JSON.parse(text); } catch (e) {}
+  const board = BoardFileCodec.readBoardFile(text);
   const invalid = () => toast('Arquivo de quadro inválido', 'warn');
-  if (d && d.lousaQuimica && Array.isArray(d.objects)){
-    if (!validBoardObjects(d.objects)){ invalid(); return; }
-    try { pasteObjects(d, 0, 0, centerWorld()); } catch (e){ invalid(); }
+  if (!board) return invalid();
+  if (board.kind === 'clipboard'){
+    try { pasteObjects(board.data, 0, 0, centerWorld()); } catch (e){ invalid(); }
     return;
   }
-  const doc = d && (d.doc || d);
-  if (!validBoardDoc(doc) || !restoreBoardLessonSources(doc, d.lessonSources)){ invalid(); return; }
-  const load = append => loadBoardDoc(doc, d.assets, append).catch(invalid);
+  const {doc, assets} = board;
+  const load = append => loadBoardDoc(doc, assets, append).catch(invalid);
   const used = S.doc.pages.some(p => p.objects.length);
   if (mode === 'replace' || (!mode && !used)) return load(false);
   if (mode === 'append') return load(true);

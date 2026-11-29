@@ -179,7 +179,9 @@ The current board autosaves in the browser under the address where it was opened
 
 Include the browser and version, the board or lecture page, and the exact action that led to the problem. A shareable JSON board or a short screen recording can make an intermittent issue reproducible. [Open an issue](https://github.com/HenriqueCSJ/chemboard/issues/new)
 
-The app entry point is [`index.html`](index.html). The [example boards](examples/) can be used to check import, lecture navigation, and scripted playback. GitHub Pages deploys the root of `main` directly, with no build step.
+The app entry point is [`index.html`](index.html). The [example boards](examples/) can be used to check import, lecture navigation, and scripted playback. GitHub Pages serves the committed HTML from the root of `main`.
+
+Editing the board JSON format? Work in [`src/board-file.mjs`](src/board-file.mjs), then run `npm ci` and `npm run build` to refresh the embedded module in `index.html`. Run `npm run check:offline` to check that the committed HTML matches the source. `npm test` checks the JSON format. `npm run test:browser` opens the HTML directly with networking disabled and uses Edge locally or Playwright Chromium in CI.
 
 The Pages check runs after each push to `main` and daily. It compares the public homepage, lesson downloads and media with the current branch, allowing time for deployment to propagate. [Pages verification runs](https://github.com/HenriqueCSJ/chemboard/actions/workflows/verify-pages.yml)
 

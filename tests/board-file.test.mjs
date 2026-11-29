@@ -1,0 +1,93 @@
+import assert from 'node:assert/strict';
+import { readFile } from 'node:fs/promises';
+import test from 'node:test';
+import { normalizeBoardDocument, readBoardFile, writeBoardFile } from '../src/board-file.mjs';
+
+const example = name => readFile(new URL(`../examples/${name}.json`, import.meta.url), 'utf8');
+
+for (const name of ['animation-examples', 'scene-examples', 'ic677-simetria-molecular',
+  'ic677-estado-solido', 'intermolecular-interactions']) {
+  test(`round-trips ${name} including native cues and editable sources`, async () => {
+    const data = await example(name);
+    const original = readBoardFile(data);
+    assert.equal(original.kind, 'board');
+    const exported = writeBoardFile(original.doc, original.assets);
+    assert.deepEqual(readBoardFile(exported), original);
+    assert.equal(JSON.parse(exported).v, 2);
+  });
+}
+
+test('packs a shared lesson source once and preserves page scripts, assets and input data', () => {
+  const source = 'scene "Opening"';
+  const doc = { v: 1, cur: 0, pages: [
+    { objects: [{ t: 'image', asset: 'asset-1', stIn: [0, 2] }], script: 'step "Reveal"',
+      motionLesson: { kind: 'scene', source, cues: [{ title: 'Opening' }] } },
+    { objects: [], motionLesson: { kind: 'scene', source } }
+  ] };
+  const assets = { 'asset-1': 'data:image/png;base64,AA==' };
+  const before = structuredClone(doc);
+  const encoded = writeBoardFile(doc, assets);
+  const packed = JSON.parse(encoded);
+  assert.deepEqual(packed.lessonSources, [source]);
+  assert.equal(packed.doc.pages[1].motionLesson.sourceIndex, 0);
+  assert.equal(Object.hasOwn(packed.doc.pages[1].motionLesson, 'source'), false);
+  assert.deepEqual(readBoardFile(encoded), { kind: 'board', doc, assets });
+  assert.deepEqual(doc, before);
+});
+
+test('omits editable sources while keeping compiled cues and shared lesson identity', () => {
+  const doc = { pages: [
+    { objects: [{ t: 'line', stIn: [0, 1] }], script: 'step "Find"',
+      motionLesson: { kind: 'scene', source: 'scene "Shared"', cues: ['first'] } },
+    { objects: [], motionLesson: { kind: 'scene', source: 'scene "Shared"', cues: ['second'] } },
+    { objects: [], motionLesson: { kind: 'scene', source: 'scene "Other"', sequenceId: 'existing' } }
+  ] };
+  const before = structuredClone(doc);
+  const encoded = writeBoardFile(doc, {}, { includeScripts: false, makeId: () => 'new-lesson-id' });
+  assert.equal(Object.hasOwn(JSON.parse(encoded), 'lessonSources'), false);
+  const [first, second, third] = readBoardFile(encoded).doc.pages;
+  assert.deepEqual(first.objects, doc.pages[0].objects);
+  assert.equal(Object.hasOwn(first, 'script'), false);
+  assert.equal(first.scriptOmitted, true);
+  assert.deepEqual(first.motionLesson, {
+    kind: 'scene', cues: ['first'], sequenceId: 'new-lesson-id', sourceOmitted: true
+  });
+  assert.equal(second.motionLesson.sequenceId, first.motionLesson.sequenceId);
+  assert.equal(third.motionLesson.sequenceId, 'existing');
+  assert.deepEqual(doc, before);
+});
+
+test('accepts bare documents and clipboard files still supported by the board', () => {
+  const bare = { v: 1, cur: 0, pages: [{ objects: [{ t: 'line' }] }] };
+  const clipboard = { lousaQuimica: 1, objects: [{ t: 'line' }] };
+  assert.deepEqual(readBoardFile(JSON.stringify(bare)), { kind: 'board', doc: bare, assets: undefined });
+  assert.deepEqual(readBoardFile(JSON.stringify(clipboard)), { kind: 'clipboard', data: clipboard });
+});
+
+test('rejects malformed documents and unresolved source references', () => {
+  for (const value of [
+    null, [], { pages: [] }, { pages: [{ objects: [null] }] },
+    { lousaQuimica: 1, objects: [{ missing: 'type' }] },
+    { doc: { pages: [{ objects: [], motionLesson: { sourceIndex: 2 } }] }, lessonSources: ['source'] }
+  ]) assert.equal(readBoardFile(JSON.stringify(value)), null);
+  assert.equal(readBoardFile('{unfinished'), null);
+});
+
+test('repairs metadata and fits the first valid camera stop on import', () => {
+  let id = 0;
+  const doc = { cur: 90, pages: [
+    { id: 'original', name: 'First', objects: [], view: { ox: 10, oy: 20, s: 50 }, stops: [[0, 0, 0, 5]] },
+    { id: 'original', objects: [], stops: [[0, 0, 50, 60]] },
+    { objects: [], stops: [[-1e308, 0, 1e308, 3]] }
+  ] };
+  normalizeBoardDocument(doc, {
+    defaultView: () => ({ ox: 100, oy: 50, s: 1 }), defaultName: 'Page',
+    makeId: () => `new-${++id}`, minScale: 0.2, maxScale: 5,
+    fitStop: (left, top, right, bottom) => ({ ox: (left + right) / 2, oy: (top + bottom) / 2, s: 2 })
+  });
+  assert.deepEqual(doc, { cur: 2, pages: [
+    { id: 'original', name: 'First', objects: [], view: { ox: 10, oy: 20, s: 5 } },
+    { id: 'new-1', name: 'Page', objects: [], stops: [[0, 0, 50, 60]], view: { ox: 25, oy: 30, s: 2 } },
+    { id: 'new-2', name: 'Page', objects: [], view: { ox: 100, oy: 50, s: 1 } }
+  ] });
+});
