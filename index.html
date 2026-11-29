@@ -11801,7 +11801,14 @@ function pasteObjects(data, dx, dy, at){
     if (o.t === 'brk'){ o.atoms = o.atoms.map(a => map[a]).filter(Boolean); }
     if (o.t === 'orb' && o.at){ o.at = map[o.at]; if (!o.at) continue; }
     if (o.t === 'atom' && o.mf){ if (map[o.mf]) o.mf = map[o.mf]; else delete o.mf; }
-    if (o.stMorph){ if (map[o.stMorph.from]) o.stMorph.from = map[o.stMorph.from]; else delete o.stMorph; }
+    if (o.stMorph){
+      const m = o.stMorph, groups = ['fromGroup','toGroup'];
+      if (!map[m.from] || groups.some(key => Array.isArray(m[key]) && m[key].some(id => !map[id]))) delete o.stMorph;
+      else {
+        m.from = map[m.from];
+        for (const key of groups) if (Array.isArray(m[key])) m[key] = m[key].map(id => map[id]);
+      }
+    }
     if (o.t === 'sea'){ o.ids = o.ids.map(a => map[a]).filter(Boolean); if (!o.ids.length) continue; addObj(o, {silent: true}); fresh.push(o.id); continue; }
     if (o.t === 'shape'){ for (const k of ['a1', 'a2']) if (o[k]){ if (map[o[k].id]) o[k].id = map[o[k].id]; else delete o[k]; } }
     if (o.t !== 'bond' && o.t !== 'brk' && !(o.t === 'orb' && o.at)) moveObj(o, dx, dy);
@@ -14780,6 +14787,7 @@ function drawAromaticCircles(c, rings, g){
     const inner = R.r * Math.cos(Math.PI / R.ids.length);
     const rad = skel ? inner * 0.62 : Math.max(inner - atomGeom(a0).rxE * 1.15, inner * 0.38);
     c.save();
+    c.globalAlpha *= Math.min(...R.bonds.map(b => b._alpha ?? 1));
     c.strokeStyle = R.bonds[0].c ? resolveColor(R.bonds[0].c) : resolveColor(S.settings.tools.lewis.c);
     c.lineWidth = Math.max(1.6, 0.085 * fs);
     if (R.bonds.some(b => b.glow)) applyGlow(c, R.bonds.find(b => b.glow).glow);
@@ -23692,22 +23700,65 @@ function isInkForMotion(o){
     Array.isArray(o.pts) && o.pts.length >= 4 && o.pts.length % 2 === 0 && o.pts.every(Number.isFinite) &&
     (!o.pr || Array.isArray(o.pr) && o.pr.length * 2 === o.pts.length && o.pr.every(Number.isFinite));
 }
-function canPresentMotion(a, b){
-  if (!a || !b || a.id === b.id || a.t !== b.t) return false;
-  if (a.t === 'ink') return isInkForMotion(a) && isInkForMotion(b) && inkHasLength(a) && inkHasLength(b);
-  if (a.t === 'img') return !!a.asset && a.asset === b.asset && (a.rot || 0) === (b.rot || 0) &&
-    !!a.fx === !!b.fx && ['x','y','w','h'].every(k => (a.crop || FULLCROP)[k] === (b.crop || FULLCROP)[k]);
-  if (a.t === 'spatial') return spCanCarry(a, b);
-  return a.t === 'shape' ? canPresentShapeMorph(a, b) : isFormulaForMotion(a) && isFormulaForMotion(b);
+function nativeMotionKind(a, b){
+  if (!a || !b || a.id === b.id || a.t !== b.t) return null;
+  if (a.t === 'ink' && isInkForMotion(a) && isInkForMotion(b) && inkHasLength(a) && inkHasLength(b)) return 'ink';
+  if (a.t === 'shape' && canPresentShapeMorph(a,b)) return 'shape';
+  if (isFormulaForMotion(a) && isFormulaForMotion(b)) return 'formula';
+  if (a.t === 'img' && a.asset && a.asset === b.asset && (a.rot || 0) === (b.rot || 0) &&
+    !!a.fx === !!b.fx && ['x','y','w','h'].every(k => (a.crop || FULLCROP)[k] === (b.crop || FULLCROP)[k])) return 'image';
+  if (a.t === 'spatial' && spCanCarry(a,b)) return 'spatial';
+  return null;
 }
+function visualContourKind(o){
+  if (isInkForMotion(o) && inkHasLength(o)) return inkLoop(o) ? 'closed' : 'open';
+  if (!presentShapeValid(o) || o.dash) return null;
+  if (PRESENT_CLOSED_SHAPES.has(o.s)) return 'closed';
+  return o.s === 'line' ? 'open' : null;
+}
+function handoffBounds(o){
+  if (!['ink','shape','text','img','spatial','atom','bond'].includes(o.t) ||
+      (o.t === 'shape' && (o.a1 || o.a2)) || (o.t === 'ink' && o.pathGuide === false)) return null;
+  const b = objBBox(o);
+  if (!b || ![b.x1,b.y1,b.x2,b.y2].every(Number.isFinite)) return null;
+  return b;
+}
+function motionPoseGroup(o){
+  if (o.t !== 'atom' && o.t !== 'bond') return [o];
+  return visualStepTargets([o]).map(getObj).filter(Boolean);
+}
+function resolveMotionGroup(anchor,ids){
+  if (!Array.isArray(ids)) return [anchor];
+  const group = [...new Set(ids)].map(getObj);
+  return group.every(Boolean) && group.includes(anchor) ? group : [];
+}
+function motionGroupBounds(group){
+  return group.reduce((box,o) => {
+    const bounds = objBBox(o);
+    return bounds && [bounds.x1,bounds.y1,bounds.x2,bounds.y2].every(Number.isFinite) ? bboxUnion(box,bounds) : box;
+  },null);
+}
+function presentationMotionKind(a,b){
+  if (!a || !b || a.id === b.id) return null;
+  const native = nativeMotionKind(a,b);
+  if (native) return native;
+  if (a.t === 'text' && b.t === 'text') return 'glyphs';
+  const contour = visualContourKind(a);
+  if (contour && contour === visualContourKind(b)) return 'contour';
+  if (!handoffBounds(a) || !handoffBounds(b)) return null;
+  if ((a.t === 'atom' || a.t === 'bond') && (b.t === 'atom' || b.t === 'bond') &&
+      motionPoseGroup(a).some(o => o.id === b.id)) return null;
+  return 'handoff';
+}
+function canPresentMotion(a,b){ return presentationMotionKind(a,b) !== null; }
 function canCarrySceneObject(a, b){
-  if (a.t === 'ink') return b.t === 'ink' && canPresentMotion(a, b) && inkSamplesMatch(a, b);
+  if (a.t === 'ink') return nativeMotionKind(a,b) === 'ink' && inkSamplesMatch(a,b);
   if (a.t === 'inset' && b.t === 'inset') return a.id !== b.id && Array.isArray(a.sourceRect) && Array.isArray(b.sourceRect);
   if (SP_TYPES.has(a.t)) return a.id !== b.id && spCanCarry(a,b);
   if (a.t === 'text' && b.t === 'text' && !a.math && !b.math){
     return a.s === b.s && a.font === b.font && a.bold === b.bold && !a.turn && !b.turn;
   }
-  return canPresentMotion(a, b);
+  return nativeMotionKind(a,b) !== null;
 }
 function blendSceneColor(a, b, k){
   if (a === b) return a;
@@ -23750,6 +23801,65 @@ function presentInkFrame(from, to, k, plan = null){
   if (plan?.closed){ pts.push(pts[0],pts[1]); if (pr) pr.push(pr[0]); }
   return {...to,c:blendSceneColor(resolveColor(from.c),resolveColor(to.c),k),w:lerp(from.w,to.w,k),pts,pr};
 }
+function visualContour(o){
+  if (o.t === 'ink') return o;
+  const pts = o.s === 'line' ? [o.x1,o.y1,o.x2,o.y2] : [];
+  if (o.s !== 'line'){
+    const B = presentShapeBox(o);
+    for (const angle of presentShapeContourAngles(o,o,B,B)){
+      pts.push(...presentShapeWorldPoint(presentShapeRay(o,B,angle),B,o.turn || 0));
+    }
+    pts.push(pts[0],pts[1]);
+  }
+  return {t:'ink',id:o.id,pts,c:o.c,w:o.w || 3,linear:true};
+}
+function outlinePaint(o){
+  const filled = o.t === 'shape' && o.fill && o.fill !== 'none';
+  return {fill:filled ? (o.fill === 'solid' ? 1 : o.fa ?? .18) : 0,stroke:o.t === 'shape' && o.ns ? 0 : 1};
+}
+function planVisualContour(from,to){
+  const a = visualContour(from), b = visualContour(to);
+  return {a,b,ink:planInkMorph(a,b),fromPaint:outlinePaint(from),toPaint:outlinePaint(to)};
+}
+function visualContourFrame(move,k){
+  if (k <= 0) return [move.start];
+  if (k >= 1) return [move.end];
+  const {a,b,ink,fromPaint,toPaint} = move.contour;
+  const stroke = presentInkFrame(a,b,k,ink);
+  const alpha = lerp(fromPaint.fill,toPaint.fill,k);
+  stroke._alpha = lerp(fromPaint.stroke,toPaint.stroke,k);
+  if (alpha <= .003) return [stroke];
+  const pts = [];
+  for (let i = 0; i + 1 < stroke.pts.length; i += 2) pts.push([stroke.pts[i],stroke.pts[i+1]]);
+  return [{t:'shape',s:'poly',id:'morph-fill~'+move.end.id,pts,c:stroke.c,w:stroke.w,fill:'solid',ns:true,_alpha:alpha},stroke];
+}
+function handoffFrame(move,k){
+  if (k <= 0) return move.fromGroup;
+  if (k >= 1) return move.toGroup;
+  const {fromBox,toBox} = move;
+  const [ax,ay] = boxCenter(fromBox), [bx,by] = boxCenter(toBox);
+  const extent = b => Math.max(1,b.x2-b.x1,b.y2-b.y1);
+  const aw = extent(fromBox), bw = extent(toBox), w = lerp(aw,bw,k);
+  const x = lerp(ax,bx,k), y = lerp(ay,by,k);
+  const paint = (group,M,alpha) => group.map(o => ({...sceneObjectPose(o,M),_alpha:(o._alpha ?? 1)*alpha}));
+  return [
+    ...paint(move.fromGroup,fxAbout(w/aw,ax,ay,0,x-ax,y-ay),1-k),
+    ...paint(move.toGroup,fxAbout(w/bw,bx,by,0,x-bx,y-by),k)
+  ];
+}
+function drawGlyphTransition(c,move,k){
+  const {start,end} = move;
+  if (k <= 0 || k >= 1){ drawText(c,k <= 0 ? start : end); return; }
+  const base = fxMatArr(c.getTransform()), ak = fxKey([start]), bk = fxKey([end]);
+  const A = fxRec([start],S.index,base,ak), B = fxRec([end],S.index,base,bk);
+  if (!A.failed && !B.failed && A.dbb && B.dbb){
+    fxMorphDraw(c,{R:A,M:null,key:ak},{R:B,M:null,key:bk},k);
+    return;
+  }
+  for (const o of handoffFrame(move,k)){
+    c.save(); c.globalAlpha *= o._alpha; drawText(c,o); c.restore();
+  }
+}
 // Convert the final affine pose of a named page-script object to board geometry.
 function sceneObjectPose(o, matrix){
   if (!matrix) return o;
@@ -23757,6 +23867,14 @@ function sceneObjectPose(o, matrix){
   const turn = Math.atan2(matrix[1],matrix[0]) * 180 / Math.PI;
   const pt = (x,y) => fxPt(matrix,x,y);
   if (SP_TYPES.has(o.t)) return spScenePose(o,matrix);
+  if (o.t === 'img'){
+    const [x,y] = pt(o.x+o.w/2,o.y+o.h/2), w = o.w*scale, h = o.h*scale;
+    return {...o,x:x-w/2,y:y-h/2,w,h};
+  }
+  if (o.t === 'atom'){
+    const [x,y] = pt(o.x,o.y);
+    return {...o,x,y,fs:atomFS(o)*scale};
+  }
   if (o.t === 'text'){
     const [x,y] = pt(o.x,o.y);
     return {...o,x,y,fs:o.fs*scale,turn:(o.turn || 0)+turn};
@@ -23877,20 +23995,33 @@ function sceneBoundaryFrame(bridge, el){
 }
 function presentationMotion(pg, T, from, to){
   if (from !== to - 1) return null;
-  const targets = new Map(), sources = new Set();
+  const targets = new Map(), sources = new Set(), followers = new Set(), used = new Set();
   let duration = 0;
   for (const end of pg.objects){
     if (!end.stMorph || !Array.isArray(end.stIn) || T.P(end.stIn) !== to) continue;
-    const start = getObj(end.stMorph.from);
-    if (!canPresentMotion(start, end) || !Array.isArray(start.stOut) || T.P(start.stOut) !== to ||
-        !anVisAt(start, T, from) || !anVisAt(end, T, to) || sources.has(start.id) || targets.has(start.id)) continue;
-    const timing = motionTiming(end.stMorph);
-    const ink = end.t === 'ink' ? planInkMorph(start,end) : null;
-    targets.set(end.id, {start, end, pairs: end.stMorph.pairs, timing, ink});
-    sources.add(start.id);
+    const start = getObj(end.stMorph.from), kind = presentationMotionKind(start,end);
+    if (!kind || used.has(start.id) || used.has(end.id)) continue;
+    const fromGroup = resolveMotionGroup(start,end.stMorph.fromGroup), toGroup = resolveMotionGroup(end,end.stMorph.toGroup);
+    const members = [...fromGroup,...toGroup];
+    if (!fromGroup.length || !toGroup.length || members.some(o => used.has(o.id)) ||
+        new Set(members.map(o => o.id)).size !== members.length ||
+        fromGroup.some(o => !Array.isArray(o.stOut) || T.P(o.stOut) !== to || !anVisAt(o,T,from)) ||
+        toGroup.some(o => !Array.isArray(o.stIn) || T.P(o.stIn) !== to || !anVisAt(o,T,to))) continue;
+    const timing = motionTiming(end.stMorph), move = {start,end,kind,pairs:end.stMorph.pairs,timing};
+    if (kind === 'ink') move.ink = planInkMorph(start,end);
+    if (kind === 'contour') move.contour = planVisualContour(start,end);
+    if (kind === 'handoff' || kind === 'glyphs'){
+      move.fromGroup = fromGroup; move.toGroup = toGroup;
+      move.fromBox = motionGroupBounds(fromGroup); move.toBox = motionGroupBounds(toGroup);
+      if (!move.fromBox || !move.toBox) continue;
+    }
+    targets.set(end.id,move);
+    for (const o of fromGroup) sources.add(o.id);
+    for (const o of toGroup) if (o !== end) followers.add(o.id);
+    for (const o of members) used.add(o.id);
     duration = Math.max(duration, timing.at + timing.ms);
   }
-  return targets.size ? {targets, sources, duration} : null;
+  return targets.size ? {targets, sources, followers, duration} : null;
 }
 function tracePresentationObject(o, k){
   if (k >= 1) return o;
@@ -23949,10 +24080,12 @@ function stepGo(j, opts = {}){
   STEP.pg = pg.id; STEP.p = j; STEP.from = from == null ? -1 : from;
   STEP.t0 = aclock(); STEP.popped = new Set(); STEP.bridge = opts.bridge || null;
   const animate = opts.animate && from != null && from === j - 1;
-  const rewind = opts.animate && from === j + 1 ? stepNativeBackMs(pg,T,from) : 0;
+  const backwards = opts.animate && from === j + 1;
+  STEP.motion = animate ? presentationMotion(pg,T,from,j) : backwards ? presentationMotion(pg,T,j,from) : null;
+  const motionDuration = STEP.motion?.duration || 0;
+  const rewind = backwards ? Math.max(stepNativeBackMs(pg,T,from),motionDuration) : 0;
   if (rewind > 0 && wasActive) STEP.t0 -= Math.max(0,rewind-Math.min(rewind,opts.nativePhase ?? rewind));
-  STEP.motion = animate ? presentationMotion(pg, T, from, j) : null;
-  STEP.dur = animate ? Math.max(stepTransDur(pg, T, from, j), STEP.motion?.duration || 0) : rewind;
+  STEP.dur = animate ? Math.max(stepTransDur(pg,T,from,j),motionDuration) : rewind;
   if (!STEP.dur) STEP.from = j;
   // parada: a vista acompanha
   const s = T.pos[j][0];
@@ -24132,15 +24265,18 @@ function animDisplay(){
   // setas curvas que entram neste passo: são desenhadas, uma depois da outra
   const drawIn = inTrans && pf === p - 1 ? anArrowsIn(L, T, pf, p) : [], drawDur = mechDrawDur(drawIn.length);
   for (const o of L){
-    if (motion?.sources.has(o.id)) continue;
+    if (motion?.sources.has(o.id) || motion?.followers.has(o.id)) continue;
     const move = motion?.targets.get(o.id);
     if (move){
-      const k = motionProgress(el, move.timing);
-      if (o.t === 'shape') out.push(presentShapeFrame(move.start, move.end, k));
-      else if (o.t === 'ink') out.push(presentInkFrame(move.start, o, k, move.ink));
-      else if (o.t === 'img') out.push(presentImageFrame(move.start, o, k));
-      else if (o.t === 'spatial') out.push(spCarry(move.start, o, k, pg.presentationBg));
-      else post.push(c => drawFormulaTransition(c, move.start, move.end, k, move.pairs));
+      const k = motionProgress(pf === p + 1 ? Math.max(0,STEP.dur - el) : el,move.timing);
+      if (move.kind === 'shape') out.push(presentShapeFrame(move.start, o, k));
+      else if (move.kind === 'ink') out.push(presentInkFrame(move.start, o, k, move.ink));
+      else if (move.kind === 'image') out.push(presentImageFrame(move.start, o, k));
+      else if (move.kind === 'spatial') out.push(spCarry(move.start, o, k, pg.presentationBg));
+      else if (move.kind === 'contour') out.push(...visualContourFrame(move,k));
+      else if (move.kind === 'handoff') out.push(...handoffFrame(move,k));
+      else if (move.kind === 'glyphs') post.push(c => drawGlyphTransition(c,move,k));
+      else post.push(c => drawFormulaTransition(c, move.start, o, k, move.pairs));
       continue;
     }
     if (M && M.skip.has(o.id)) continue;
@@ -27027,7 +27163,7 @@ function presentationMotionDialog(a, b, s, next){
   const picks = h('div', {class: 'motion-pickers'});
   const pairsBox = h('div', {class: 'motion-pairs'});
   const note = h('p', {class: 'mtext', role: 'status'});
-  const formula = from.t === 'text';
+  const kind = presentationMotionKind(from,to), formula = kind === 'formula';
   let pending = null, pairs = existing && Array.isArray(to.stMorph.pairs) ? deep(to.stMorph.pairs) : [];
   const render = () => {
     picks.replaceChildren();
@@ -27053,8 +27189,15 @@ function presentationMotionDialog(a, b, s, next){
       pairsBox.append(...pairs.map(pair => h('button', {type: 'button', class: 'btn ghost',
         title: text('Remover associação', 'Remove match'), onclick: () => { pairs = pairs.filter(item => item !== pair); render(); }},
       caption(left, pair.from) + ' → ' + caption(right, pair.to) + ' ×')));
-      note.textContent = pending == null ? text('Clique no termo inicial e depois no termo correspondente.', 'Click the starting term and then its match.')
+      note.textContent = pending == null
+        ? text('Os termos em comum são associados automaticamente. Clique em dois termos para ajustar uma associação.',
+          'Shared terms are matched automatically. Click two terms to adjust a match.')
         : text('Agora clique no termo de destino.', 'Now click its match in the target formula.');
+    } else if (kind === 'handoff'){
+      note.textContent = text('Os objetos se alinham e o destino substitui a origem por dissolução.',
+        'The objects move into alignment and dissolve from one to the other.');
+    } else if (kind === 'glyphs'){
+      note.textContent = text('Os caracteres em comum acompanham a mudança de posição.', 'Shared characters move between the two texts.');
     } else {
       note.textContent = text('O primeiro estado selecionado se transforma no segundo.', 'The first selected pose animates into the second.');
     }
@@ -27067,20 +27210,26 @@ function presentationMotionDialog(a, b, s, next){
     const k = step.valueAsNumber, cue = [s, k];
     const before = (a, b) => a[0] < b[0] || (a[0] === b[0] && a[1] < b[1]);
     if (!Number.isInteger(k) || k < 1 || k > 1000){ fail('Informe um passo inteiro entre 1 e 1000.', 'Enter a whole step from 1 to 1000.'); return; }
-    if (!canPresentMotion(from, to) || [from, to].some(o => getObj(o.id) !== o || isLocked(o))){
+    const fromGroup = motionPoseGroup(from), toGroup = motionPoseGroup(to);
+    const all = [...fromGroup,...toGroup], ids = new Set(all.map(o => o.id));
+    if (!canPresentMotion(from,to) || ids.size !== all.length || all.some(o => getObj(o.id) !== o || isLocked(o))){
       fail('Selecione dois objetos compatíveis e destravados.', 'Choose two compatible unlocked objects.'); return;
     }
-    if (formula && !pairs.length){ fail('Associe pelo menos um termo para movê-lo.', 'Match at least one term to move it.'); return; }
-    if ((from.stIn && !before(from.stIn, cue)) || (to.stOut && !before(cue, to.stOut))){
+    if (fromGroup.some(o => o.stIn && !before(o.stIn,cue)) || toGroup.some(o => o.stOut && !before(cue,o.stOut))){
       fail('O passo precisa ocorrer entre a entrada da origem e a saída do destino.', 'Choose a step between the source entrance and target exit.'); return;
     }
-    if ((to.stMorph && to.stMorph.from !== from.id) ||
-        (from.stMorph?.from === to.id) || objs().some(o => o !== to && o.stMorph?.from === from.id)){
+    if (all.some(o => o !== to && o.stMorph) || (to.stMorph && to.stMorph.from !== from.id) ||
+        objs().some(o => o !== to && o.stMorph && motionReferenceIds(o).some(id => ids.has(id))) ||
+        all.some(o => o !== from && o !== to && (o.mf || o.fxDo || o.fxLife || o.stPlay || o.stDim))){
       fail('Esses objetos já têm uma transformação conflitante.', 'These objects already have a conflicting transition.'); return;
     }
     pushUndo();
-    from.stOut = cue; to.stIn = cue.slice();
-    to.stMorph = formula ? {from: from.id, pairs} : {from: from.id};
+    for (const o of fromGroup) o.stOut = cue.slice();
+    for (const o of toGroup) o.stIn = cue.slice();
+    to.stMorph = {from:from.id,
+      ...(formula && pairs.length ? {pairs} : {}),
+      ...(fromGroup.length > 1 ? {fromGroup:fromGroup.map(o => o.id)} : {}),
+      ...(toGroup.length > 1 ? {toGroup:toGroup.map(o => o.id)} : {})};
     closeModal(); stepExit(); S.sel.clear(); afterChange(); updateSelectionUI();
     canvas.focus({preventScroll: true});
     flashHint(text('Movimento no passo ', 'Motion on step ') + k + ' · →');
@@ -27120,10 +27269,22 @@ function morphSidesFor(hit){
 const stepsText = (pt, en) => LANG === 'en' ? en : pt;
 const compareVisualCues = (a, b) => a[0] - b[0] || a[1] - b[1];
 const complexStepObject = o => !!(o.stMorph || o.mf || o.stTrace || o.stPlay || o.stDim || o.fxDo || o.fxLife);
+function motionReferenceIds(o){
+  const m = o.stMorph;
+  if (!m) return [];
+  return [m.from,...(Array.isArray(m.fromGroup) ? m.fromGroup : []),...(Array.isArray(m.toGroup) ? m.toGroup : [])];
+}
 
 function visualStepRows(pg, timeline){
   const rows = new Map();
-  const sources = new Set(pg.objects.map(o => o.stMorph?.from).filter(Boolean));
+  const sources = new Set(), targets = new Set();
+  for (const o of pg.objects){
+    if (!o.stMorph) continue;
+    sources.add(o.stMorph.from);
+    targets.add(o.id);
+    for (const id of Array.isArray(o.stMorph.fromGroup) ? o.stMorph.fromGroup : []) sources.add(id);
+    for (const id of Array.isArray(o.stMorph.toGroup) ? o.stMorph.toGroup : []) targets.add(id);
+  }
   const add = (cue, label, ref = null) => {
     if (!Array.isArray(cue)) return;
     const pos = timeline.P(cue);
@@ -27134,8 +27295,8 @@ function visualStepRows(pg, timeline){
     else row.simple = false;
   };
   for (const o of pg.objects){
-    const simple = !complexStepObject(o) && !sources.has(o.id);
-    const motion = o.stMorph || o.mf;
+    const simple = !complexStepObject(o) && !sources.has(o.id) && !targets.has(o.id);
+    const motion = targets.has(o.id) || o.mf;
     add(o.stIn, motion ? stepsText('Transformação', 'Transition') : stepsText('Aparecer', 'Show'),
       simple ? {object: o, key: 'stIn'} : null);
     add(o.stOut, sources.has(o.id) ? stepsText('Transformação', 'Transition') : stepsText('Sumir', 'Hide'),
@@ -27258,10 +27419,11 @@ function renderVisualSteps(){
   const movers = targets.filter(o => !followers(o));
   const canShift = canAssign && !!movers.length && movers.every(o =>
     BOARD_STEP_MOVERS.has(o.t) && !(o.t === 'shape' && (o.a1 || o.a2)) && canShiftAt(o, cue)) &&
-    !pg.objects.some(o => ids.includes(o.stMorph?.from));
+    !pg.objects.some(o => motionReferenceIds(o).some(id => ids.includes(id)));
   const canMove = canEdit && selected.length === 2 && canPresentMotion(...selected) &&
-    selected.every(o => !isLocked(o) && !complexStepObject(o) && !o.stOut) &&
-    !selected[1].stIn && !pg.objects.some(o => o.stMorph?.from === selected[0].id || o.stMorph?.from === selected[1].id);
+    targets.every(o => !isLocked(o) && !complexStepObject(o) && !o.stOut) &&
+    motionPoseGroup(selected[1]).every(o => !o.stIn) &&
+    !pg.objects.some(o => motionReferenceIds(o).some(id => ids.includes(id)));
   const reaction = canEdit && selected.length === 1 && isRxnArrow(first) ? morphSidesFor({type: 'obj', obj: first}) : null;
   const reactionObjects = side => [...side.atoms, ...side.bonds, ...side.other];
   const canReact = reaction && reactionObjects(reaction.R).every(o =>

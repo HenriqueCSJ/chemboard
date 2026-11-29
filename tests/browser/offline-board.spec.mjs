@@ -619,10 +619,147 @@ test('morphs two independently sampled freehand loops with different directions 
   await expect.poll(async () => (await circleFrame())?.pts).toEqual(circle.pts);
   expect((await circleFrame()).pr).toBeUndefined();
   await page.keyboard.press('PageUp');
-  expect((await renderedObjects(page)).find(o => o.id === 'square')?.pr).toEqual(square.pr);
+  await expect.poll(async () => (await renderedObjects(page)).find(o => o.id === 'square')?.pr).toEqual(square.pr);
   await page.keyboard.press('Escape');
   const saved = await saveBoard(page);
   expect(saved.doc.pages[0].objects[0].pts).toEqual(square.pts);
   expect(saved.doc.pages[0].objects[1].pts).toEqual(circle.pts);
   expect(saved.doc.pages[0].objects[1].stMorph).toEqual({ from: 'square' });
+});
+
+async function createVisualMorph(page, from, to) {
+  const panel = await openVisualSteps(page);
+  await page.mouse.click(...from);
+  await page.keyboard.down('Shift');
+  await page.mouse.click(...to);
+  await page.keyboard.up('Shift');
+  await panel.getByRole('button', { name: 'Mover entre passos…', exact: true }).click();
+  return panel;
+}
+
+test('morphs a pen outline into a filled native shape with a gradual fill', async ({ page }) => {
+  const drawing = { id: 'sketch', t: 'ink', pts: [235, 245, 330, 255, 324, 348, 239, 337, 235, 245],
+    pr: [.33, .61, .75, .48, .33], c: 'p2', w: 5 };
+  const shape = { id: 'native', t: 'shape', s: 'ellipse', x1: 600, x2: 730, y1: 250, y2: 380,
+    c: 'p2', w: 6, fill: 'solid' };
+  await importBoard(page, manualFixture([drawing, shape]));
+  await expect.poll(async () => (await docState(page)).pages[0].objects.length).toBe(2);
+  const panel = await createVisualMorph(page, [238, 280], [665, 315]);
+  await page.getByRole('button', { name: 'Aplicar ao passo' }).click();
+  await panel.getByRole('button', { name: 'Ensaiar com PgDn / PgUp' }).click();
+  await page.keyboard.press('PageDown');
+  const between = async () => {
+    const frame = await renderedObjects(page);
+    const contour = frame.find(o => o.id === 'native' && o.t === 'ink');
+    const fill = frame.find(o => o.id === 'morph-fill~native');
+    return !!contour && !!fill && contour.pts[0] > 300 && contour.pts[0] < 620 &&
+      fill._alpha > .12 && fill._alpha < .9 && contour._alpha === 1;
+  };
+  await expect.poll(between).toBe(true);
+  await expect.poll(async () => (await renderedObjects(page)).some(o => o.id === 'native' && o.s === 'ellipse')).toBe(true);
+  await page.keyboard.press('PageUp');
+  await expect.poll(between).toBe(true);
+  await expect.poll(async () => (await renderedObjects(page)).find(o => o.id === 'sketch')?.pts).toEqual(drawing.pts);
+});
+
+const motionText = (id, x, s, math = false) => ({ id, t: 'text', x, y: 240, s, fs: 58, c: '#e11946', font: 'sans', math });
+
+async function observeGlyphsCrossing(page) {
+  await page.evaluate(() => {
+    const canvas = document.querySelector('#board');
+    const s = canvas.width / innerWidth;
+    const ctx = canvas.getContext('2d');
+    window.glyphsCrossed = new Promise(resolve => {
+      const started = performance.now();
+      function sample() {
+        const pixels = ctx.getImageData(345*s,225*s,200*s,110*s).data;
+        let count = 0;
+        for (let i = 0; i < pixels.length; i += 4) {
+          if (pixels[i] > 160 && pixels[i+1] < 100 && pixels[i+2] < 130) count++;
+        }
+        if (count > 40) return resolve(true);
+        if (performance.now() - started > 2200) return resolve(false);
+        requestAnimationFrame(sample);
+      }
+      requestAnimationFrame(sample);
+    });
+  });
+  await page.keyboard.press('PageDown');
+  expect(await page.evaluate(() => window.glyphsCrossed)).toBe(true);
+}
+
+test('moves shared glyphs from a plain label into a formula', async ({ page }) => {
+  await importBoard(page, manualFixture([motionText('plain', 215, 'x+1'), motionText('formula', 655, 'x+1', true)]));
+  await expect.poll(async () => (await docState(page)).pages[0].objects.length).toBe(2);
+  const panel = await createVisualMorph(page, [240, 263], [688, 263]);
+  await expect(page.getByText('Os caracteres em comum acompanham', { exact: false })).toBeVisible();
+  await page.getByRole('button', { name: 'Aplicar ao passo' }).click();
+  await panel.getByRole('button', { name: 'Ensaiar com PgDn / PgUp' }).click();
+  await observeGlyphsCrossing(page);
+});
+
+test('automatically matches formula terms and accepts a morph without manual pairs', async ({ page }) => {
+  await importBoard(page, manualFixture([motionText('left', 215, 'x+1', true), motionText('right', 655, 'x+2', true)]));
+  await expect.poll(async () => (await docState(page)).pages[0].objects.length).toBe(2);
+  const panel = await createVisualMorph(page, [240, 263], [685, 263]);
+  await expect(page.getByText('Os termos em comum são associados automaticamente', { exact: false })).toBeVisible();
+  await page.getByRole('button', { name: 'Aplicar ao passo' }).click();
+  expect((await docState(page)).pages[0].objects[1].stMorph).toEqual({ from: 'left' });
+  await panel.getByRole('button', { name: 'Ensaiar com PgDn / PgUp' }).click();
+  await observeGlyphsCrossing(page);
+});
+
+test('aligns an embedded image and a live model during a labeled dissolve', async ({ page }) => {
+  const asset = await imageAsset();
+  await importBoard(page, manualFixture([imageObject('source', 220, 230),liveModel('target', 640, 260, [32, 15])], { icon:asset }));
+  await expect.poll(async () => (await docState(page)).pages[0].objects.length).toBe(2);
+  const panel = await createVisualMorph(page, [265, 275], [700, 335]);
+  await expect(page.getByText('Os objetos se alinham e o destino', { exact:false })).toBeVisible();
+  await page.getByRole('button', { name: 'Aplicar ao passo' }).click();
+  await panel.getByRole('button', { name: 'Ensaiar com PgDn / PgUp' }).click();
+  await page.keyboard.press('PageDown');
+  await expect.poll(async () => {
+    const [source,target] = await renderedObjects(page);
+    return source?.t === 'img' && target?.t === 'spatial' && target._alpha > .1 && target._alpha < .9 &&
+      Math.abs(source.x+source.w/2-target.x-target.w/2) < 1e-8 &&
+      Math.abs(source.y+source.h/2-target.y-target.h/2) < 1e-8 &&
+      Math.abs(source._alpha+target._alpha-1) < 1e-8;
+  }).toBe(true);
+  await expect.poll(async () => (await renderedObjects(page)).map(o => o.id)).toEqual(['target']);
+});
+
+test('replaces the entire connected 2D structure with a live 3D model and reopens the animation', async ({ page }) => {
+  const objects = [
+    atomGlyph('left', 240, 305), atomGlyph('right', 340, 305),
+    { id:'bond', t:'bond', k:'cov', o:1, a:'left', b:'right' },
+    liveModel('target', 625, 240, [35, 5])
+  ];
+  await importBoard(page, manualFixture(objects));
+  await expect.poll(async () => (await docState(page)).pages[0].objects.length).toBe(4);
+  const panel = await createVisualMorph(page, [240,305], [690,320]);
+  await page.getByRole('button', { name: 'Aplicar ao passo' }).click();
+  await expect(panel.getByRole('listitem')).toHaveText(['1 · Transformação']);
+  const tags = (await docState(page)).pages[0].objects;
+  expect(tags.slice(0,3).map(o => o.stOut)).toEqual([[0,1],[0,1],[0,1]]);
+  expect(new Set(tags[3].stMorph.fromGroup)).toEqual(new Set(['left','right','bond']));
+  await panel.getByRole('button', { name: 'Ensaiar com PgDn / PgUp' }).click();
+  await page.keyboard.press('PageDown');
+  await expect.poll(async () => {
+    const frame = await renderedObjects(page);
+    const atom = frame.find(o => o.id === 'left'), bond = frame.find(o => o.id === 'bond');
+    const live = frame.find(o => o.id === 'target');
+    return atom?.x > 255 && atom?._alpha > .1 && atom._alpha < .9 &&
+      bond?._alpha === atom._alpha && live?._alpha > .1 && live._alpha < .9;
+  }).toBe(true);
+  await expect.poll(async () => (await renderedObjects(page)).map(o => o.id)).toEqual(['target']);
+  await page.keyboard.press('Escape');
+  const saved = await saveBoard(page);
+  await importBoard(page,saved);
+  await page.getByRole('button', { name:'Substituir o quadro atual' }).click();
+  const reopened = await openVisualSteps(page);
+  await reopened.getByRole('button', { name: 'Ensaiar com PgDn / PgUp' }).click();
+  await page.keyboard.press('PageDown');
+  await expect.poll(async () => (await renderedObjects(page)).map(o => o.id)).toEqual(['target']);
+  await page.keyboard.press('PageUp');
+  await expect.poll(async () => (await renderedObjects(page)).map(o => o.id).sort()).toEqual(['bond','left','right']);
 });
