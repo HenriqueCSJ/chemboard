@@ -10,7 +10,7 @@ export default defineConfig({
   outputDir: 'output/playwright/test-results',
   use: {
     browserName: 'chromium',
-    channel: process.env.PLAYWRIGHT_CHANNEL || (process.env.CI ? undefined : 'msedge'),
+    channel: process.env.PLAYWRIGHT_CHANNEL || (process.platform === 'win32' && !process.env.CI ? 'msedge' : undefined),
     headless: true,
     viewport: { width: 1280, height: 800 },
     locale: 'pt-BR',

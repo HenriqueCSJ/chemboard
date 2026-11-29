@@ -118,6 +118,10 @@ Abra um quadro JSON em **Menu → Abrir quadro…**. Para ler ou editar um arqui
 
 Para mover uma fórmula ou forma durante a aula, selecione a posição inicial e depois a final. Clique com o botão direito em um dos objetos e escolha **Mover entre passos…**. Em duas fórmulas, clique no termo de origem e no correspondente de destino nas prévias. Na apresentação, **→** ou **PgDn** aciona o movimento no passo escolhido.
 
+### Monte passos pela interface
+
+Abra **Menu → Passos…** e selecione os objetos no quadro. Use **Aparecer** ou **Sumir** para adicionar um passo. Para animar duas formas ou fórmulas, selecione o estado inicial, segure **Shift** e selecione o destino. Use **Mover entre passos…**. Para uma reação já desenhada, selecione a seta e use **Transformar reação**. As setas da lista reorganizam passos adjacentes e independentes de entrada e saída. Use **Ensaiar com PgDn / PgUp** para começar do início da página. Os passos vão junto com o quadro JSON. O painel também lista passos de roteiros para ensaio.
+
 ### Roteiro da página
 
 Use **Menu → Roteiro da página…** para escrever efeitos em português ou inglês. Você pode nomear um desenho no menu de contexto, posicionar objetos uns em relação aos outros, transformar formas, animar números e vinculá-los a gráficos. **Aplicar** registra uma edição que pode ser desfeita com **Ctrl+Z**, incluindo os objetos, o roteiro e o enquadramento. Durante a apresentação, a caneta e o marca-texto anotam apenas o passo atual. Use a barra de passos para limpar essas anotações durante a sessão. [Referência de comandos](scenes.md)

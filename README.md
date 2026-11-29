@@ -132,6 +132,10 @@ To animate a formula or a shape in a teaching step, select its initial and final
 
 While presenting, use Pen or Highlighter to annotate the current cue. The marks stay with that cue for the session. The step toolbar clears them, and **Ctrl+Z** undoes the last annotation on the current cue.
 
+### Build steps without a script
+
+Open **Menu → Steps…** and select objects on the board. Choose **Show** or **Hide** to add a step. To animate between two shapes or formulas, select the initial pose, hold **Shift** and select the target, then choose **Move between steps…**. Select a reaction arrow and choose **Transform reaction** to animate its reactants and products. Use the arrows in the list to reorder adjacent, independent show and hide steps. Choose **Rehearse with PgDn / PgUp** to start at the beginning of the page. The steps are saved with the board JSON. The panel lists existing scripted steps for rehearsal.
+
 ### Write a page script
 
 Open **Menu → Page script…** to author a single page in English or Portuguese. Name an existing drawing from its context menu to animate it in the script. You can place objects relative to one another, trace or morph shapes and equations, count numbers, and bind displayed values to live chart sliders. **Apply** edits the page and **Undo** restores its script, objects, and frame. [Page script reference](docs/scenes.md)
@@ -181,7 +185,7 @@ Include the browser and version, the board or lecture page, and the exact action
 
 The app entry point is [`index.html`](index.html). The [example boards](examples/) can be used to check import, lecture navigation, and scripted playback. GitHub Pages serves the committed HTML from the root of `main`.
 
-Editing the board JSON format? Work in [`src/board-file.mjs`](src/board-file.mjs), then run `npm ci` and `npm run build` to refresh the embedded module in `index.html`. Run `npm run check:offline` to check that the committed HTML matches the source. `npm test` checks the JSON format. `npm run test:browser` opens the HTML directly with networking disabled and uses Edge locally or Playwright Chromium in CI.
+Editing the board JSON format? Work in [`src/board-file.mjs`](src/board-file.mjs), then run `npm ci` and `npm run build` to refresh the embedded module in `index.html`. Run `npm run check:offline` to check that the committed HTML matches the source. `npm test` checks the JSON format. `npm run test:browser` opens the HTML directly with networking disabled and uses Edge on Windows or Playwright Chromium elsewhere. For Chromium, run `npx playwright install chromium` once.
 
 The Pages check runs after each push to `main` and daily. It compares the public homepage, lesson downloads and media with the current branch, allowing time for deployment to propagate. [Pages verification runs](https://github.com/HenriqueCSJ/chemboard/actions/workflows/verify-pages.yml)
 

@@ -581,6 +581,25 @@ body.steps-on #hint{ display: none; }
 .ptab-editor{ display:grid; gap:10px; }
 .ptab-editor label{ display:grid; gap:4px; }
 .ptab-editor select{ width:100%; min-width:0; }
+/* Visual authoring stays beside the board so objects remain selectable. */
+#visualStepsPanel{
+  position: absolute; top: calc(12px + var(--visual-steps-top, 42px) + 8px); right: 12px;
+  width: min(335px, calc(100% - 76px)); max-height: calc(100% - var(--visual-steps-top, 42px) - 68px);
+  overflow: auto; display: grid; gap: 12px; padding: 12px; color: var(--ui-fg);
+}
+#visualStepsPanel .vs-head, #visualStepsPanel li{
+  display: flex; align-items: center; justify-content: space-between; gap: 8px;
+}
+#visualStepsPanel h2{ margin: 0; font-size: 15px; }
+#visualStepsPanel .vs-help{ margin: 0; color: var(--ui-muted); font-size: 13px; line-height: 1.4; }
+#visualStepsPanel .vs-actions, #visualStepsPanel .vs-order{ display: flex; flex-wrap: wrap; gap: 6px; }
+#visualStepsPanel .vs-order{ flex: none; flex-wrap: nowrap; }
+#visualStepsPanel .vs-list{ display: grid; gap: 5px; list-style: none; margin: 0; padding: 0; }
+#visualStepsPanel li{ border-top: 1px solid var(--ui-line); padding-top: 5px; font-size: 13px; }
+#visualStepsPanel .btn:disabled, #visualStepsPanel .ibtn:disabled{ opacity: .45; cursor: default; }
+@media (max-width: 700px) and (orientation: portrait){
+  #visualStepsPanel{ top: auto; bottom: 58px; max-height: min(42dvh, 370px); width: calc(100% - 24px); }
+}
 </style>
 </head>
 <body>
@@ -10891,6 +10910,7 @@ function updateSelectionUI(){
   for (const id of S.sel) if (isLocked(getObj(id))) S.sel.delete(id);
   if (S.tool === 'select') renderOptBar();
   S.dirty = true;
+  renderVisualSteps();
 }
 function setElement(el){
   S.settings.lewis.element = el; saveSettings();
@@ -11083,6 +11103,7 @@ function openMainMenu(anchor){
     '-',
     {label: 'Ocultar a interface', icon: 'eye', key: 'U', fn: toggleUI},
     {label: 'Aulas prontas…', icon: 'book', fn: openLectures},
+    {label: stepsText('Passos…', 'Steps…'), icon: 'play', fn: openVisualSteps},
     {label: 'Roteiro da página…', icon: 'play', fn: openSceneScript},
     {label: LANG === 'en' ? 'Animation script…' : 'Roteiro de animação…', icon: 'zap', fn: openMotionScript},
     ...(ic677SymmetryChapters().length ? [{label: LANG === 'en' ? 'Lecture chapters…' : 'Capítulos da aula…',
@@ -11286,6 +11307,7 @@ function updatePageBar(){
   const l = $('#pgLabel'); if (!l) return;
   l.textContent = `${S.doc.cur + 1} / ${S.doc.pages.length}`;
   l.title = page().name;
+  renderVisualSteps();
 }
 function gotoPage(i, opts = {}){
   if (i < 0 || i >= S.doc.pages.length) return;
@@ -11643,7 +11665,8 @@ function initKeyboard(){
     if ($('#modalBack')){ if (e.key === 'Escape') closeModal(); return; }
     const k = e.key, mod = e.ctrlKey || e.metaKey;
     if (k === 'Escape' && closeToolbarOverflow(true)){ e.preventDefault(); return; }
-    const toolbar = tgt?.closest?.('#topbar, .toolbar-overflow');
+    if (tgt?.closest?.('#visualStepsPanel') && k === 'Escape'){ e.preventDefault(); closeVisualSteps(true); return; }
+    const toolbar = tgt?.closest?.('#topbar, .toolbar-overflow, #visualStepsPanel');
     if (toolbar && (k === 'Tab' || k === ' ' || k === 'Enter')) return;
     if (S.crop && (k === 'Enter' || k === 'Escape')){ e.preventDefault(); endCrop(k === 'Enter'); return; }
     if (k === ' '){ if (!S.spaceDown){ S.spaceDown = true; canvas.style.cursor = 'grab'; } e.preventDefault(); return; }
@@ -22516,6 +22539,7 @@ function focusRect(r){
   setView(t.s, t.ox, t.oy);
   // A camada da vista anterior não tem os objetos fora da tela. Pinte o painel completo no próximo quadro.
   S.dirty = true;
+  renderVisualSteps();
 }
 function viewIsAt(r){
   const t = viewForRect(r[0], r[1], r[2], r[3]), v = view();
@@ -22556,9 +22580,9 @@ function focusLockedAt(x, y){
     if (st.length){ STOPAT.set(pg.id, 0); focusRect(st[0]); } else fitAll(true);
     return true;
   }
-  focusRect(r);
   const j = st.findIndex(q => Math.abs(q[0] - r[0]) + Math.abs(q[1] - r[1]) + Math.abs(q[2] - r[2]) + Math.abs(q[3] - r[3]) < 4);
   if (j >= 0) STOPAT.set(pg.id, j);
+  focusRect(r);
   return true;
 }
 // guarda a vista atual como parada da página
@@ -22566,10 +22590,10 @@ function addStopHere(){
   const A = freeArea(), v = view(), pg = page();
   const r = [(A.l + STOP_PAD - v.ox) / v.s, (A.t + STOP_PAD - v.oy) / v.s, (A.r - STOP_PAD - v.ox) / v.s, (A.b - STOP_PAD - v.oy) / v.s].map(n => Math.round(n * 10) / 10);
   if (!pg.stops) pg.stops = [];
-  pg.stops.push(r); STOPAT.set(pg.id, pg.stops.length - 1); scheduleSave();
+  pg.stops.push(r); STOPAT.set(pg.id, pg.stops.length - 1); scheduleSave(); renderVisualSteps();
   toast(`Parada ${pg.stops.length} guardada. Percorra as paradas com → e ← (ou PgDn e PgUp).`, 'ok', 4200);
 }
-function clearStops(){ const pg = page(); delete pg.stops; STOPAT.delete(pg.id); scheduleSave(); toast('Paradas desta página apagadas', 'ok'); }
+function clearStops(){ const pg = page(); delete pg.stops; STOPAT.delete(pg.id); scheduleSave(); renderVisualSteps(); toast('Paradas desta página apagadas', 'ok'); }
 // A aula mede os textos para centralizar, alinhar e quebrar linhas: as fontes precisam estar carregadas antes
 // (o navegador só baixa cada peso e cada alfabeto quando ele aparece pela primeira vez). Sem rede, segue com as fontes do sistema.
 function ensureFonts(ms = 3500){
@@ -23872,6 +23896,7 @@ function stepTransDur(pg, T, a, b){
 }
 /* vai para a posição j da linha do tempo; opts.animate: transição a partir da posição anterior */
 function stepGo(j, opts = {}){
+  closeVisualSteps();
   const pg = page(), T = stepTimeline(pg);
   j = clamp(j, 0, T.n - 1);
   const wasActive = stepActive(), prev = wasActive ? STEP.p : null;
@@ -27045,6 +27070,166 @@ function morphSidesFor(hit){
   }
   return isRxnArrow(o) ? morphSides(o, objs(), false) : null;
 }
+/* ---------- edição visual do passo a passo ---------- */
+const stepsText = (pt, en) => LANG === 'en' ? en : pt;
+const compareVisualCues = (a, b) => a[0] - b[0] || a[1] - b[1];
+const complexStepObject = o => !!(o.stMorph || o.mf || o.stTrace || o.stPlay || o.stDim || o.fxDo || o.fxLife);
+
+function visualStepRows(pg, timeline){
+  const rows = new Map();
+  const sources = new Set(pg.objects.map(o => o.stMorph?.from).filter(Boolean));
+  const add = (cue, label, ref = null) => {
+    if (!Array.isArray(cue)) return;
+    const pos = timeline.P(cue);
+    if (!rows.has(pos)) rows.set(pos, {cue: timeline.pos[pos], labels: new Set(), refs: [], simple: true});
+    const row = rows.get(pos);
+    row.labels.add(label);
+    if (ref) row.refs.push(ref);
+    else row.simple = false;
+  };
+  for (const o of pg.objects){
+    const simple = !complexStepObject(o) && !sources.has(o.id);
+    const motion = o.stMorph || o.mf;
+    add(o.stIn, motion ? stepsText('Transformação', 'Transition') : stepsText('Aparecer', 'Show'),
+      simple ? {object: o, key: 'stIn'} : null);
+    add(o.stOut, sources.has(o.id) ? stepsText('Transformação', 'Transition') : stepsText('Sumir', 'Hide'),
+      simple ? {object: o, key: 'stOut'} : null);
+    add(o.stDim, stepsText('Atenuar', 'Dim'));
+    if (Array.isArray(o.stPlay)){
+      for (let stage = 0; stage < anStages(o); stage++){
+        add([o.stPlay[0], (o.stPlay[1] | 0) + stage], stepsText('Animação', 'Animation'));
+      }
+    }
+    for (const effect of Array.isArray(o.fxDo) ? o.fxDo : []) add(effect?.at, stepsText('Efeito', 'Effect'));
+    for (const effect of Array.isArray(o.fxLife) ? o.fxLife : []) add(effect?.at, stepsText('Efeito', 'Effect'));
+  }
+  for (const cue of Array.isArray(pg.scriptCues) ? pg.scriptCues : []){
+    add(cue?.at, cue?.label || stepsText('Roteiro', 'Script'));
+  }
+  if (pg.motionLesson?.kind === 'scene' && !pg.motionLesson.pageSyntax && Array.isArray(pg.motionLesson.cues)){
+    for (const [k, cue] of pg.motionLesson.cues.slice(0, 257).entries()){
+      add([0, k], (typeof cue === 'string' ? cue : cue?.label) || stepsText('Roteiro', 'Script'));
+    }
+  }
+  return [...rows.entries()].sort(([a], [b]) => a - b).map(([, row]) => row);
+}
+
+function visualStepSwap(a, b){
+  if (!a?.simple || !b?.simple || a.cue[0] !== b.cue[0] ||
+      Math.min(a.cue[1], b.cue[1]) < 1 || Math.abs(a.cue[1] - b.cue[1]) !== 1) return null;
+  const changes = [...a.refs.map(ref => ({...ref, cue: b.cue})), ...b.refs.map(ref => ({...ref, cue: a.cue}))];
+  const byObject = new Map();
+  for (const {object, key, cue} of changes){
+    if (isLocked(object)) return null;
+    if (!byObject.has(object)) byObject.set(object, {stIn: object.stIn, stOut: object.stOut});
+    byObject.get(object)[key] = cue;
+  }
+  for (const {stIn, stOut} of byObject.values()){
+    if (stIn && stOut && compareVisualCues(stIn, stOut) >= 0) return null;
+  }
+  return changes;
+}
+
+function renderVisualSteps(){
+  const panel = $('#visualStepsPanel');
+  if (!panel) return;
+  const pg = page(), timeline = stepTimeline(pg), stop = stepAuthorStop(pg);
+  const cue = [stop, timeline.kmax[stop] + 1];
+  const scripted = !!(pg.script || pg.scriptOmitted || pg.motionLesson || pg.scriptCues?.length);
+  const selected = [...S.sel].map(getObj).filter(Boolean);
+  const first = selected[0];
+  const hitType = first?.t === 'atom' || first?.t === 'bond' ? first.t : 'obj';
+  const ids = selected.length === 1 ? animTargets({type: hitType, [hitType]: first}) : selected.map(o => o.id);
+  const targets = ids.map(getObj).filter(Boolean);
+  const canEdit = !scripted && cue[1] <= 1000;
+  const canAssign = canEdit && targets.length > 0 && targets.every(o => !isLocked(o) && !o.fxLife);
+  const canShow = canAssign && targets.every(o => !o.stIn && (!o.stOut || compareVisualCues(cue, o.stOut) < 0));
+  const canHide = canAssign && targets.every(o => !o.stOut && (!o.stIn || compareVisualCues(o.stIn, cue) < 0));
+  const canMove = canEdit && selected.length === 2 && canPresentMotion(...selected) &&
+    selected.every(o => !isLocked(o) && !complexStepObject(o) && !o.stOut) &&
+    !selected[1].stIn && !pg.objects.some(o => o.stMorph?.from === selected[0].id || o.stMorph?.from === selected[1].id);
+  const reaction = canEdit && selected.length === 1 && isRxnArrow(first) ? morphSidesFor({type: 'obj', obj: first}) : null;
+  const reactionObjects = side => [...side.atoms, ...side.bonds, ...side.other];
+  const canReact = reaction && reactionObjects(reaction.R).every(o =>
+    !isLocked(o) && !complexStepObject(o) && !o.stOut && (!o.stIn || compareVisualCues(o.stIn, cue) < 0)) &&
+    reactionObjects(reaction.P).every(o => !isLocked(o) && !anHasTags(o));
+  const focusKey = panel.contains(document.activeElement) ? document.activeElement.dataset.control : undefined;
+  const button = (label, key, enabled, action, cls = 'btn ghost') =>
+    h('button', {type: 'button', class: cls, 'data-control': key, disabled: !enabled, onclick: action}, label);
+  const rows = visualStepRows(pg, timeline);
+  const shift = changes => {
+    pushUndo();
+    for (const {object, key, cue} of changes) object[key] = cue.slice();
+    afterChange();
+    updateStepBar(true);
+  };
+  const orderButton = (row, other, direction, i) => {
+    const changes = canEdit && visualStepSwap(row, other);
+    const up = direction === 'up';
+    const label = up ? stepsText('Subir passo', 'Move step up') : stepsText('Descer passo', 'Move step down');
+    return h('button', {
+      type: 'button', class: 'ibtn sm', 'data-control': direction + i, disabled: !changes,
+      'aria-label': label + ' ' + stepLabel(timeline, ...row.cue), title: label,
+      onclick: () => shift(changes)
+    }, up ? '↑' : '↓');
+  };
+  const hint = scripted
+    ? stepsText('Esta página tem um roteiro. Edite os passos no roteiro.', 'This page has a script. Edit its steps in the script.')
+    : stepsText('Selecione no quadro. Use Shift para selecionar dois estados ou selecione a seta de uma reação.',
+      'Select on the board. Use Shift to select two poses, or select a reaction arrow.');
+  panel.setAttribute('aria-label', stepsText('Passos', 'Steps'));
+  panel.replaceChildren(
+    h('div', {class: 'vs-head'}, h('h2', {tabindex: '-1'}, stepsText('Passos', 'Steps')),
+      h('button', {type: 'button', class: 'ibtn sm', 'data-control': 'close',
+        'aria-label': stepsText('Fechar passos', 'Close steps'), onclick: () => closeVisualSteps(true)}, '×')),
+    h('p', {class: 'vs-help'}, hint),
+    canEdit && timeline.NS > 1 && h('p', {class: 'vs-help'}, stepsText('Próxima ação no passo ', 'Next action at step ') + stepLabel(timeline, ...cue)),
+    !scripted && h('div', {class: 'vs-actions', role: 'group', 'aria-label': stepsText('Adicionar ações', 'Add actions')},
+      button(stepsText('Aparecer', 'Show'), 'show', canShow, () => animAssign(ids, 'stIn', cue)),
+      button(stepsText('Sumir', 'Hide'), 'hide', canHide, () => animAssign(ids, 'stOut', cue)),
+      button(stepsText('Mover entre passos…', 'Move between steps…'), 'move', canMove, () => presentationMotionDialog(...selected, ...cue)),
+      button(stepsText('Transformar reação', 'Transform reaction'), 'reaction', canReact, () => morphMenuAssign(reaction, cue, 'dim'))),
+    rows.length
+      ? h('ol', {class: 'vs-list'}, rows.map((row, i) => h('li', {},
+        h('span', {}, stepLabel(timeline, ...row.cue) + ' · ' + [...row.labels].join(', ')),
+        !scripted && row.simple && h('div', {class: 'vs-order'},
+          orderButton(row, rows[i - 1], 'up', i), orderButton(row, rows[i + 1], 'down', i)))))
+      : h('p', {class: 'vs-help'}, stepsText('Nenhum passo nesta página.', 'No steps on this page.')),
+    button(stepsText('Ensaiar com PgDn / PgUp', 'Rehearse with PgDn / PgUp'), 'preview', timeline.has, () => {
+      closeVisualSteps(true);
+      stepRestart();
+    }, 'btn')
+  );
+  if (focusKey) (panel.querySelector(`[data-control="${focusKey}"]:enabled`) || panel.querySelector('h2')).focus({preventScroll: true});
+  fitVisualSteps(panel);
+}
+
+function fitVisualSteps(panel){
+  const topbar = $('#topbar').getBoundingClientRect();
+  panel.style.setProperty('--visual-steps-top', Math.max(36, topbar.bottom - 12) + 'px');
+}
+
+function openVisualSteps(){
+  if (stepActive()) stepExit();
+  let panel = $('#visualStepsPanel');
+  if (!panel){
+    panel = h('aside', {id: 'visualStepsPanel', class: 'pill'});
+    $('#chrome').appendChild(panel);
+  }
+  setTool('select');
+  renderVisualSteps();
+  panel.querySelector('h2').focus({preventScroll: true});
+}
+
+addEventListener('resize', () => { const panel = $('#visualStepsPanel'); if (panel) fitVisualSteps(panel); });
+
+function closeVisualSteps(focusBoard = false){
+  const panel = $('#visualStepsPanel');
+  if (!panel) return;
+  panel.remove();
+  if (focusBoard) canvas.focus({preventScroll: true});
+}
+
 function animMenuItems(hit){
   const ids = animTargets(hit), list = ids.map(getObj).filter(Boolean);
   if (!list.length) return [];
