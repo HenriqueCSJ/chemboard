@@ -120,7 +120,7 @@ Para mover uma fórmula ou forma durante a aula, selecione a posição inicial e
 
 ### Monte passos pela interface
 
-Abra **Menu → Passos…** e selecione os objetos no quadro. Use **Aparecer** ou **Sumir** para adicionar um passo. Para animar duas formas ou fórmulas, selecione o estado inicial, segure **Shift** e selecione o destino. Use **Mover entre passos…**. Para uma reação já desenhada, selecione a seta e use **Transformar reação**. As setas da lista reorganizam passos adjacentes e independentes de entrada e saída. Use **Ensaiar com PgDn / PgUp** para começar do início da página. Os passos vão junto com o quadro JSON. O painel também lista passos de roteiros para ensaio.
+Abra **Menu → Passos…** e selecione os objetos no quadro. Use **Aparecer** ou **Sumir** para adicionar um passo. Para mover uma molécula 2D inteira, um desenho a caneta, uma imagem ou um modelo 3D vivo, use **Mover seleção…** e clique no destino. Segure **Shift** para adicionar objetos à seleção. Para animar dois estados compatíveis de uma forma, fórmula, traço, imagem ou modelo 3D vivo, selecione o estado inicial, segure **Shift** e selecione o destino. Use **Mover entre passos…**. Para uma reação já desenhada, selecione a seta e use **Transformar reação**. As setas da lista reorganizam passos adjacentes e independentes de entrada e saída. Use **Ensaiar com PgDn / PgUp** para começar do início da página. Os passos vão junto com o quadro JSON. O painel também lista passos de roteiros para ensaio.
 
 ### Roteiro da página
 

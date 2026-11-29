@@ -596,6 +596,7 @@ body.steps-on #hint{ display: none; }
 #visualStepsPanel .vs-order{ flex: none; flex-wrap: nowrap; }
 #visualStepsPanel .vs-list{ display: grid; gap: 5px; list-style: none; margin: 0; padding: 0; }
 #visualStepsPanel li{ border-top: 1px solid var(--ui-line); padding-top: 5px; font-size: 13px; }
+#board.steps-placement{ cursor: crosshair !important; }
 #visualStepsPanel .btn:disabled, #visualStepsPanel .ibtn:disabled{ opacity: .45; cursor: default; }
 @media (max-width: 700px) and (orientation: portrait){
   #visualStepsPanel{ top: auto; bottom: 58px; max-height: min(42dvh, 370px); width: calc(100% - 24px); }
@@ -8602,7 +8603,9 @@ function atomNear(x, y, maxRho = 1.6, includeLocked = false){
 
 /* ---------- movimento ---------- */
 function moveObj(o, dx, dy){
-  if (isLocked(o)) return;
+  if (!isLocked(o)) translateBoardObject(o, dx, dy);
+}
+function translateBoardObject(o, dx, dy){
   switch (o.t){
     case 'inset': o.x += dx; o.y += dy; break;
     case 'orb': if (o.at){ o.dx = (o.dx || 0) + dx; o.dy = (o.dy || 0) + dy; } else { o.x += dx; o.y += dy; } break;
@@ -8905,6 +8908,7 @@ function onDown(e){
   if (S.cellEdit) tableCommitEdit();
   canvas.focus({preventScroll: true});
   const q = ptr(e);
+  if (S.stepPlacement && e.isPrimary && e.button === 0 && !S.spaceDown){ finishStepPlacement(q); return; }
   if (e.pointerType === 'touch'){
     touches.set(e.pointerId, {x: e.clientX, y: e.clientY});
     if (touches.size === 2){
@@ -10629,6 +10633,7 @@ function initUI(){
 }
 
 function setTool(t){
+  if (t !== S.tool && S.stepPlacement) cancelStepPlacement();
   if (t !== S.tool && (P?.liveInk || P?.mode === 'erase' || P?.mode === 'rotate' || P?.mode === 'chain' || P?.mode === 'charge' || P?.mode === 'pair')) cancelGesture();
   if (S.editing) commitTextEdit();
   if (S.crop && t !== 'select') endCrop(true);
@@ -11664,6 +11669,7 @@ function initKeyboard(){
     if (tgt && tgt.closest && tgt.closest('#calcPanel')) return;
     if ($('#modalBack')){ if (e.key === 'Escape') closeModal(); return; }
     const k = e.key, mod = e.ctrlKey || e.metaKey;
+    if (k === 'Escape' && S.stepPlacement){ e.preventDefault(); cancelStepPlacement(); return; }
     if (k === 'Escape' && closeToolbarOverflow(true)){ e.preventDefault(); return; }
     if (tgt?.closest?.('#visualStepsPanel') && k === 'Escape'){ e.preventDefault(); closeVisualSteps(true); return; }
     const toolbar = tgt?.closest?.('#topbar, .toolbar-overflow, #visualStepsPanel');
@@ -23682,12 +23688,16 @@ function isFormulaForMotion(o){
   return o?.t === 'text' && o.math && !o.turn && typeof o.s === 'string' && !!o.s.trim();
 }
 function isInkForMotion(o){
-  return o?.t === 'ink' && !o.hl && !o.pr && Number.isFinite(o.w) && o.w > 0 &&
-    Array.isArray(o.pts) && o.pts.length >= 4 && o.pts.length % 2 === 0 && o.pts.every(Number.isFinite);
+  return o?.t === 'ink' && !o.hl && Number.isFinite(o.w) && o.w > 0 &&
+    Array.isArray(o.pts) && o.pts.length >= 4 && o.pts.length % 2 === 0 && o.pts.every(Number.isFinite) &&
+    (!o.pr || Array.isArray(o.pr) && o.pr.length * 2 === o.pts.length && o.pr.every(Number.isFinite));
 }
 function canPresentMotion(a, b){
   if (!a || !b || a.id === b.id || a.t !== b.t) return false;
-  if (a.t === 'ink') return isInkForMotion(a) && isInkForMotion(b) && a.pts.length === b.pts.length;
+  if (a.t === 'ink') return isInkForMotion(a) && isInkForMotion(b) && a.pts.length === b.pts.length && !!a.pr === !!b.pr;
+  if (a.t === 'img') return !!a.asset && a.asset === b.asset && (a.rot || 0) === (b.rot || 0) &&
+    !!a.fx === !!b.fx && ['x','y','w','h'].every(k => (a.crop || FULLCROP)[k] === (b.crop || FULLCROP)[k]);
+  if (a.t === 'spatial') return spCanCarry(a, b);
   return a.t === 'shape' ? canPresentShapeMorph(a, b) : isFormulaForMotion(a) && isFormulaForMotion(b);
 }
 function canCarrySceneObject(a, b){
@@ -23704,9 +23714,13 @@ function blendSceneColor(a, b, k){
   return '#' + [1,3,5].map(i => Math.round(lerp(parseInt(a.slice(i,i+2),16),
     parseInt(b.slice(i,i+2),16),k)).toString(16).padStart(2,'0')).join('');
 }
+function presentImageFrame(from, to, k){
+  return {...to,x:lerp(from.x,to.x,k),y:lerp(from.y,to.y,k),w:lerp(from.w,to.w,k),h:lerp(from.h,to.h,k)};
+}
 function presentInkFrame(from, to, k){
   return {...to, c:blendSceneColor(resolveColor(from.c),resolveColor(to.c),k), w:lerp(from.w,to.w,k),
-    pts:to.pts.map((value,i) => lerp(from.pts[i],value,k))};
+    pts:to.pts.map((value,i) => lerp(from.pts[i],value,k)),
+    ...(to.pr ? {pr:to.pr.map((value,i) => lerp(from.pr[i],value,k))} : {})};
 }
 // Convert the final affine pose of a named page-script object to board geometry.
 function sceneObjectPose(o, matrix){
@@ -23819,6 +23833,7 @@ function sceneBoundaryFrame(bridge, el){
     }
     else if (to.t === 'shape') frame = {...presentShapeFrame(from, to, k), w:lerp(from.w,to.w,k)};
     else if (to.t === 'ink') frame = presentInkFrame(from, to, k);
+    else if (to.t === 'img') frame = presentImageFrame(from, to, k);
     else if (SP_TYPES.has(to.t)) frame = spCarry(from,to,k,blendSceneColor(bridge.fromBg,bridge.toBg,k));
     else {
       frame = {...to,x:lerp(from.x,to.x,k),y:lerp(from.y,to.y,k),fs:lerp(from.fs,to.fs,k)};
@@ -23905,7 +23920,7 @@ function stepGo(j, opts = {}){
   STEP.pg = pg.id; STEP.p = j; STEP.from = from == null ? -1 : from;
   STEP.t0 = aclock(); STEP.popped = new Set(); STEP.bridge = opts.bridge || null;
   const animate = opts.animate && from != null && from === j - 1;
-  const rewind = opts.animate && from === j + 1 ? spBackMs(pg,T,from) : 0;
+  const rewind = opts.animate && from === j + 1 ? stepNativeBackMs(pg,T,from) : 0;
   if (rewind > 0 && wasActive) STEP.t0 -= Math.max(0,rewind-Math.min(rewind,opts.nativePhase ?? rewind));
   STEP.motion = animate ? presentationMotion(pg, T, from, j) : null;
   STEP.dur = animate ? Math.max(stepTransDur(pg, T, from, j), STEP.motion?.duration || 0) : rewind;
@@ -24094,6 +24109,8 @@ function animDisplay(){
       const k = motionProgress(el, move.timing);
       if (o.t === 'shape') out.push(presentShapeFrame(move.start, move.end, k));
       else if (o.t === 'ink') out.push(presentInkFrame(move.start, o, k));
+      else if (o.t === 'img') out.push(presentImageFrame(move.start, o, k));
+      else if (o.t === 'spatial') out.push(spCarry(move.start, o, k, pg.presentationBg));
       else post.push(c => drawFormulaTransition(c, move.start, move.end, k, move.pairs));
       continue;
     }
@@ -26916,10 +26933,10 @@ function mechDescribe(o){
    ============================================================ */
 function stepLabel(T, s, k){ return T.NS > 1 ? `${k} (${s ? tt('parada') + ' ' + s : tt('vista da página inteira')})` : String(k); }
 function stepAuthorStop(pg){ return stepActive() ? stepTimeline(pg).pos[STEP.p][0] : stepCurStop(pg); }
-function animTargets(hit){
+function animTargets(hit, wholeMolecule = false){
   const ids = new Set();
   const id = hit.type === 'atom' || hit.type === 'egroup' || hit.type === 'zone' ? hit.atom.id : hit.type === 'bond' ? hit.bond.id : hit.obj.id;
-  if (S.sel.size > 1 && S.sel.has(id)) return [...S.sel];
+  if (!wholeMolecule && S.sel.size > 1 && S.sel.has(id)) return [...S.sel];
   if (hit.type === 'atom' || hit.type === 'egroup' || hit.type === 'zone' || hit.type === 'bond'){
     const a0 = hit.type === 'bond' ? hit.bond.a : hit.atom.id;
     moleculeIds(a0).forEach(x => ids.add(x));
@@ -27010,7 +27027,7 @@ function presentationMotionDialog(a, b, s, next){
       note.textContent = pending == null ? text('Clique no termo inicial e depois no termo correspondente.', 'Click the starting term and then its match.')
         : text('Agora clique no termo de destino.', 'Now click its match in the target formula.');
     } else {
-      note.textContent = text('A primeira forma selecionada se move até a segunda.', 'The first selected shape moves into the second.');
+      note.textContent = text('O primeiro estado selecionado se transforma no segundo.', 'The first selected pose animates into the second.');
     }
   };
   const swap = h('button', {type: 'button', class: 'btn ghost', onclick: () => {
@@ -27100,7 +27117,8 @@ function visualStepRows(pg, timeline){
         add([o.stPlay[0], (o.stPlay[1] | 0) + stage], stepsText('Animação', 'Animation'));
       }
     }
-    for (const effect of Array.isArray(o.fxDo) ? o.fxDo : []) add(effect?.at, stepsText('Efeito', 'Effect'));
+    for (const effect of Array.isArray(o.fxDo) ? o.fxDo : [])
+      add(effect?.at, isBoardMove(effect) ? stepsText('Mover', 'Move') : stepsText('Efeito', 'Effect'));
     for (const effect of Array.isArray(o.fxLife) ? o.fxLife : []) add(effect?.at, stepsText('Efeito', 'Effect'));
   }
   for (const cue of Array.isArray(pg.scriptCues) ? pg.scriptCues : []){
@@ -27130,6 +27148,64 @@ function visualStepSwap(a, b){
   return changes;
 }
 
+const BOARD_STEP_MOVERS = new Set(['atom', 'ink', 'img', 'spatial', 'shape', 'text']);
+function visualStepTargets(selected){
+  const expand = o => {
+    if (o.t === 'brk') return [o.id, ...(o.atoms || []).map(getObj).filter(Boolean).flatMap(atom =>
+      animTargets({type: 'atom', atom}, true))];
+    const type = o.t === 'atom' || o.t === 'bond' ? o.t : 'obj';
+    return animTargets({type, [type]: o}, true);
+  };
+  return [...new Set(selected.flatMap(expand))];
+}
+function isBoardMove(effect){
+  return effect?.k === 'mv' && effect.boardMove === true && Array.isArray(effect.at) &&
+    Number.isFinite(effect.dx) && Number.isFinite(effect.dy);
+}
+function canShiftAt(o, cue){
+  return (!o.stIn || compareVisualCues(o.stIn, cue) < 0) &&
+    (!o.stOut || compareVisualCues(cue, o.stOut) < 0) &&
+    !o.stMorph && !o.mf && !o.stPlay && !o.stDim && !o.stTrace && !o.fxLife &&
+    (!o.fxDo || Array.isArray(o.fxDo) && o.fxDo.every(isBoardMove));
+}
+function chooseStepDestination(objects, cue){
+  let box = null;
+  for (const o of objects){
+    const b = objBBox(o);
+    if (!b) continue;
+    let dx = 0, dy = 0;
+    for (const effect of o.fxDo || []){
+      if (compareVisualCues(effect.at, cue) >= 0) continue;
+      dx += effect.dx; dy += effect.dy;
+    }
+    box = bboxUnion(box, {x1: b.x1 + dx, y1: b.y1 + dy, x2: b.x2 + dx, y2: b.y2 + dy});
+  }
+  if (!box) return;
+  S.stepPlacement = {objects, cue, page: page(), rev: S.rev, selection: [...S.sel], center: boxCenter(box)};
+  canvas.classList.add('steps-placement');
+  canvas.focus({preventScroll: true});
+  renderVisualSteps();
+}
+function cancelStepPlacement(refresh = true){
+  if (!S.stepPlacement) return;
+  S.stepPlacement = null;
+  canvas.classList.remove('steps-placement');
+  if (refresh) renderVisualSteps();
+}
+function finishStepPlacement(q){
+  const {objects, cue, page: source, rev, center} = S.stepPlacement;
+  cancelStepPlacement(false);
+  const dx = q.x - center[0], dy = q.y - center[1];
+  if (source !== page() || rev !== S.rev || ![dx, dy].every(Number.isFinite) || Math.hypot(dx, dy) < .01){
+    renderVisualSteps();
+    return;
+  }
+  pushUndo();
+  for (const o of objects) (o.fxDo || (o.fxDo = [])).push({at: cue.slice(), k: 'mv', boardMove: true, dx, dy});
+  afterChange();
+  updateStepBar(true);
+}
+
 function renderVisualSteps(){
   const panel = $('#visualStepsPanel');
   if (!panel) return;
@@ -27138,13 +27214,22 @@ function renderVisualSteps(){
   const scripted = !!(pg.script || pg.scriptOmitted || pg.motionLesson || pg.scriptCues?.length);
   const selected = [...S.sel].map(getObj).filter(Boolean);
   const first = selected[0];
-  const hitType = first?.t === 'atom' || first?.t === 'bond' ? first.t : 'obj';
-  const ids = selected.length === 1 ? animTargets({type: hitType, [hitType]: first}) : selected.map(o => o.id);
+  const placement = S.stepPlacement;
+  if (placement && (placement.page !== pg || placement.rev !== S.rev ||
+      compareVisualCues(placement.cue, cue) !== 0 || placement.selection.length !== S.sel.size ||
+      placement.selection.some(id => !S.sel.has(id)))) cancelStepPlacement(false);
+  const placing = !!S.stepPlacement;
+  const ids = visualStepTargets(selected);
   const targets = ids.map(getObj).filter(Boolean);
-  const canEdit = !scripted && cue[1] <= 1000;
+  const canEdit = !scripted && cue[1] <= 1000 && !placing;
   const canAssign = canEdit && targets.length > 0 && targets.every(o => !isLocked(o) && !o.fxLife);
   const canShow = canAssign && targets.every(o => !o.stIn && (!o.stOut || compareVisualCues(cue, o.stOut) < 0));
   const canHide = canAssign && targets.every(o => !o.stOut && (!o.stIn || compareVisualCues(o.stIn, cue) < 0));
+  const followers = o => o.t === 'bond' || o.t === 'brk' || o.t === 'orb' && o.at && ids.includes(o.at);
+  const movers = targets.filter(o => !followers(o));
+  const canShift = canAssign && !!movers.length && movers.every(o =>
+    BOARD_STEP_MOVERS.has(o.t) && !(o.t === 'shape' && (o.a1 || o.a2)) && canShiftAt(o, cue)) &&
+    !pg.objects.some(o => ids.includes(o.stMorph?.from));
   const canMove = canEdit && selected.length === 2 && canPresentMotion(...selected) &&
     selected.every(o => !isLocked(o) && !complexStepObject(o) && !o.stOut) &&
     !selected[1].stIn && !pg.objects.some(o => o.stMorph?.from === selected[0].id || o.stMorph?.from === selected[1].id);
@@ -27173,20 +27258,23 @@ function renderVisualSteps(){
       onclick: () => shift(changes)
     }, up ? '↑' : '↓');
   };
-  const hint = scripted
-    ? stepsText('Esta página tem um roteiro. Edite os passos no roteiro.', 'This page has a script. Edit its steps in the script.')
-    : stepsText('Selecione no quadro. Use Shift para selecionar dois estados ou selecione a seta de uma reação.',
-      'Select on the board. Use Shift to select two poses, or select a reaction arrow.');
+  const hint = placing
+    ? stepsText('Clique no destino do centro da seleção. Esc cancela.', 'Click where the center of the selection should end. Esc cancels.')
+    : scripted ? stepsText('Esta página tem um roteiro. Edite os passos no roteiro.', 'This page has a script. Edit its steps in the script.')
+    : stepsText('Selecione no quadro. Mova a seleção inteira ou use Shift para selecionar dois estados.',
+      'Select on the board. Move the whole selection, or use Shift to select two poses.');
   panel.setAttribute('aria-label', stepsText('Passos', 'Steps'));
   panel.replaceChildren(
     h('div', {class: 'vs-head'}, h('h2', {tabindex: '-1'}, stepsText('Passos', 'Steps')),
       h('button', {type: 'button', class: 'ibtn sm', 'data-control': 'close',
         'aria-label': stepsText('Fechar passos', 'Close steps'), onclick: () => closeVisualSteps(true)}, '×')),
-    h('p', {class: 'vs-help'}, hint),
+    h('p', {class: 'vs-help', role: placing ? 'status' : null}, hint),
+    placing && button(stepsText('Cancelar movimento', 'Cancel move'), 'cancel', true, () => cancelStepPlacement()),
     canEdit && timeline.NS > 1 && h('p', {class: 'vs-help'}, stepsText('Próxima ação no passo ', 'Next action at step ') + stepLabel(timeline, ...cue)),
     !scripted && h('div', {class: 'vs-actions', role: 'group', 'aria-label': stepsText('Adicionar ações', 'Add actions')},
       button(stepsText('Aparecer', 'Show'), 'show', canShow, () => animAssign(ids, 'stIn', cue)),
       button(stepsText('Sumir', 'Hide'), 'hide', canHide, () => animAssign(ids, 'stOut', cue)),
+      button(stepsText('Mover seleção…', 'Move selection…'), 'shift', canShift, () => chooseStepDestination(movers, cue)),
       button(stepsText('Mover entre passos…', 'Move between steps…'), 'move', canMove, () => presentationMotionDialog(...selected, ...cue)),
       button(stepsText('Transformar reação', 'Transform reaction'), 'reaction', canReact, () => morphMenuAssign(reaction, cue, 'dim'))),
     rows.length
@@ -27195,7 +27283,7 @@ function renderVisualSteps(){
         !scripted && row.simple && h('div', {class: 'vs-order'},
           orderButton(row, rows[i - 1], 'up', i), orderButton(row, rows[i + 1], 'down', i)))))
       : h('p', {class: 'vs-help'}, stepsText('Nenhum passo nesta página.', 'No steps on this page.')),
-    button(stepsText('Ensaiar com PgDn / PgUp', 'Rehearse with PgDn / PgUp'), 'preview', timeline.has, () => {
+    button(stepsText('Ensaiar com PgDn / PgUp', 'Rehearse with PgDn / PgUp'), 'preview', timeline.has && !placing, () => {
       closeVisualSteps(true);
       stepRestart();
     }, 'btn')
@@ -27226,6 +27314,7 @@ addEventListener('resize', () => { const panel = $('#visualStepsPanel'); if (pan
 function closeVisualSteps(focusBoard = false){
   const panel = $('#visualStepsPanel');
   if (!panel) return;
+  cancelStepPlacement(false);
   panel.remove();
   if (focusBoard) canvas.focus({preventScroll: true});
 }
@@ -29026,7 +29115,7 @@ function fxNumText(s, v, dec){
   if (v < 0 && +Math.abs(v).toFixed(dec) !== 0) t = '−' + t;
   return s.slice(0, m.index) + t + s.slice(m.index + m[0].length);
 }
-function fxPlan(o, T, p, fwd, ts){
+function fxPlan(o, T, p, fwd, ts, rewind = null){
   let pl = null;
   const P = () => pl || (pl = {});
   const e = o._fxe;
@@ -29044,7 +29133,8 @@ function fxPlan(o, T, p, fwd, ts){
   if (o.fxDo) for (const a of o.fxDo){
     if (!Array.isArray(a.at)) continue;
     const q = T.P(a.at);
-    if (q > p) continue;
+    const boardMoveBack = isBoardMove(a) && q === p + 1 && rewind !== null;
+    if (q > p && !boardMoveBack) continue;
     if (a.k === 'bind'){ if (o.t === 'text') P().bind = a; continue; }       // o número acompanha um gráfico: é um estado, sem duração
     if (a.k === 'prop'){
       const props = P().props || (pl.props = {});
@@ -29052,9 +29142,14 @@ function fxPlan(o, T, p, fwd, ts){
       continue;
     }
     const live = fwd && q === p, [t, d] = fxTime(o, a);
-    const u = live ? clamp((ts - t) / d, 0, 1) : 1;
+    const elapsed = boardMoveBack ? rewind : ts;
+    const u = live || boardMoveBack ? clamp((elapsed - t) / d, 0, 1) : 1;
     if (a.k === 'spboard'){ (P().spFrames || (pl.spFrames = [])).push({a,u}); }
-    else if (a.k === 'mv'){
+    else if (isBoardMove(a)){
+      const shift = P().boardShift || (pl.boardShift = [0, 0]);
+      const k = fxSmooth(u);
+      shift[0] += a.dx * k; shift[1] += a.dy * k;
+    } else if (a.k === 'mv'){
       const k = fxSmooth(u);
       let cx = a.cx, cy = a.cy;
       if (cx == null || cy == null){ const b = objBBox(o); cx = b ? (b.x1 + b.x2) / 2 : 0; cy = b ? (b.y1 + b.y2) / 2 : 0; if (pl && pl.M) [cx, cy] = fxPt(pl.M, cx, cy); }
@@ -29098,7 +29193,8 @@ function sceneFx(DL, pg, T, p, pf, el, runs, snapshot = false){
   if (T && fxActive(pg)) for (const o of DL.list){
     const hand = FX.hand.size > 0 && o.t === 'chart' && !!o.params && o.params.some((q, i) => FX.hand.has(o.id + ':' + i));
     if (!o._fxe && !o.fxDo && !hand) continue;
-    let pl = o._fxe || o.fxDo ? fxPlan(o, T, p, fwd, ts) : null;
+    const rewind = pf === p + 1 ? Math.max(0, STEP.dur - el) / 1000 : null;
+    let pl = o._fxe || o.fxDo ? fxPlan(o, T, p, fwd, ts, rewind) : null;
     if (SP_TYPES.has(o.t) && pf === p + 1){
       const back = fxPlan(o,T,pf,true,Math.max(0,STEP.dur-el)/1000)?.spFrames;
       if (back) (pl || (pl = {})).spFrames = back;
@@ -29122,6 +29218,15 @@ function sceneFx(DL, pg, T, p, pf, el, runs, snapshot = false){
     const pl = plans.get(o.id);
     if (!pl) return o;
     let v = o;
+    if (pl.boardShift){
+      const [dx, dy] = pl.boardShift;
+      // Move native geometry so bonds, media, and the live 3D renderer keep their normal drawing paths.
+      v = {...o};
+      if (o.t === 'ink') v.pts = o.pts.slice();
+      if (o.t === 'shape' && o.pts) v.pts = o.pts.map(p => p.slice());
+      translateBoardObject(v, dx, dy);
+      if (o.t === 'spatial') FX.moved.set(o.id, [1, 0, 0, 1, dx, dy]);
+    }
     if (pl.spFrames) v = spFrames(v,pl.spFrames);
     if (pl.num != null && o.t === 'text'){ const s = fxNumText(String(o.s || ''), pl.num, pl.dec || 0); if (s !== o.s) v = {...v, s, _fxk: s}; }
     if ((pl.pars || pl.hand) && o.t === 'chart' && o.params){
@@ -30639,10 +30744,11 @@ function spScenePose(o,m){
   return {...o,x:x-o.w*w/2,y:y-o.h*w/2,w:o.w*w,h:o.h*w,
     ...(o.fs ? {fs:o.fs*w} : {}), ...(o.unit ? {unit:o.unit*w} : {})};
 }
-function spBackMs(pg,T,p){
+function stepNativeBackMs(pg,T,p){
   let total = 0;
-  for (const o of pg.objects) if (SP_TYPES.has(o.t)) for (const a of o.fxDo || []){
-    if (a.k !== 'spboard' || T.P(a.at) !== p) continue;
+  for (const o of pg.objects) for (const a of Array.isArray(o.fxDo) ? o.fxDo : []){
+    const reversible = (a?.k === 'spboard' && SP_TYPES.has(o.t)) || isBoardMove(a);
+    if (!reversible || !Array.isArray(a.at) || T.P(a.at) !== p) continue;
     const [t,d] = fxTime(o,a);
     total = Math.max(total,t+d);
   }

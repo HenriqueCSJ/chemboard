@@ -372,3 +372,180 @@ test('shows the labels of a compiled scene in the Steps panel', async ({ page })
   const panel = await openVisualSteps(page);
   await expect(panel.getByRole('listitem')).toHaveText(['0 · Início', '1 · Aparecer, Abertura', '2 · Sumir, Conclusão']);
 });
+
+function manualFixture(objects, assets = {}) {
+  return {
+    app: 'lousa-quimica', v: 2,
+    doc: { v: 1, cur: 0, pages: [{
+      id: 'visual-object-types', name: 'Object types', view: { s: 1, ox: 0, oy: 0 }, objects
+    }] },
+    assets
+  };
+}
+
+async function moveSelectionTo(page, panel, x, y) {
+  await panel.getByRole('button', { name: 'Mover seleção…', exact: true }).click();
+  await expect(panel.getByText('Clique no destino', { exact: false })).toBeVisible();
+  await page.mouse.click(x, y);
+}
+
+async function renderedObjects(page) {
+  return page.evaluate(() => window.lousaAnim.animDisplay()?.list || []);
+}
+
+const atomGlyph = (id, x, y) => ({ id, t: 'atom', el: 'C', x, y, e: [], q: 0, fs: 36 });
+
+test('moves a connected 2D structure and two pressure-sensitive strokes as one selection', async ({ page }) => {
+  const ink = (id, y) => ({ id, t: 'ink', pts: [270, y, 320, y, 365, y + 10], pr: [.25, .8, .5], w: 5, c: 'p2' });
+  const objects = [
+    atomGlyph('a', 260, 230), atomGlyph('b', 360, 230),
+    { id: 'bond', t: 'bond', k: 'cov', o: 1, a: 'a', b: 'b' },
+    ink('p', 310), ink('q', 370)
+  ];
+  await importBoard(page, manualFixture(objects));
+  await expect.poll(async () => (await docState(page)).pages[0].objects.length).toBe(5);
+  const panel = await openVisualSteps(page);
+  await page.mouse.click(260, 230);
+  await page.keyboard.down('Shift');
+  await page.mouse.click(320, 310);
+  await page.mouse.click(320, 370);
+  await page.keyboard.up('Shift');
+  await moveSelectionTo(page, panel, 630, 330);
+  await expect(panel.getByRole('listitem')).toHaveText(['1 · Mover']);
+  const savedObjects = (await docState(page)).pages[0].objects;
+  const shift = savedObjects[0].fxDo[0];
+  expect(shift.dx).toBeGreaterThan(250);
+  expect(savedObjects[1].fxDo).toEqual([shift]);
+  expect(savedObjects.slice(3).map(o => o.fxDo)).toEqual([[shift], [shift]]);
+  expect(savedObjects[2]).toEqual(objects[2]);
+  expect(savedObjects[3].pts).toEqual(objects[3].pts);
+
+  await panel.getByRole('button', { name: 'Ensaiar com PgDn / PgUp' }).click();
+  await page.keyboard.press('PageDown');
+  const x = async () => (await renderedObjects(page)).find(o => o.id === 'a')?.x;
+  await expect.poll(x).toBeCloseTo(260 + shift.dx, 2);
+  const [a, b, bond, p, q] = await renderedObjects(page);
+  expect(b.x - a.x).toBeCloseTo(100, 8);
+  expect(bond).toEqual(objects[2]);
+  expect(p.pts[0]).toBeCloseTo(objects[3].pts[0] + shift.dx);
+  expect(q.pts[1]).toBeCloseTo(objects[4].pts[1] + shift.dy);
+  expect(p.pr).toEqual(objects[3].pr);
+
+  await page.keyboard.press('PageUp');
+  await expect.poll(async () => {
+    const current = await x();
+    return current > 265 && current < 255 + shift.dx;
+  }).toBe(true);
+  await expect.poll(x).toBeCloseTo(260, 2);
+  await page.keyboard.press('Escape');
+  const saved = await saveBoard(page);
+  expect(saved.doc.pages[0].objects).toEqual(savedObjects);
+  await importBoard(page, saved);
+  await page.getByRole('button', { name: 'Substituir o quadro atual' }).click();
+  await expect((await openVisualSteps(page)).getByRole('listitem')).toHaveText(['1 · Mover']);
+});
+
+async function imageAsset() {
+  const image = await readFile(resolve('favicon.png'));
+  return { kind: 'image', mime: 'image/png', data: 'data:image/png;base64,' + image.toString('base64') };
+}
+const imageObject = (id, x, y) => ({ id, t: 'img', asset: 'icon', x, y, w: 100, h: 100 });
+const liveModel = (id, x, y, camera) => ({
+  id, t: 'spatial', x, y, w: 150, h: 150, unit: 29, c: 'p0', style3d: 'bs', camera,
+  sites: [
+    { id: 'u', el: 'C', p: [-1, 0, 0], c: '#fa4030', r3: .46 },
+    { id: 'v', el: 'C', p: [1, 0, 0], c: '#1d55f2', r3: .51 },
+    { id: 'w', el: 'C', p: [0, 1, 1], c: '#4aba43', r3: .35 }
+  ],
+  edges: [['u', 'v', { kind: 'cov', order: 1 }], ['v', 'w', { kind: 'cov', order: 1 }]]
+});
+
+test('moves a real image and a live model and keeps the model interactive at its destination', async ({ page }) => {
+  const asset = await imageAsset();
+  await importBoard(page, manualFixture([imageObject('photo', 220, 220), liveModel('model', 220, 460, [0, 0])], { icon: asset }));
+  await expect.poll(async () => (await docState(page)).pages[0].objects.length).toBe(2);
+  const panel = await openVisualSteps(page);
+  await page.mouse.click(270, 270);
+  await moveSelectionTo(page, panel, 675, 260);
+  await page.mouse.click(290, 535);
+  await moveSelectionTo(page, panel, 690, 490);
+  await expect(panel.getByRole('listitem')).toHaveText(['1 · Mover', '2 · Mover']);
+  await panel.getByRole('button', { name: 'Ensaiar com PgDn / PgUp' }).click();
+  await page.keyboard.press('PageDown');
+  await page.keyboard.press('PageDown');
+  const coordinates = async () => (await renderedObjects(page)).map(({ x, y }) => [Math.round(x), Math.round(y)]);
+  await expect.poll(coordinates).toEqual([[625, 210], [615, 415]]);
+  const imagePixel = await canvasPixel(page, 675, 260);
+  const background = await canvasPixel(page, 270, 270);
+  expect(imagePixel).not.toEqual(background);
+  const modelPixels = () => page.evaluate(() => {
+    const canvas = document.querySelector('#board');
+    const scale = canvas.width / innerWidth;
+    return Array.from(canvas.getContext('2d').getImageData(650 * scale, 448 * scale, 80 * scale, 80 * scale).data);
+  });
+  const beforeOrbit = await modelPixels();
+  await page.locator('[data-tool="hand"]').click();
+  await page.mouse.move(690, 490);
+  await page.mouse.down();
+  await page.mouse.move(735, 505, { steps: 5 });
+  await page.mouse.up();
+  await expect.poll(async () => {
+    const afterOrbit = await modelPixels();
+    return afterOrbit.reduce((changed, value, i) => changed + (Math.abs(value - beforeOrbit[i]) > 25), 0);
+  }).toBeGreaterThan(400);
+  await page.keyboard.press('PageUp');
+  await expect.poll(coordinates).toEqual([[625, 210], [220, 460]]);
+  await page.keyboard.press('Escape');
+  const saved = await saveBoard(page);
+  expect(saved.assets.icon.data).toEqual(asset.data);
+  expect(saved.doc.pages[0].objects.map(o => [o.x, o.y])).toEqual([[220, 220], [220, 460]]);
+});
+
+test('animates between two poses of a matching image and two orientations of a matching live model', async ({ page }) => {
+  const asset = await imageAsset();
+  await importBoard(page, manualFixture([
+    imageObject('photo-a', 220, 220), imageObject('photo-b', 660, 220),
+    liveModel('model-a', 220, 460, [0, 0]), liveModel('model-b', 620, 460, [85, 30])
+  ], { icon: asset }));
+  await expect.poll(async () => (await docState(page)).pages[0].objects.length).toBe(4);
+  const panel = await openVisualSteps(page);
+  for (const [from, to] of [[[270, 270], [710, 270]], [[290, 535], [690, 535]]]) {
+    await page.mouse.click(...from);
+    await page.keyboard.down('Shift');
+    await page.mouse.click(...to);
+    await page.keyboard.up('Shift');
+    await panel.getByRole('button', { name: 'Mover entre passos…', exact: true }).click();
+    await page.getByRole('button', { name: 'Aplicar ao passo' }).click();
+  }
+  await expect(panel.getByRole('listitem')).toHaveText(['1 · Transformação', '2 · Transformação']);
+  await panel.getByRole('button', { name: 'Ensaiar com PgDn / PgUp' }).click();
+  await page.keyboard.press('PageDown');
+  const intermediate = (id, predicate) => expect.poll(async () => {
+    const frame = (await renderedObjects(page)).find(o => o.id === id);
+    return !!frame && predicate(frame);
+  }).toBe(true);
+  await intermediate('photo-b', o => o.x > 250 && o.x < 630);
+  await page.keyboard.press('PageDown');
+  await intermediate('model-b', o => o._spCamera?.[0] > 5 && o._spCamera?.[0] < 80);
+  await intermediate('model-b', o => o.x === 620 && o.camera?.[0] === 85);
+});
+
+test('animates between two copies of a pressure-sensitive stroke', async ({ page }) => {
+  const stroke = { t: 'ink', pts: [260, 300, 330, 300, 360, 325], pr: [.25, .8, .5], w: 5, c: 'p2' };
+  const target = { ...stroke, id: 'target', pts: [600, 300, 670, 300, 700, 325] };
+  await importBoard(page, manualFixture([{ ...stroke, id: 'start' }, target]));
+  await expect.poll(async () => (await docState(page)).pages[0].objects.length).toBe(2);
+  const panel = await openVisualSteps(page);
+  await page.mouse.click(320, 300);
+  await page.keyboard.down('Shift');
+  await page.mouse.click(660, 300);
+  await page.keyboard.up('Shift');
+  await panel.getByRole('button', { name: 'Mover entre passos…', exact: true }).click();
+  await page.getByRole('button', { name: 'Aplicar ao passo' }).click();
+  await panel.getByRole('button', { name: 'Ensaiar com PgDn / PgUp' }).click();
+  await page.keyboard.press('PageDown');
+  await expect.poll(async () => {
+    const stroke = (await renderedObjects(page)).find(o => o.id === 'target');
+    return stroke?.pts[0] > 270 && stroke.pts[0] < 590 && stroke.pr[1] === .8;
+  }).toBe(true);
+});
