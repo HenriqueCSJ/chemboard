@@ -549,3 +549,80 @@ test('animates between two copies of a pressure-sensitive stroke', async ({ page
     return stroke?.pts[0] > 270 && stroke.pts[0] < 590 && stroke.pr[1] === .8;
   }).toBe(true);
 });
+
+test('morphs a rectangle into an ellipse by deforming the contour', async ({ page }) => {
+  await selectSolidFill(page);
+  await drawSolidRect(page, 270, 260);
+  await page.getByTitle('Elipse', { exact: true }).click();
+  await page.mouse.move(590, 260);
+  await page.mouse.down();
+  await page.mouse.move(690, 360, { steps: 8 });
+  await page.mouse.up();
+  const objects = (await docState(page)).pages[0].objects;
+  expect(objects.map(o => o.s)).toEqual(['rect', 'ellipse']);
+
+  const panel = await openVisualSteps(page);
+  await page.mouse.click(315, 300);
+  await page.keyboard.down('Shift');
+  await page.mouse.click(640, 310);
+  await page.keyboard.up('Shift');
+  await panel.getByRole('button', { name: 'Mover entre passos…', exact: true }).click();
+  await page.getByRole('button', { name: 'Aplicar ao passo' }).click();
+  await panel.getByRole('button', { name: 'Ensaiar com PgDn / PgUp' }).click();
+  await page.keyboard.press('PageDown');
+
+  await expect.poll(async () => {
+    const frame = (await renderedObjects(page)).find(o => o.id === objects[1].id);
+    if (frame?._presentContour?.s !== 'poly') return false;
+    const { pts } = frame._presentContour;
+    const area = Math.abs(pts.reduce((sum, [x, y], i) => {
+      const [nx, ny] = pts[(i + 1) % pts.length];
+      return sum + x * ny - y * nx;
+    }, 0)) / 2;
+    const fraction = area / ((frame.x2 - frame.x1) * (frame.y2 - frame.y1));
+    return fraction > .815 && fraction < .97;
+  }).toBe(true);
+  await expect.poll(async () => {
+    const settled = (await renderedObjects(page)).find(o => o.id === objects[1].id);
+    return settled?.s === 'ellipse' && settled.x1 === objects[1].x1 && !settled._presentContour;
+  }).toBe(true);
+  expect(await canvasPixel(page, 640, 310)).not.toEqual(await canvasPixel(page, 594, 264));
+});
+
+test('morphs two independently sampled freehand loops with different directions and pressure', async ({ page }) => {
+  const square = { id: 'square', t: 'ink', pts: [230, 245, 330, 245, 330, 345, 230, 345, 230, 245],
+    pr: [.3, .82, .58, .49, .3], w: 6, c: 'p2' };
+  const circle = { id: 'circle', t: 'ink', pts: Array.from({length: 25}, (_, i) => {
+    const angle = Math.PI / 4 - Math.PI * 2 * i / 24;
+    return [650 + 55 * Math.cos(angle), 300 + 55 * Math.sin(angle)];
+  }).flat(), w: 7, c: 'p2' };
+  await importBoard(page, manualFixture([square, circle]));
+  await expect.poll(async () => (await docState(page)).pages[0].objects.length).toBe(2);
+  const panel = await openVisualSteps(page);
+  await page.mouse.click(230, 275);
+  await page.keyboard.down('Shift');
+  await page.mouse.click(circle.pts[0], circle.pts[1]);
+  await page.keyboard.up('Shift');
+  await panel.getByRole('button', { name: 'Mover entre passos…', exact: true }).click();
+  await page.getByRole('button', { name: 'Aplicar ao passo' }).click();
+  await panel.getByRole('button', { name: 'Ensaiar com PgDn / PgUp' }).click();
+  await page.keyboard.press('PageDown');
+
+  const circleFrame = async () => (await renderedObjects(page)).find(o => o.id === 'circle');
+  await expect.poll(async () => {
+    const frame = await circleFrame();
+    if (!frame?.pr || frame.pts.length < 80) return false;
+    const { pts, pr } = frame;
+    return pts[0] > 260 && pts[0] < 640 && pts[0] === pts.at(-2) && pts[1] === pts.at(-1) &&
+      pr.length * 2 === pts.length && pr[0] === pr.at(-1) && Math.max(...pr) - Math.min(...pr) > .025;
+  }).toBe(true);
+  await expect.poll(async () => (await circleFrame())?.pts).toEqual(circle.pts);
+  expect((await circleFrame()).pr).toBeUndefined();
+  await page.keyboard.press('PageUp');
+  expect((await renderedObjects(page)).find(o => o.id === 'square')?.pr).toEqual(square.pr);
+  await page.keyboard.press('Escape');
+  const saved = await saveBoard(page);
+  expect(saved.doc.pages[0].objects[0].pts).toEqual(square.pts);
+  expect(saved.doc.pages[0].objects[1].pts).toEqual(circle.pts);
+  expect(saved.doc.pages[0].objects[1].stMorph).toEqual({ from: 'square' });
+});

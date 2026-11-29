@@ -23694,13 +23694,14 @@ function isInkForMotion(o){
 }
 function canPresentMotion(a, b){
   if (!a || !b || a.id === b.id || a.t !== b.t) return false;
-  if (a.t === 'ink') return isInkForMotion(a) && isInkForMotion(b) && a.pts.length === b.pts.length && !!a.pr === !!b.pr;
+  if (a.t === 'ink') return isInkForMotion(a) && isInkForMotion(b) && inkHasLength(a) && inkHasLength(b);
   if (a.t === 'img') return !!a.asset && a.asset === b.asset && (a.rot || 0) === (b.rot || 0) &&
     !!a.fx === !!b.fx && ['x','y','w','h'].every(k => (a.crop || FULLCROP)[k] === (b.crop || FULLCROP)[k]);
   if (a.t === 'spatial') return spCanCarry(a, b);
   return a.t === 'shape' ? canPresentShapeMorph(a, b) : isFormulaForMotion(a) && isFormulaForMotion(b);
 }
 function canCarrySceneObject(a, b){
+  if (a.t === 'ink') return b.t === 'ink' && canPresentMotion(a, b) && inkSamplesMatch(a, b);
   if (a.t === 'inset' && b.t === 'inset') return a.id !== b.id && Array.isArray(a.sourceRect) && Array.isArray(b.sourceRect);
   if (SP_TYPES.has(a.t)) return a.id !== b.id && spCanCarry(a,b);
   if (a.t === 'text' && b.t === 'text' && !a.math && !b.math){
@@ -23717,10 +23718,37 @@ function blendSceneColor(a, b, k){
 function presentImageFrame(from, to, k){
   return {...to,x:lerp(from.x,to.x,k),y:lerp(from.y,to.y,k),w:lerp(from.w,to.w,k),h:lerp(from.h,to.h,k)};
 }
-function presentInkFrame(from, to, k){
-  return {...to, c:blendSceneColor(resolveColor(from.c),resolveColor(to.c),k), w:lerp(from.w,to.w,k),
-    pts:to.pts.map((value,i) => lerp(from.pts[i],value,k)),
-    ...(to.pr ? {pr:to.pr.map((value,i) => lerp(from.pr[i],value,k))} : {})};
+function inkHasLength(o){ return o.pts.some((value,i) => value !== o.pts[i % 2]); }
+function inkSamplesMatch(a, b){ return a.pts.length === b.pts.length && !!a.pr === !!b.pr; }
+function inkLoop(o){
+  const p = o.pts;
+  if (p.length < 8) return false;
+  let length = 0;
+  for (let i = 2; i < p.length; i += 2) length += Math.hypot(p[i] - p[i-2],p[i+1] - p[i-1]);
+  // Hand-drawn loops can end near their first sample without touching it.
+  return Math.hypot(p[0] - p.at(-2),p[1] - p.at(-1)) <= length * 0.06;
+}
+function planInkMorph(from, to){
+  const closed = inkLoop(from) && inkLoop(to);
+  const ap = from.pts, bp = to.pts;
+  const sameDirection = (ap.at(-2)-ap[0]) * (bp.at(-2)-bp[0]) + (ap.at(-1)-ap[1]) * (bp.at(-1)-bp[1]) >= 0;
+  if (!closed && inkSamplesMatch(from, to) && sameDirection) return null;
+  const count = clamp(Math.max(from.pts.length, to.pts.length) / 2, 48, 128);
+  const fromPressure = from.pr || to.pr ? [] : null;
+  const toPressure = fromPressure ? [] : null;
+  const a = fxResample({p:from.pts, closed, pressure:from.pr}, count, fromPressure);
+  const b = fxResample({p:to.pts, closed, pressure:to.pr}, count, toPressure);
+  return {a,b:fxAlign(a,b,closed,toPressure),fromPressure,toPressure,closed};
+}
+function presentInkFrame(from, to, k, plan = null){
+  if (k <= 0) return {...from,id:to.id};
+  if (k >= 1) return to;
+  const a = plan?.a || from.pts, b = plan?.b || to.pts;
+  const pressureA = plan?.fromPressure || from.pr, pressureB = plan?.toPressure || to.pr;
+  const pts = Array.from(b,(value,i) => lerp(a[i],value,k));
+  const pr = pressureB?.map((value,i) => lerp(pressureA[i],value,k));
+  if (plan?.closed){ pts.push(pts[0],pts[1]); if (pr) pr.push(pr[0]); }
+  return {...to,c:blendSceneColor(resolveColor(from.c),resolveColor(to.c),k),w:lerp(from.w,to.w,k),pts,pr};
 }
 // Convert the final affine pose of a named page-script object to board geometry.
 function sceneObjectPose(o, matrix){
@@ -23857,7 +23885,8 @@ function presentationMotion(pg, T, from, to){
     if (!canPresentMotion(start, end) || !Array.isArray(start.stOut) || T.P(start.stOut) !== to ||
         !anVisAt(start, T, from) || !anVisAt(end, T, to) || sources.has(start.id) || targets.has(start.id)) continue;
     const timing = motionTiming(end.stMorph);
-    targets.set(end.id, {start, end, pairs: end.stMorph.pairs, timing});
+    const ink = end.t === 'ink' ? planInkMorph(start,end) : null;
+    targets.set(end.id, {start, end, pairs: end.stMorph.pairs, timing, ink});
     sources.add(start.id);
     duration = Math.max(duration, timing.at + timing.ms);
   }
@@ -24108,7 +24137,7 @@ function animDisplay(){
     if (move){
       const k = motionProgress(el, move.timing);
       if (o.t === 'shape') out.push(presentShapeFrame(move.start, move.end, k));
-      else if (o.t === 'ink') out.push(presentInkFrame(move.start, o, k));
+      else if (o.t === 'ink') out.push(presentInkFrame(move.start, o, k, move.ink));
       else if (o.t === 'img') out.push(presentImageFrame(move.start, o, k));
       else if (o.t === 'spatial') out.push(spCarry(move.start, o, k, pg.presentationBg));
       else post.push(c => drawFormulaTransition(c, move.start, move.end, k, move.pairs));
@@ -27261,8 +27290,8 @@ function renderVisualSteps(){
   const hint = placing
     ? stepsText('Clique no destino do centro da seleção. Esc cancela.', 'Click where the center of the selection should end. Esc cancels.')
     : scripted ? stepsText('Esta página tem um roteiro. Edite os passos no roteiro.', 'This page has a script. Edit its steps in the script.')
-    : stepsText('Selecione no quadro. Mova a seleção inteira ou use Shift para selecionar dois estados.',
-      'Select on the board. Move the whole selection, or use Shift to select two poses.');
+    : stepsText('Selecione no quadro. Mova a seleção inteira ou use Shift para transformar um estado no outro.',
+      'Select on the board. Move the whole selection, or Shift-select two poses to morph.');
   panel.setAttribute('aria-label', stepsText('Passos', 'Steps'));
   panel.replaceChildren(
     h('div', {class: 'vs-head'}, h('h2', {tabindex: '-1'}, stepsText('Passos', 'Steps')),
@@ -28673,7 +28702,7 @@ function fxItems(R, M){
   R.itemsKey = key;
   return R.items;
 }
-function fxResample(sp, K){
+function fxResample(sp, K, pressure = null){
   const p = sp.p, n = p.length / 2, pts = sp.closed ? n + 1 : n, out = new Float64Array(K * 2);
   const X = i => p[(i % n) * 2], Y = i => p[(i % n) * 2 + 1];
   const cum = [0];
@@ -28685,11 +28714,13 @@ function fxResample(sp, K){
     while (j < pts - 1 && cum[j] < s) j++;
     const t = clamp((s - cum[j - 1]) / ((cum[j] - cum[j - 1]) || 1e-9), 0, 1);
     out[k * 2] = lerp(X(j - 1), X(j), t); out[k * 2 + 1] = lerp(Y(j - 1), Y(j), t);
+    // Neutral pressure gives the same width as an ordinary mouse stroke.
+    if (pressure) pressure[k] = sp.pressure ? lerp(sp.pressure[(j - 1) % n],sp.pressure[j % n],t) : (1 - .35) / 1.1;
   }
   return out;
 }
 // escolhe o ponto de partida (e o sentido) de b que menos faz os pontos se cruzarem no caminho
-function fxAlign(a, b, closed){
+function fxAlign(a, b, closed, pressure = null){
   const K = a.length / 2;
   let ax = 0, ay = 0, bx = 0, by = 0;
   for (let i = 0; i < K; i++){ ax += a[2 * i]; ay += a[2 * i + 1]; bx += b[2 * i]; by += b[2 * i + 1]; }
@@ -28703,8 +28734,12 @@ function fxAlign(a, b, closed){
     }
   }
   if (!bs && !br) return b;
-  const out = new Float64Array(K * 2);
-  for (let i = 0; i < K; i++){ const j = ((br ? K - 1 - i : i) + bs) % K; out[2 * i] = b[2 * j]; out[2 * i + 1] = b[2 * j + 1]; }
+  const out = new Float64Array(K * 2), originalPressure = pressure?.slice();
+  for (let i = 0; i < K; i++){
+    const j = ((br ? K - 1 - i : i) + bs) % K;
+    out[2 * i] = b[2 * j]; out[2 * i + 1] = b[2 * j + 1];
+    if (pressure) pressure[i] = originalPressure[j];
+  }
   return out;
 }
 function fxMorphPlan(A, B){
