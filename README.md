@@ -47,6 +47,7 @@ Drag a lone pair with **Select** to move it around its atom. With the **Lewis pe
 
 ## Draw and rotate on the board
 
+- **Quick align.** Select two or more objects with Shift-click or drag a selection box. Open **Align** in the selection toolbar to match an edge or center. With three or more objects, you can make the horizontal or vertical gaps equal. Selected atoms and bonds move with their whole molecule.
 - **Align and space.** With **Select and move**, drag a shape, molecule, drawing, image, or selection toward other objects. Pink guides mark matching edges, centers, or text baselines. Teal measurements mark equal gaps when centering an object between two neighbors or extending a row or column. Double-click an atom or bond to select its whole molecule. Press **N** to toggle the magnet or hold **Alt** during a drag to place freely.
 - **Rotate.** Select one atom to rotate its whole molecule. You can also rotate drawings, text, images and videos, individually or as a selection. Use **−90°**, **+90°**, or **Rotate…** for an exact angle. Drag the round handle for 1° steps and hold **Shift** to snap to 15°. Press **Esc** to cancel the drag.
 - **Freehand.** Open the **Pen** and enable **Smooth** to reduce wobble. Under **Shapes**, choose **Hold** and pause briefly at the end of a stroke, or choose **Auto** to convert recognized shapes on release. Choose **Off** for unrestricted ink.

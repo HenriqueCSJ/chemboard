@@ -4715,6 +4715,10 @@ const EN = {
   'Fechar': 'Close', 'Cancelar': 'Cancel', 'Salvar': 'Save', 'Girar 90°': 'Rotate 90°', 'Girar −90°': 'Rotate −90°', 'Girar 45°': 'Rotate 45°', 'Girar −45°': 'Rotate −45°',
   'Girar seleção': 'Rotate selection', 'Girar…': 'Rotate…', 'Ângulo de rotação (°)': 'Rotation angle (°)',
   'Arraste a alça circular para girar. Shift usa passos de 15°.': 'Drag the round handle to rotate. Shift snaps to 15°.',
+  'Alinhar': 'Align', 'Alinhar objetos ou igualar os espaços entre eles': 'Align objects or even out the gaps between them',
+  'Alinhar à esquerda': 'Align left', 'Centralizar na horizontal': 'Align horizontal centers', 'Alinhar à direita': 'Align right',
+  'Alinhar ao topo': 'Align top', 'Centralizar na vertical': 'Align vertical centers', 'Alinhar à base': 'Align bottom',
+  'Igualar espaços na horizontal': 'Space evenly horizontally', 'Igualar espaços na vertical': 'Space evenly vertically',
   'A seleção inclui uma ligação travada.': 'The selection includes a locked bond.',
   'Proporção fixa': 'Constrain proportions', 'Círculos, quadrados e triângulos equiláteros. Também funciona com Shift durante o arraste.': 'Circles, squares and equilateral triangles. You can also hold Shift while dragging.',
   'círculo, quadrado ou triângulo equilátero': 'circle, square or equilateral triangle',
@@ -8651,6 +8655,96 @@ function moleculeIds(atomId, kinds = ['cov', 'dat', 'ion']){
   return Array.from(componentOf(atomId, g, kinds));
 }
 
+/* ---------- alinhar e distribuir ---------- */
+function alignmentItems(ids){
+  const chosen = ids.map(getObj).filter(o => o && !isLocked(o));
+  if (chosen.length < 2) return [];
+  const molecular = o => ['atom','bond','brk','sea'].includes(o.t);
+  const objects = chosen.some(molecular) ? objs() : [];
+  const g = buildGraph(objects);
+  const assemblyAtoms = o => (o.t === 'brk' ? o.atoms : o.t === 'sea' ? o.ids : null) || [];
+  const assemblyLink = {k:'assembly'};
+  // Brackets and electron seas can bind several atom components into one drawn unit.
+  for (const o of objects){
+    const [first,...others] = assemblyAtoms(o).map(id => g.atoms.get(id)).filter(Boolean);
+    if (!first) continue;
+    for (const a of others){
+      g.adj.get(first.id).push({bond:assemblyLink,other:a});
+      g.adj.get(a.id).push({bond:assemblyLink,other:first});
+    }
+  }
+  const moleculeByAtom = new Map();
+  for (const group of components(g,['cov','dat','ion','assembly'])){
+    const atoms = [...group].map(id => g.atoms.get(id));
+    for (const a of atoms) moleculeByAtom.set(a.id,atoms);
+  }
+  const selectedMolecules = new Set();
+  for (const o of chosen){
+    const atoms = o.t === 'atom' ? [o.id] : o.t === 'bond' ? [o.a,o.b] : assemblyAtoms(o);
+    for (const id of atoms) if (moleculeByAtom.has(id)) selectedMolecules.add(moleculeByAtom.get(id));
+  }
+  const assembliesByMolecule = new Map();
+  for (const o of objects){
+    const group = assemblyAtoms(o).map(id => moleculeByAtom.get(id)).find(Boolean);
+    if (!selectedMolecules.has(group)) continue;
+    if (!assembliesByMolecule.has(group)) assembliesByMolecule.set(group,[]);
+    assembliesByMolecule.get(group).push(o);
+  }
+  const items = [];
+  const add = (refs,bounds) => {
+    const box = bounds.reduce((combined,o) => bboxUnion(combined,snapObjectBox(o)),null);
+    if (box && Object.values(box).every(Number.isFinite)) items.push({refs,box});
+  };
+  for (const atoms of selectedMolecules){
+    // A locked member holds the whole molecule in place.
+    if (atoms.some(isLocked)) continue;
+    const visible = atoms.filter(a => !S._skel?.h.has(a.id));
+    add(atoms,[...visible,...(assembliesByMolecule.get(atoms) || [])]);
+  }
+  for (const o of chosen){
+    if (molecular(o) ||
+        o.t === 'orb' && selectedMolecules.has(moleculeByAtom.get(o.at)) ||
+        o.t === 'shape' && (o.a1 || o.a2)) continue;
+    add([o],[o]);
+  }
+  return items;
+}
+function applyQuickAlignment(axis,mode){
+  if (S.crop || stepActive()) return;
+  const items = alignmentItems([...S.sel]);
+  if (items.length < (mode === 'space' ? 3 : 2)) return;
+  const {lo,hi,horizontal} = axis;
+  const selection = items.reduce((combined,{box}) => bboxUnion(combined,box),null);
+  const center = b => (b[lo]+b[hi])/2;
+  let offsets;
+  if (mode === 'space'){
+    items.sort((a,b) => center(a.box)-center(b.box) || a.box[lo]-b.box[lo]);
+    const widths = items.map(({box}) => box[hi]-box[lo]);
+    const used = widths.reduce((total,width) => total+width,0);
+    const span = Math.max(used,selection[hi]-selection[lo]);
+    const gap = (span-used)/(items.length-1);
+    let next = center(selection)-span/2;
+    offsets = items.map(({box},i) => {
+      const delta = next-box[lo];
+      next += widths[i]+gap;
+      return delta;
+    });
+  } else {
+    const coordinate = mode === 'center' ? center : b => b[axis[mode]];
+    const target = coordinate(selection);
+    offsets = items.map(({box}) => target-coordinate(box));
+  }
+  if (!offsets.some(delta => Math.abs(delta) > 1e-6)) return;
+  pushUndo();
+  items.forEach(({refs},i) => {
+    const delta = offsets[i];
+    if (Math.abs(delta) <= 1e-6) return;
+    for (const o of refs) translateBoardObject(o,horizontal ? delta : 0,horizontal ? 0 : delta);
+  });
+  syncArrowAnchors(objs());
+  afterChange();
+}
+
 /* ---------- rotação da seleção ---------- */
 const TURN_TYPES = new Set(['atom', 'bond', 'brk', 'sea', 'ink', 'shape', 'text', 'img', 'video', 'orb']);
 const wrapTurn = d => ((d % 360) + 360) % 360;
@@ -10632,6 +10726,14 @@ const ICONS = {
   redo: '<path d="M15 14l5-5-5-5"/><path d="M20 9H9.5a5.5 5.5 0 000 11H13"/>',
   theme: '<circle cx="12" cy="12" r="9"/><path d="M12 3a9 9 0 000 18z" fill="currentColor"/>',
   grid: '<path d="M3.5 3.5h17v17h-17zM3.5 9.2h17M3.5 14.8h17M9.2 3.5v17M14.8 3.5v17"/>',
+  alignLeft: '<path d="M4 3v18M8 7h11M8 12h7M8 17h11"/>',
+  alignCenterX: '<path d="M12 3v18M5 7h14M8 12h8M5 17h14"/>',
+  alignRight: '<path d="M20 3v18M5 7h11M9 12h7M5 17h11"/>',
+  alignTop: '<path d="M3 4h18M7 8v11M12 8v7M17 8v11"/>',
+  alignCenterY: '<path d="M3 12h18M7 5v14M12 8v8M17 5v14"/>',
+  alignBottom: '<path d="M3 20h18M7 5v11M12 9v7M17 5v11"/>',
+  spaceX: '<path d="M3 5v14M12 5v14M21 5v14M6 12h3M15 12h3"/>',
+  spaceY: '<path d="M5 3h14M5 12h14M5 21h14M12 6v3M12 15v3"/>',
   magnet: '<path d="M5 4h4v7a3 3 0 006 0V4h4v7a7 7 0 01-14 0zM5 8h4M15 8h4"/>',
   wand: '<path d="M15 4V2M15 10V8M12 6h-2M20 6h-2M17.8 3.2L19 2M12.2 8.8L11 10M4 20l9.5-9.5M3 21l1-1"/><path d="M13 9l2 2"/>',
   full: '<path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/>',
@@ -11034,6 +11136,11 @@ function renderOptBar(){
           add(chip('Aplicar recorte', 'Enter', () => endCrop(true), true, 'check'),
             chip('Cancelar', 'Esc', () => endCrop(false), false), sep());
         }
+        if (!S.crop && !stepActive() && ids.length > 1 && alignmentItems(ids).length > 1){
+          add(h('button',{class:'chip',type:'button',title:'Alinhar objetos ou igualar os espaços entre eles',
+            'aria-haspopup':'menu','data-menu-anchor':true,onclick:e => openQuickAlign(e.currentTarget)},
+            h('span',{class:'mi-icon','aria-hidden':'true',html:icon('alignLeft',16)}),'Alinhar'),sep());
+        }
         if (ids.length === 1 && first?.t === 'ptab'){
           add(chip('Elementos da tabela…', 'Editar destaques e separar elementos da tabela', () => ptabElementsDialog(first), false, 'table'), sep());
         }
@@ -11194,6 +11301,52 @@ function menu(items, x, y){
   return m;
 }
 function anchorBelow(el){ const r = el.getBoundingClientRect(); return [r.left, r.bottom + 6]; }
+function openQuickAlign(anchor){
+  if (S.crop || stepActive()) return;
+  const count = alignmentItems([...S.sel]).length;
+  if (count < 2) return;
+  if ($('#quickAlignMenu')){ closeMenus(); return; }
+  const position = anchorBelow(anchor), owner = page();
+  const item = (label,icon,axis,mode) => ({label,icon,fn:() => {
+    if (page() === owner) applyQuickAlignment(SNAP_AXES[axis],mode);
+    canvas.focus({preventScroll:true});
+  }});
+  const popup = menu([
+    item('Alinhar à esquerda','alignLeft',0,'lo'),
+    item('Centralizar na horizontal','alignCenterX',0,'center'),
+    item('Alinhar à direita','alignRight',0,'hi'),
+    '-',
+    item('Alinhar ao topo','alignTop',1,'lo'),
+    item('Centralizar na vertical','alignCenterY',1,'center'),
+    item('Alinhar à base','alignBottom',1,'hi'),
+    ...(count >= 3 ? ['-',
+      item('Igualar espaços na horizontal','spaceX',0,'space'),
+      item('Igualar espaços na vertical','spaceY',1,'space')
+    ] : [])
+  ],...position);
+  popup.id = 'quickAlignMenu';
+  popup.setAttribute('aria-label',tt('Alinhar'));
+  const buttons = [...popup.querySelectorAll('[role="menuitem"]')];
+  buttons.forEach(b => { b.tabIndex = -1; });
+  buttons[0].focus({preventScroll:true});
+  popup.addEventListener('keydown',e => {
+    const index = buttons.indexOf(document.activeElement);
+    const count = buttons.length;
+    const next = {ArrowDown:(index+1)%count,ArrowUp:(index+count-1)%count,Home:0,End:count-1}[e.key];
+    if (e.key === 'Escape' || e.key === 'Tab'){
+      e.stopPropagation();
+      if (e.key === 'Escape') e.preventDefault();
+      closeMenus();
+      const button = anchor.hidden ? $('#optbar .strip-more') : anchor;
+      (button?.isConnected ? button : canvas).focus({preventScroll:true});
+    } else if (next != null || e.key === 'ArrowLeft' || e.key === 'ArrowRight'){
+      e.stopPropagation(); e.preventDefault();
+      buttons[next]?.focus();
+    } else if (e.key === ' ' || e.key === 'Enter'){
+      e.stopPropagation();
+    }
+  });
+}
 function openThemeMenu(anchor){
   const [x, y] = anchorBelow(anchor);
   menu(THEME_ORDER.map(k => ({label: THEMES[k].nome, on: S.settings.theme === k, fn: () => setTheme(k)})), x - 120, y);

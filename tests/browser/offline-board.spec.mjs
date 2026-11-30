@@ -1226,3 +1226,104 @@ test('smart snapping keeps grid snapping active on an axis without an object mat
   expect(guides[0]).toMatchObject({x1:570,x2:570});
   await page.mouse.up();
 });
+
+
+const quickAlignButton = page => page.getByRole('button', { name: 'Alinhar', exact: true });
+const quickAlignMenu = page => page.getByRole('menu', { name: 'Alinhar', exact: true });
+const quickAlignItem = (page, name) => quickAlignMenu(page).getByRole('menuitem', { name, exact: true });
+
+test('quick align equalizes edge gaps between unequal objects and undoes in one step', async ({ page }) => {
+  const left = { ...snappingRect('left', 230, 260, 290, 320), w: 2 };
+  const middle = { ...snappingRect('middle', 373, 402, 493, 482), w: 8 };
+  const right = { ...snappingRect('right', 710, 310, 810, 370), w: 4 };
+  const locked = { ...snappingRect('locked', 540, 500, 590, 550), lock: true };
+  await openSnappingFixture(page, [left, middle, right, locked]);
+  await page.keyboard.press('Control+a');
+
+  await quickAlignButton(page).click();
+  await quickAlignItem(page, 'Igualar espaços na horizontal').click();
+
+  const moved = { ...middle, x1: 439.5, x2: 559.5 };
+  const aligned = [left, moved, right, locked];
+  expect((await docState(page)).pages[0].objects).toEqual(aligned);
+  const firstGap = (moved.x1 - moved.w / 2) - (left.x2 + left.w / 2);
+  const secondGap = (right.x1 - right.w / 2) - (moved.x2 + moved.w / 2);
+  expect(firstGap).toBeCloseTo(secondGap, 10);
+
+  await page.keyboard.press('Control+z');
+  expect((await docState(page)).pages[0].objects).toEqual([left, middle, right, locked]);
+  await page.keyboard.press('Control+y');
+  expect((await docState(page)).pages[0].objects).toEqual(aligned);
+});
+
+test('quick align treats connected components as rigid units when selecting atoms', async ({ page }) => {
+  const atom = (id, x, y) => ({ id, t: 'atom', el: 'O', x, y, q: 0, e: [], fs: 26 });
+  const stationary = [atom('left-a', 260, 290), atom('left-b', 330, 290),
+    { id: 'left-bond', t: 'bond', a: 'left-a', b: 'left-b', k: 'cov', o: 2 }];
+  const moving = [atom('right-a', 505, 480), atom('right-b', 595, 480),
+    { id: 'right-bond', t: 'bond', a: 'right-a', b: 'right-b', k: 'cov', o: 1 }];
+  await openSnappingFixture(page, [...stationary, ...moving]);
+
+  await page.mouse.click(260, 290);
+  await page.keyboard.down('Shift');
+  await page.mouse.click(330, 290);
+  await expect(quickAlignButton(page)).toHaveCount(0);
+  await page.mouse.click(505, 480);
+  await page.keyboard.up('Shift');
+  await quickAlignButton(page).click();
+  await quickAlignItem(page, 'Alinhar à esquerda').click();
+
+  expect((await docState(page)).pages[0].objects).toEqual([
+    ...stationary, { ...moving[0], x: 260 }, { ...moving[1], x: 350 }, moving[2]
+  ]);
+});
+
+test('quick align menu responds to the keyboard without nudging or clearing the selection', async ({ page }) => {
+  await page.setViewportSize({ width: 520, height: 800 });
+  const left = snappingRect('left', 230, 250, 290, 310);
+  const right = snappingRect('right', 390, 400, 490, 460);
+  await openSnappingFixture(page, [left, right]);
+  await page.keyboard.press('Control+a');
+
+  const align = quickAlignButton(page);
+  const first = quickAlignItem(page, 'Alinhar à esquerda');
+  const center = quickAlignItem(page, 'Centralizar na horizontal');
+  await expect(align).toBeVisible();
+  await align.press('Enter');
+  await expect(quickAlignMenu(page)).toBeVisible();
+  await expect(first).toBeFocused();
+  await page.keyboard.press('ArrowDown');
+  await expect(center).toBeFocused();
+  expect((await docState(page)).pages[0].objects).toEqual([left, right]);
+
+  await page.keyboard.press('Escape');
+  await expect(quickAlignMenu(page)).toBeHidden();
+  await expect(align).toBeFocused();
+
+  await page.keyboard.press('Enter');
+  await page.keyboard.press('ArrowDown');
+  await page.keyboard.press('Enter');
+  expect((await docState(page)).pages[0].objects).toEqual([
+    { ...left, x1: 330, x2: 390 }, { ...right, x1: 310, x2: 410 }
+  ]);
+});
+
+test('quick align spaces a column and aligns its bottom edges', async ({ page }) => {
+  const top = snappingRect('top',275,250,335,300);
+  const middle = snappingRect('middle',470,420,590,520);
+  const bottom = snappingRect('bottom',730,590,810,655);
+  await openSnappingFixture(page,[top,middle,bottom]);
+  await page.keyboard.press('Control+a');
+
+  await quickAlignButton(page).click();
+  await quickAlignItem(page,'Igualar espaços na vertical').click();
+  expect((await docState(page)).pages[0].objects).toEqual([
+    top, {...middle,y1:395,y2:495}, bottom
+  ]);
+
+  await quickAlignButton(page).click();
+  await quickAlignItem(page,'Alinhar à base').click();
+  expect((await docState(page)).pages[0].objects).toEqual([
+    {...top,y1:605,y2:655}, {...middle,y1:555,y2:655}, bottom
+  ]);
+});

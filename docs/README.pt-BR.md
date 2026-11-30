@@ -40,6 +40,7 @@ Com **Selecionar e mover**, arraste um par isolado ao redor de seu átomo. Na **
 
 ## Desenhe e gire no quadro
 
+- **Alinhamento rápido.** Selecione dois ou mais objetos com Shift e clique, ou arraste uma caixa de seleção. Abra **Alinhar** na barra de opções para alinhar por uma borda ou pelo centro. Com três ou mais objetos, você pode igualar os espaços horizontais ou verticais. Átomos e ligações selecionados se movem com a molécula inteira.
 - **Alinhamento e espaçamento.** Em **Selecionar e mover**, arraste uma forma, molécula, desenho, imagem ou seleção para perto de outros objetos. As guias rosas mostram bordas, centros ou linhas de base do texto alinhados. As medidas em verde-azulado indicam espaços iguais ao centralizar entre dois vizinhos ou prolongar uma fileira ou coluna. Dê um duplo clique em um átomo ou ligação para selecionar a molécula inteira. Pressione **N** para alternar o ímã ou segure **Alt** durante o arraste para posicionar livremente.
 - **Rotação.** Selecione um átomo para girar a molécula inteira. Você também pode girar desenhos, textos, imagens e vídeos, individualmente ou em grupo. Use **−90°**, **+90°** ou **Girar…** para indicar o ângulo exato. Arraste a alça circular em passos de 1° e mantenha **Shift** pressionado para usar passos de 15°. **Esc** cancela o arraste.
 - **Traço livre.** Na **Caneta**, ative **Suavizar** para reduzir oscilações. Em **Formas**, escolha **Segurar** e faça uma breve pausa no fim do traço ou escolha **Auto** para converter formas reconhecidas ao soltar. Use **Desligado** para escrever livremente.
