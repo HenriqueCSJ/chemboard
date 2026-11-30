@@ -129,6 +129,8 @@ end
 
 The same three iterations can use `for i = 1 to 3` with `end`, without the `let` and `set` lines. In Portuguese, use `para i = 1 até 3`, `enquanto`, `fim`, `defina`, and `atribua`. A `while` loop can compare two numeric expressions with `<`, `<=`, `>`, `>=`, `==`, or `!=`. The editor expands loops when you apply the script, then plays the resulting cues in order. If a loop exceeds the expansion limit, the editor points to the line and keeps the last applied board.
 
+The compiler also checks how much objects and effects will expand. This includes the padded size of tables, molecules built from formulas, repeated crystal sites, and reused Animation scenes. If an expansion exceeds the limit, shorten that instruction or split the work across pages or scripts. An Animation script adds its pages only after every scene compiles.
+
 ## Animate fill and border
 
 For a closed shape, set its colors and opacities in the declaration or right-click it and choose **Fill and border…**. Script opacities run from 0 (transparent) to 1 (opaque). `fillcolor` in a declaration enables a solid fill unless you select a fill style or set its opacity. A `fillcolor` animation changes the color at the current opacity. Use `fillopacity` to reveal or fade the fill.

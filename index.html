@@ -4534,7 +4534,7 @@ three/build/three.module.js:
 </script>
 <script>
 /* BEGIN GENERATED BOARD FILE CODEC */
-var BoardFileCodec=(()=>{var d=Object.defineProperty;var h=Object.getOwnPropertyDescriptor;var A=Object.getOwnPropertyNames;var b=Object.prototype.hasOwnProperty;var x=(e,s)=>{for(var r in s)d(e,r,{get:s[r],enumerable:!0})},I=(e,s,r,o)=>{if(s&&typeof s=="object"||typeof s=="function")for(let i of A(s))!b.call(e,i)&&i!==r&&d(e,i,{get:()=>s[i],enumerable:!(o=h(s,i))||o.enumerable});return e};var w=e=>I(d({},"__esModule",{value:!0}),e);var S={};x(S,{isBoardDocument:()=>m,isObjectList:()=>y,normalizeBoardDocument:()=>F,readBoardFile:()=>L,writeBoardFile:()=>N});var p=e=>e!==null&&typeof e=="object"&&!Array.isArray(e),y=e=>Array.isArray(e)&&e.every(s=>p(s)&&typeof s.t=="string");function m(e){return p(e)&&Array.isArray(e.pages)&&e.pages.length>0&&e.pages.every(s=>p(s)&&y(s.objects))}function v(e,s){for(let r of e.pages){let o=r.motionLesson;if(!p(o)||!Object.hasOwn(o,"sourceIndex"))continue;let i=o.sourceIndex;if(!Array.isArray(s)||!Number.isSafeInteger(i)||i<0||typeof s[i]!="string"||!s[i])return!1;o.source=s[i],delete o.sourceIndex}return!0}function L(e){let s;try{s=JSON.parse(e)}catch{return null}if(!s)return null;if(s.lousaQuimica&&Array.isArray(s.objects))return y(s.objects)?{kind:"clipboard",data:s}:null;let r=s.doc||s;return!m(r)||!v(r,s.lessonSources)?null:{kind:"board",doc:r,assets:s.assets}}function N(e,s,{includeScripts:r=!0,makeId:o}={}){let i=[],c=new Map,u=new Map,f=e.pages.map(n=>{let t={...n};!r&&t.script&&(t.scriptOmitted=!0,delete t.script);let l=t.motionLesson,a=l?.source;return!a||r&&typeof a!="string"||(t.motionLesson={...l},delete t.motionLesson.source,r?(c.has(a)||(c.set(a,i.length),i.push(a)),t.motionLesson.sourceIndex=c.get(a)):(l.kind==="scene"&&!l.sequenceId&&(u.has(a)||u.set(a,o()),t.motionLesson.sequenceId=u.get(a)),t.motionLesson.sourceOmitted=!0)),t});return JSON.stringify({app:"lousa-quimica",v:2,doc:{...e,pages:f},assets:s,...i.length?{lessonSources:i}:{}})}var g=(e,s,r)=>Math.min(r,Math.max(s,e));function O(e){if(!Array.isArray(e)||e.length!==4||!e.every(Number.isFinite))return!1;let s=e[2]-e[0],r=e[3]-e[1];return Number.isFinite(s)&&s>0&&Number.isFinite(r)&&r>0}function F(e,{defaultView:s,minScale:r,maxScale:o,defaultName:i,makeId:c,fitStop:u}){e.cur=Number.isSafeInteger(e.cur)?g(e.cur,0,e.pages.length-1):0;let f=new Set;for(let n of e.pages){let t=n.view;!t||![t.s,t.ox,t.oy].every(Number.isFinite)||t.s<=0?n.view=s():t.s=g(t.s,r,o),(typeof n.name!="string"||!n.name)&&(n.name=i),(typeof n.id!="string"||!n.id||f.has(n.id))&&(n.id=c()),f.add(n.id),n.stops&&!(Array.isArray(n.stops)&&n.stops.every(O))&&delete n.stops,u&&n.stops?.length&&(n.view=u(...n.stops[0]))}}return w(S);})();
+var BoardFileCodec=(()=>{var m=Object.defineProperty;var h=Object.getOwnPropertyDescriptor;var _=Object.getOwnPropertyNames;var S=Object.prototype.hasOwnProperty;var M=(e,r)=>{for(var n in r)m(e,n,{get:r[n],enumerable:!0})},b=(e,r,n,a)=>{if(r&&typeof r=="object"||typeof r=="function")for(let s of _(r))!S.call(e,s)&&s!==n&&m(e,s,{get:()=>r[s],enumerable:!(a=h(r,s))||a.enumerable});return e};var O=e=>b(m({},"__esModule",{value:!0}),e);var w={};M(w,{MAX_BOARD_CUES:()=>I,MAX_BOARD_FILE_BYTES:()=>x,isBoardDocument:()=>g,isObjectList:()=>p,normalizeBoardDocument:()=>T,readBoardFile:()=>E,writeBoardFile:()=>L});var y=e=>e!==null&&typeof e=="object"&&!Array.isArray(e),x=67108864,I=8192;function N(e){if(e.length>67108864)return!1;let r=0,n=0,a=!1;for(let s=0;s<e.length;s++){let t=e.charCodeAt(s);if(a)t===92?s++:t===34&&(a=!1);else if(t===34)a=!0;else if(t===123||t===91){if(++r>96||++n>1e6)return!1}else if(t===125||t===93)r--;else if(t===44&&++n>1e6)return!1}return!0}function A(e){let r=Math.max(1,Array.isArray(e.stops)?e.stops.length:0);if(r>8192)return!1;let n=new Uint16Array(r),a=r,s=(t,u=0)=>{if(!Array.isArray(t))return!0;let c=f=>(typeof f=="number"||typeof f=="string")&&Number(f)||0,o=Math.min(r-1,Math.max(0,c(t[0])|0)),i=Math.max(0,Math.trunc(c(t[1]))+u);return i<=n[o]?!0:(a+=i-n[o],a>8192?!1:(n[o]=i,!0))};for(let t of e.objects){if(!s(t.stIn)||!s(t.stOut)||!s(t.stDim))return!1;let u=Array.isArray(t.build)&&t.build.length,c=Array.isArray(t.cols)?t.cols.length:0,o=t.t==="mo"?(u||c+2)-1:0;if(!s(t.stPlay,o))return!1;for(let i of[t.fxDo,t.fxLife])if(Array.isArray(i)&&i.some(f=>!s(f?.at)))return!1}return!Array.isArray(e.scriptCues)||e.scriptCues.every(t=>s(t?.at))}var p=e=>Array.isArray(e)&&e.every(r=>y(r)&&typeof r.t=="string");function g(e){return y(e)&&Array.isArray(e.pages)&&e.pages.length>0&&e.pages.every(r=>y(r)&&p(r.objects))}function B(e,r){for(let n of e.pages){let a=n.motionLesson;if(!y(a)||!Object.hasOwn(a,"sourceIndex"))continue;let s=a.sourceIndex;if(!Array.isArray(r)||!Number.isSafeInteger(s)||s<0||typeof r[s]!="string"||!r[s])return!1;a.source=r[s],delete a.sourceIndex}return!0}function E(e){if(typeof e!="string")return null;if(!N(e))return{kind:"limit",reason:"structure"};let r;try{r=JSON.parse(e)}catch{return null}if(!r)return null;if(r.lousaQuimica&&Array.isArray(r.objects))return p(r.objects)?A(r)?{kind:"clipboard",data:r}:{kind:"limit",reason:"timeline"}:null;let n=r.doc||r;return!g(n)||!B(n,r.lessonSources)?null:n.pages.every(A)?{kind:"board",doc:n,assets:r.assets}:{kind:"limit",reason:"timeline"}}function L(e,r,{includeScripts:n=!0,makeId:a}={}){let s=[],t=new Map,u=new Map,c=e.pages.map(o=>{let i={...o};!n&&i.script&&(i.scriptOmitted=!0,delete i.script);let f=i.motionLesson,l=f?.source;return!l||n&&typeof l!="string"||(i.motionLesson={...f},delete i.motionLesson.source,n?(t.has(l)||(t.set(l,s.length),s.push(l)),i.motionLesson.sourceIndex=t.get(l)):(f.kind==="scene"&&!f.sequenceId&&(u.has(l)||u.set(l,a()),i.motionLesson.sequenceId=u.get(l)),i.motionLesson.sourceOmitted=!0)),i});return JSON.stringify({app:"lousa-quimica",v:2,doc:{...e,pages:c},assets:r,...s.length?{lessonSources:s}:{}})}var d=(e,r,n)=>Math.min(n,Math.max(r,e));function R(e){if(!Array.isArray(e)||e.length!==4||!e.every(Number.isFinite))return!1;let r=e[2]-e[0],n=e[3]-e[1];return Number.isFinite(r)&&r>0&&Number.isFinite(n)&&n>0}function T(e,{defaultView:r,minScale:n,maxScale:a,defaultName:s,makeId:t,fitStop:u}){e.cur=Number.isSafeInteger(e.cur)?d(e.cur,0,e.pages.length-1):0;let c=new Set;for(let o of e.pages){let i=o.view;!i||![i.s,i.ox,i.oy].every(Number.isFinite)||i.s<=0?o.view=r():i.s=d(i.s,n,a),(typeof o.name!="string"||!o.name)&&(o.name=s),(typeof o.id!="string"||!o.id||c.has(o.id))&&(o.id=t()),c.add(o.id),o.stops&&!(Array.isArray(o.stops)&&o.stops.every(R))&&delete o.stops,u&&o.stops?.length&&(o.view=u(...o.stops[0]))}}return O(w);})();
 /* END GENERATED BOARD FILE CODEC */
 (() => {
 'use strict';
@@ -5766,6 +5766,8 @@ function resolveColor(c){
 }
 
 /* ---------- desfazer / refazer ---------- */
+const HISTORY_BYTES = 24 * 1024 * 1024, HISTORY_ENTRIES = 450;
+let historyOrder = 0;
 function snapshot(){ return JSON.stringify(objs()); }
 // Page-script transactions v1: ordinary drawing snapshots remain arrays.
 function pageSnapshot(pg = page()){ return JSON.stringify({__chemboardPage: 1, page: pg}); }
@@ -5785,15 +5787,39 @@ function restoreHistory(s){
   afterChange();
   if (full){ updatePageBar(); updateZoomLabel(); updateStepBar(true); }
 }
+function clearPageHistory(id){
+  delete S.undo[id];
+  delete S.redo[id];
+}
+function retainHistory(stacks,id,state){
+  const size = 2 * state.length;
+  if (size > HISTORY_BYTES){
+    delete stacks[id];
+    return;
+  }
+  const list = stacks[id] || (stacks[id] = []);
+  list.push({state,size,order:++historyOrder});
+  if (list.length > 150) list.shift();
+  const lists = Object.values(S.undo).concat(Object.values(S.redo));
+  let bytes = 0, count = 0;
+  for (const stack of lists) for (const entry of stack){ bytes += entry.size; count++; }
+  while (bytes > HISTORY_BYTES || count > HISTORY_ENTRIES){
+    let oldest = null;
+    for (const stack of lists) if (stack.length && (!oldest || stack[0].order < oldest[0].order)) oldest = stack;
+    bytes -= oldest.shift().size;
+    count--;
+  }
+  for (const stacks of [S.undo,S.redo]) for (const key of Object.keys(stacks))
+    if (!stacks[key].length) delete stacks[key];
+}
 function pushUndo(before = snapshot()){
   const id = page().id;
-  (S.undo[id] = S.undo[id] || []).push(before);
-  if (S.undo[id].length > 150) S.undo[id].shift();
-  S.redo[id] = [];
+  delete S.redo[id];
+  retainHistory(S.undo,id,before);
 }
 function popUndoIfUnchanged(){
   const st = S.undo[page().id];
-  if (st && st.length && st[st.length - 1] === snapshot()) st.pop();
+  if (st?.length && st.at(-1).state === snapshot()) st.pop();
 }
 function undo(){
   if (stepActive()){ presentationInkHistory(-1); return; }
@@ -5801,8 +5827,8 @@ function undo(){
   if (S.crop) S.crop = null;
   const id = page().id, st = S.undo[id];
   if (!st || !st.length){ toast('Nada para desfazer'); return; }
-  const target = st.pop();
-  (S.redo[id] = S.redo[id] || []).push(historySnapshotLike(target));
+  const {state:target} = st.pop();
+  retainHistory(S.redo,id,historySnapshotLike(target));
   restoreHistory(target);
 }
 function redo(){
@@ -5810,8 +5836,8 @@ function redo(){
   if (P?.mode === 'erase' || P?.mode === 'rotate' || P?.mode === 'chain' || P?.mode === 'charge' || P?.mode === 'pair') cancelGesture();
   const id = page().id, st = S.redo[id];
   if (!st || !st.length){ toast('Nada para refazer'); return; }
-  const target = st.pop();
-  (S.undo[id] = S.undo[id] || []).push(historySnapshotLike(target));
+  const {state:target} = st.pop();
+  retainHistory(S.undo,id,historySnapshotLike(target));
   restoreHistory(target);
 }
 function afterChange(){
@@ -10954,10 +10980,7 @@ function initUI(){
   });
   $('#openInput').addEventListener('change', async e => {
     const f = e.target.files[0]; e.target.value = '';
-    if (f){
-      try { await openBoardFile(await f.text()); }
-      catch (e){ toast('Arquivo de quadro inválido', 'warn'); }
-    }
+    if (f) await openBoardBlob(f);
   });
 
   initKeyboard();
@@ -11794,6 +11817,7 @@ function duplicatePage(){ const cp = deep(page()); cp.id = uid(); cp.name += tt(
 function deletePage(){
   if (S.doc.pages.length === 1){ clearPage(); return; }
   confirmDialog(`Excluir “${page().name}”?`, 'A página e tudo o que está nela serão removidos.', 'Excluir página', () => {
+    clearPageHistory(page().id);
     S.doc.pages.splice(S.doc.cur, 1); gotoPage(Math.min(S.doc.cur, S.doc.pages.length - 1));
   });
 }
@@ -11806,7 +11830,9 @@ function clearPage(){
 }
 function newBoard(){
   confirmDialog('Começar um quadro novo?', 'O quadro atual será substituído. Salve antes se quiser guardá-lo.', 'Novo quadro', () => {
-    S.doc = newDoc(); S.undo = Object.create(null); S.redo = Object.create(null); reindex(); updatePageBar(); S.dirty = true; scheduleSave();
+    S.doc = newDoc(); S.undo = Object.create(null); S.redo = Object.create(null);
+    releasePreviousBoardMedia();
+    reindex(); updatePageBar(); S.dirty = true; scheduleSave();
   });
 }
 function selectAll(){ setTool('select'); S.sel = new Set(objs().filter(o => !isLocked(o)).map(o => o.id)); updateSelectionUI(); }
@@ -12318,8 +12344,10 @@ async function handleDataTransfer(dt, at){
   for (const item of Array.from(dt.items || [])){
     if (item.kind === 'file' && (item.type.startsWith('image/') || item.type.startsWith('video/'))){ const f = item.getAsFile(); if (f){ await handleFile(f, at); return; } }
   }
-  if (text){
-    try { const d = JSON.parse(text); if (d && d.lousaQuimica){ pasteObjects(d, 0, 0, at); return; } } catch (e) {}
+  if (text && /^\s*\{/.test(text)){
+    const board = BoardFileCodec.readBoardFile(text);
+    if (board?.kind === 'limit'){ boardLimitToast(board.reason); return; }
+    if (board?.kind === 'clipboard'){ pasteObjects(board.data,0,0,at); return; }
   }
   if (html){
     const doc = new DOMParser().parseFromString(html, 'text/html');
@@ -12427,8 +12455,7 @@ async function handleFile(f, at){
     return;
   }
   if (/\.json$/.test(name)){
-    try { await openBoardFile(await f.text()); }
-    catch (e){ toast('Arquivo de quadro inválido', 'warn'); }
+    await openBoardBlob(f);
     return;
   }
   if (f.type.startsWith('text/')){ addPastedText((await f.text()).slice(0, 4000), at); return; }
@@ -12474,12 +12501,20 @@ function saveBoard(){
 async function saveBoardFile(includeScripts = true){
   if (S.editing) commitTextEdit();
   if (S.cellEdit) tableCommitEdit();
-  const doc = JSON.parse(serializeDoc());
-  const assets = await exportAssets(doc.pages.flatMap(p => p.objects));
+  const limit = BoardFileCodec.MAX_BOARD_FILE_BYTES, json = serializeDoc();
+  const tooLarge = () => toast(stepsText('O quadro excede 64 MiB em JSON. Retire mídia grande ou divida o quadro.',
+    'The board exceeds 64 MiB as JSON. Remove large media or split the board.'),'warn',5000);
+  if (json.length > limit) return tooLarge();
+  const doc = JSON.parse(json);
+  const assets = await exportBoardAssets(doc,limit-json.length);
+  if (!assets) return tooLarge();
   const data = BoardFileCodec.writeBoardFile(doc, assets, {includeScripts, makeId: uid});
+  if (data.length > limit) return tooLarge();
+  const blob = new Blob([data], {type:'application/json'});
+  if (blob.size > limit) return tooLarge();
   const d = new Date();
   const name = `quadro-${d.getFullYear()}${String(d.getMonth() + 1).padStart(2, '0')}${String(d.getDate()).padStart(2, '0')}.json`;
-  await saveFile(name, new Blob([data], {type: 'application/json'}));
+  await saveFile(name,blob);
 }
 function normalizeBoardDoc(doc, fitStops = false){
   BoardFileCodec.normalizeBoardDocument(doc, {
@@ -12488,11 +12523,22 @@ function normalizeBoardDoc(doc, fitStops = false){
     fitStop: fitStops ? viewForRect : undefined
   });
 }
+function boardLimitToast(reason){
+  if (reason === 'timeline') return toast(stepsText('O quadro tem passos demais em uma página.','The board has too many steps on one page.'),'warn');
+  if (reason === 'file') return toast(stepsText('O arquivo do quadro excede 64 MiB.','The board file exceeds 64 MiB.'),'warn');
+  return toast(stepsText('O quadro é grande ou complexo demais para abrir.','The board is too large or complex to open.'),'warn');
+}
+async function openBoardBlob(file){
+  if (file.size > BoardFileCodec.MAX_BOARD_FILE_BYTES) return boardLimitToast('file');
+  try { return await openBoardFile(await file.text()); }
+  catch (e){ return toast('Arquivo de quadro inválido','warn'); }
+}
 // Abre um arquivo de quadro. Se o quadro atual tem conteúdo, pergunta antes: adicionar as páginas ou substituir.
 function openBoardFile(text, mode){
   const board = BoardFileCodec.readBoardFile(text);
   const invalid = () => toast('Arquivo de quadro inválido', 'warn');
   if (!board) return invalid();
+  if (board.kind === 'limit') return boardLimitToast(board.reason);
   if (board.kind === 'clipboard'){
     try { pasteObjects(board.data, 0, 0, centerWorld()); } catch (e){ invalid(); }
     return;
@@ -12523,9 +12569,9 @@ function loadBoardDoc(doc, assets, append){
       S.doc.pages.splice(at, 0, ...doc.pages);
       S.doc.cur = at;
     } else {
-      for (const id of MEDIA_EL.keys()) dropMedia(id);
       STOPAT.clear(); PSIM.clear(); AN_RUNS.length = 0; ACLK.paused = false; S.anims = [];
       S.doc = doc; S.undo = Object.create(null); S.redo = Object.create(null);
+      releasePreviousBoardMedia();
     }
     S.sel.clear(); afterChange(); updateZoomLabel(); renderOptBar(); updateStepBar();
     fxLand();
@@ -12543,7 +12589,8 @@ function renderToCanvas(list, scale = 2, bg = true, chargePlan = boardChargeLayo
   if (!bb) return null;
   const pad = 36;
   let W = (bb.x2 - bb.x1 + 2 * pad) * scale, H = (bb.y2 - bb.y1 + 2 * pad) * scale;
-  const k = Math.min(1, 8000 / Math.max(W, H)); scale *= k; W *= k; H *= k;
+  const k = Math.min(1, 8000 / Math.max(W, H), Math.sqrt((24 * 1024 * 1024) / (W * H)));
+  scale *= k; W *= k; H *= k;
   const c = document.createElement('canvas'); c.width = Math.ceil(W); c.height = Math.ceil(H);
   const x = c.getContext('2d');
   const saveDPR = DPR; DPR = scale;
@@ -19515,6 +19562,7 @@ function defineLousaTools(){
     if (a.confirm !== true) throw new Error('set confirm: true to delete a page');
     if (S.doc.pages.length < 2) throw new Error('the board must keep at least one page');
     const i = a.index | 0; if (!S.doc.pages[i]) throw new Error('no such page');
+    clearPageHistory(S.doc.pages[i].id);
     S.doc.pages.splice(i, 1); S.doc.cur = Math.min(S.doc.cur, S.doc.pages.length - 1); reindex(); updatePageBar(); S.dirty = true; scheduleSave();
     return {pages: S.doc.pages.length, current: S.doc.cur};
   }, {mutates: false, required: ['index', 'confirm']});
@@ -20471,18 +20519,30 @@ function referencedAssets(doc){
   return s;
 }
 async function prepareDocAssets(doc, embedded){
-  if (embedded) importAssets(embedded);
   for (const p of doc.pages) for (const o of p.objects) migrateMediaObj(o);
-  const need = [...referencedAssets(doc)].filter(id => !ASSETS.has(id));
+  const referenced = referencedAssets(doc);
+  if (embedded) importAssets(embedded,referenced);
+  const need = [...referenced].filter(id => !ASSETS.has(id));
   await Promise.all(need.map(async id => { const r = await idbGet('asset:' + id); if (r) ASSETS.set(id, r); }));
 }
-function importAssets(map){
+function importAssets(map, referenced){
   for (const [id, r] of Object.entries(map || {})){
-    if (ASSETS.has(id) || !r || !r.data) continue;
+    if ((referenced && !referenced.has(id)) || ASSETS.has(id) || !r || !r.data) continue;
     const rec = {...r, id};
     if (rec.kind === 'video' && typeof rec.data === 'string' && /^data:/.test(rec.data)) rec.data = dataURLToBlob(rec.data);
     ASSETS.set(id, rec); idbPut('asset:' + id, rec);
   }
+}
+function releasePreviousBoardMedia(){
+  const keep = referencedAssets();
+  for (const o of S.clipboard?.objects || []) if (o.asset) keep.add(o.asset);
+  for (const [id,a] of ASSETS){
+    if (keep.has(id)) continue;
+    if (a._url) URL.revokeObjectURL(a._url);
+    ASSETS.delete(id);
+  }
+  for (const id of MEDIA_EL.keys()) dropMedia(id);
+  MEDIA_IMG.clear(); PROC.clear(); IMG_CACHE.clear();
 }
 function dataURLToBlob(d){
   const [head, body] = d.split(','), mime = (head.match(/^data:([^;]+)/) || [])[1] || 'application/octet-stream';
@@ -20490,12 +20550,19 @@ function dataURLToBlob(d){
   for (let i = 0; i < bin.length; i++) u[i] = bin.charCodeAt(i);
   return new Blob([u], {type: mime});
 }
-// arquivos usados por uma lista de objetos, prontos para JSON (vídeos só se pedidos: ficam grandes)
-async function exportAssets(list, withVideo = true){
-  const out = {};
-  for (const o of list){
-    const a = assetOf(o); if (!a || out[a.id]) continue;
-    if (typeof a.data !== 'string'){ if (!withVideo) continue; out[a.id] = {kind: a.kind, mime: a.mime, w: a.w, h: a.h, name: a.name, data: await readAsDataURL(a.data)}; }
+// Preflight the encoded media before building any base64 copies.
+async function exportBoardAssets(doc, remaining){
+  const assets = [];
+  for (const id of referencedAssets(doc)){
+    const a = ASSETS.get(id);
+    if (!a) continue;
+    remaining -= typeof a.data === 'string' ? a.data.length : 4 * Math.ceil(a.data.size/3);
+    if (remaining < 0) return null;
+    assets.push(a);
+  }
+  const out = Object.create(null);
+  for (const a of assets){
+    if (typeof a.data !== 'string') out[a.id] = {kind: a.kind, mime: a.mime, w: a.w, h: a.h, name: a.name, data: await readAsDataURL(a.data)};
     else out[a.id] = {kind: a.kind, mime: a.mime, w: a.w, h: a.h, anim: a.anim, name: a.name, data: a.data};
   }
   return out;
@@ -21654,12 +21721,20 @@ function formulaTerms(o){
 }
 const FORMULA_MOTION_CACHE = new Map();
 const FORMULA_REWRITE_ERASE = 0.22;
+const FORMULA_MOTION_SOURCE_LIMIT = 1800, FORMULA_MOTION_TERM_LIMIT = 256;
 function formulaMotionPlan(from, to, pairs, staged){
+  if (from.s.length + to.s.length > FORMULA_MOTION_SOURCE_LIMIT ||
+      (Array.isArray(pairs) && pairs.length > FORMULA_MOTION_TERM_LIMIT)) return null;
   // Value keys catch in-place edits; the layout epoch catches font changes.
   const signature = o => [o.s, o.x, o.y, o.fs, o.bold, o.font, o.math, o.chem, o.turn, o.c];
   const key = JSON.stringify([LAYOUT_EPOCH, signature(from), signature(to), pairs, staged]);
-  if (FORMULA_MOTION_CACHE.has(key)) return FORMULA_MOTION_CACHE.get(key);
-  const A = formulaParts(from), B = formulaParts(to), aById = new Map(A.map(q => [q.id, q])), bById = new Map(B.map(q => [q.id, q]));
+  if (FORMULA_MOTION_CACHE.has(key)) return FORMULA_MOTION_CACHE.get(key).plan;
+  const A = formulaParts(from), B = formulaParts(to);
+  if (A.length + B.length > FORMULA_MOTION_TERM_LIMIT){
+    fxCacheSet(FORMULA_MOTION_CACHE,key,{plan:null,weight:1},80,24000);
+    return null;
+  }
+  const aById = new Map(A.map(q => [q.id, q])), bById = new Map(B.map(q => [q.id, q]));
   const requested = [...(Array.isArray(pairs) ? pairs : []),
     ...A.filter(q => q.explicit && bById.get(q.id)?.explicit).map(q => ({from: q.id, to: q.id}))];
   const matched = [], usedA = new Set(), usedB = new Set();
@@ -21703,8 +21778,7 @@ function formulaMotionPlan(from, to, pairs, staged){
     return map;
   };
   const plan = {matched, exits, enters, skipA: skipMap(usedA), skipB: skipMap(usedB), layoutA: mathTextLayout(from), layoutB: mathTextLayout(to)};
-  if (FORMULA_MOTION_CACHE.size >= 80) FORMULA_MOTION_CACHE.clear();
-  FORMULA_MOTION_CACHE.set(key, plan);
+  fxCacheSet(FORMULA_MOTION_CACHE,key,{plan,weight:8 * (A.length + B.length) + 1},80,24000);
   return plan;
 }
 function drawFormulaTransition(c, from, to, k, pairs, staged){
@@ -21712,6 +21786,14 @@ function drawFormulaTransition(c, from, to, k, pairs, staged){
   if (k === 0){ drawText(c, from); return; }
   if (k === 1){ drawText(c, to); return; }
   const plan = formulaMotionPlan(from, to, pairs, staged);
+  if (!plan){
+    c.save();
+    const alpha = c.globalAlpha;
+    c.globalAlpha = alpha*(1-k); drawText(c,from);
+    c.globalAlpha = alpha*k; drawText(c,to);
+    c.restore();
+    return;
+  }
   const eraseEnd = plan.exits.length ? FORMULA_REWRITE_ERASE : 0;
   const writeStart = plan.enters.length ? (plan.exits.length ? 0.66 : 0.54) : 1;
   const phase = (start, end) => fxSmooth(clamp((k - start) / (end - start), 0, 1));
@@ -23939,7 +24021,7 @@ function openLectures(){
  * All operations in one passo happen together. A name may be touched only once
  * per passo. A transformar target is a hidden pose template, never an actor.
  */
-function compileMotionScript(objects, source){
+function compileMotionScript(objects, source, aggregate){
   const fail = (line, message) => {
     const e = new Error(`Linha ${line}: ${message}`); e.line = line; throw e;
   };
@@ -23955,7 +24037,13 @@ function compileMotionScript(objects, source){
   };
   if (!Array.isArray(objects) || objects.length > 5000) fail(1, 'a origem deve conter no máximo 5000 objetos nativos.');
   if (typeof source !== 'string' || source.length > 64000) fail(1, 'o roteiro deve ser texto com até 64000 caracteres.');
-  const input = objects.map(copy), ids = new Map(), actors = new Map(), owners = new Map();
+  const spend = scPageBudget(aggregate);
+  const reserve = (object, line) => {
+    try { spend(scNativeWork(object),line); }
+    catch (error){ fail(line,error.message); }
+  };
+  const input = objects.map(object => { reserve(object,1); return copy(object); });
+  const ids = new Map(), actors = new Map(), owners = new Map();
   const validName = name => typeof name === 'string' && /^[\p{L}\p{N}_][\p{L}\p{N}_.-]{0,79}$/u.test(name);
   const register = (name, object, line) => {
     if (!validName(name)) fail(line, `nome inválido: “${name}”. Use letras, números, _, . ou -, sem espaços.`);
@@ -24070,7 +24158,8 @@ function compileMotionScript(objects, source){
     return a.s === b.s && paths.has(a.s) && a.h1 === b.h1 && a.h2 === b.h2 && (a.t1 || '') === (b.t1 || '') && (a.t2 || '') === (b.t2 || '') && !!a.pts === !!b.pts && (!a.pts || a.pts.length === b.pts.length);
   };
   const timelineKeys = ['stIn','stOut','stPlay','stDim','stMorph','stTrace','mf','fxLife'];
-  const clean = object => {
+  const clean = (object, line) => {
+    reserve(object,line);
     const o = copy(object); for (const key of timelineKeys) delete o[key];
     delete o.motionHidden; delete o._presentContour; delete o._draw; return o;
   };
@@ -24086,7 +24175,7 @@ function compileMotionScript(objects, source){
   for (const object of input){
     const name = owners.get(object.id);
     if (!name){ output.push(object); continue; }
-    const actor = actors.get(name); actor.current = clean(object);
+    const actor = actors.get(name); actor.current = clean(object,1);
     actor.visible = !object.motionHidden && !poseNames.has(name);
     if (actor.visible){
       actor.current.stIn = [0,0]; output.push(actor.current); actor.emitted = true;
@@ -24100,7 +24189,7 @@ function compileMotionScript(objects, source){
     touched.add(op.name);
   };
   const entrant = (actor, native, op, morph, id) => {
-    const next = clean(native); next.id = id || newId(); delete next.motionName;
+    const next = clean(native,op.line); next.id = id || newId(); delete next.motionName;
     next.stIn = [0,op.step];
     if (morph) next.stMorph = {from: actor.current.id, ms: op.ms, ...(op.at == null ? {} : {at:op.at})};
     output.push(next); actor.current = next; actor.visible = true; actor.emitted = true;
@@ -24121,9 +24210,9 @@ function compileMotionScript(objects, source){
       old.stOut = [0,op.step]; actor.visible = false; continue;
     }
     let next;
-    if (op.cmd === 'transformar') next = clean(actorAt(op.target, op.line).template);
+    if (op.cmd === 'transformar') next = clean(actorAt(op.target, op.line).template,op.line);
     else {
-      next = clean(old);
+      next = clean(old,op.line);
       if (!safeShape(old) && !(op.cmd === 'mover' && (formula(old) || isInkForMotion(old)))) fail(op.line, `${op.cmd} exige uma forma nativa compatível sem âncoras${op.cmd === 'mover' ? ', uma fórmula ou um caminho' : ''}.`);
       if (op.cmd === 'mover'){
         if (old.t === 'text'){ next.x += op.dx; next.y += op.dy; }
@@ -24368,16 +24457,26 @@ function compileSceneScript(source){
   }
   if (!scenes.length) fail(1, 'inclua ao menos uma cena com nome.');
   const pages = [], layouts = new Map();
+  const animationBudget = scWorkBudget(SC_ANIMATION_WORK,stepsText(
+    'Este roteiro de animação gera trabalho demais. Divida-o em roteiros menores.',
+    'This animation script creates too much work. Split it into smaller scripts.'));
+  const reserve = (work,line) => {
+    try { animationBudget(work,line); }
+    catch (error){ fail(line,error.message); }
+  };
   let previousClosing;
   for (let sceneIndex = 0; sceneIndex < scenes.length; sceneIndex++){
     const spec = scenes[sceneIndex];
     const body = spec.reuse || spec;
+    // The original script is retained per page and is serialized again for each scene.
+    reserve(8 + Math.ceil(source.length/16),spec.line);
     const pg = newPage(spec.name);
     pg.stops = [[0, 0, LEC_W, LEC_H]];
     pg.presentationBg = spec.background;
     // The host draws presentationBg for scene pages in edit/export as well.
     const actors = [];
     for (const declaration of body.declarations){
+      reserve(scNativeWork(declaration.object),spec.line);
       const object = {id:uid(),motionName:declaration.name,...declaration.object};
       if (declaration.hidden) object.motionHidden = true;
       if (declaration.center){
@@ -24390,7 +24489,6 @@ function compileSceneScript(source){
       }
       actors.push(object);
     }
-    let motionSource = body.motion.join('\n');
     let compiled;
     if (body.pageSyntax){
       const inherited = layouts.get(body.layoutFrom) || [];
@@ -24399,12 +24497,13 @@ function compileSceneScript(source){
       const layoutLines = ownLines.some(({text}) => scControlHead(text)) ?
         inherited.map(entry => ({...entry,text:entry.text.replace(/\$\{/g,'\\${')})) : inherited;
       const scriptLines = layoutLines.concat(ownLines);
-      motionSource = scriptLines.map(entry => entry.text).join('\n');
+      const motionSource = scriptLines.map(entry => entry.text).join('\n');
+      reserve(Math.ceil(motionSource.length/16),spec.line);
       try {
         const program = scParse(motionSource);
         if (!layouts.has(body)) layouts.set(body, program.filter(st => st.c === 'frame' || st.c === 'obj')
           .flatMap(st => st.source.map(({text,ln}) => ({text,line:scriptLines[ln - 1]?.line ?? body.line}))));
-        withScenePage(pg, () => scRun(pg, program));
+        withScenePage(pg, () => scRun(pg, program, animationBudget));
         pg.script = motionSource;
         const timeline = buildTimeline(pg);
         compiled = {objects:pg.objects, opening:sceneNamedPoses(pg, timeline, 0),
@@ -24415,7 +24514,7 @@ function compileSceneScript(source){
       }
       if (spec.reuse) pg.name = spec.name;
     } else if (body.hasStep){
-      try { compiled = compileMotionScript(actors, motionSource); }
+      try { compiled = compileMotionScript(actors, body.motion.join('\n'), animationBudget); }
       catch (error){
         if (!Number.isSafeInteger(error.line)) throw error;
         fail(body.line + error.line, error.message.replace(/^Linha \d+: /, ''));
@@ -24426,6 +24525,7 @@ function compileSceneScript(source){
       // Validate any unexpected action/alias with the existing motion compiler.
       const actionLine = body.motion.findIndex(text => !!text);
       if (actionLine >= 0) fail(body.line + actionLine + 1, 'inclua passo "legenda" antes das ações.');
+      for (const actor of actors) if (!actor.motionHidden) reserve(scNativeWork(actor),spec.line);
       const objects = actors.filter(o => !o.motionHidden).map(o => ({...deep(o),stIn:[0,0]}));
       const visible = new Map(objects.map(o => [o.motionName, o]));
       compiled = {objects, opening:visible, closing:visible};
@@ -24641,29 +24741,30 @@ function anStageDur(o, j){
   return anDur(AN_MECH);
 }
 function buildTimeline(pg){
-  const NS = Math.max(1, (pg.stops || []).length);
+  const limit = BoardFileCodec.MAX_BOARD_CUES;
+  const NS = Math.min(limit,Math.max(1, (pg.stops || []).length));
   const kmax = new Array(NS).fill(0);
-  let has = false;
+  let has = false, slots = NS;
   const sOf = t => clamp(t[0] | 0, 0, NS - 1);
+  const mark = (s, step) => {
+    const added = Math.min(limit-slots, Math.max(0,step-kmax[s]));
+    kmax[s] += added;
+    slots += added;
+    has = true;
+  };
   for (const o of pg.objects){
-    if (Array.isArray(o.stIn)){ has = true; kmax[sOf(o.stIn)] = Math.max(kmax[sOf(o.stIn)], o.stIn[1] | 0); }
-    if (Array.isArray(o.stOut)){ has = true; kmax[sOf(o.stOut)] = Math.max(kmax[sOf(o.stOut)], o.stOut[1] | 0); }
-    if (Array.isArray(o.stDim)){ has = true; kmax[sOf(o.stDim)] = Math.max(kmax[sOf(o.stDim)], o.stDim[1] | 0); }
-    if (Array.isArray(o.stPlay)){ has = true; kmax[sOf(o.stPlay)] = Math.max(kmax[sOf(o.stPlay)], (o.stPlay[1] | 0) + anStages(o) - 1); }
-    if (Array.isArray(o.fxDo)) for (const f of o.fxDo) if (Array.isArray(f.at)){ has = true; kmax[sOf(f.at)] = Math.max(kmax[sOf(f.at)], f.at[1] | 0); }
-    if (Array.isArray(o.fxLife)) for (const f of o.fxLife) if (Array.isArray(f?.at)){
-      has = true; kmax[sOf(f.at)] = Math.max(kmax[sOf(f.at)], f.at[1] | 0);
-    }
+    for (const at of [o.stIn,o.stOut,o.stDim]) if (Array.isArray(at)) mark(sOf(at),at[1] | 0);
+    if (Array.isArray(o.stPlay)) mark(sOf(o.stPlay),(o.stPlay[1] | 0) + anStages(o) - 1);
+    for (const track of [o.fxDo,o.fxLife]) if (Array.isArray(track))
+      for (const f of track) if (Array.isArray(f?.at)) mark(sOf(f.at),f.at[1] | 0);
   }
   if (Array.isArray(pg.scriptCues)) for (const cue of pg.scriptCues){
     if (!Array.isArray(cue?.at)) continue;
-    has = true;
-    const s = sOf(cue.at);
-    kmax[s] = Math.max(kmax[s], clamp(cue.at[1] | 0, 0, 1024));
+    mark(sOf(cue.at),clamp(cue.at[1] | 0,0,1024));
   }
   if (pg.motionLesson?.kind === 'scene' && Array.isArray(pg.motionLesson.cues)){
     has = true;
-    if (!pg.motionLesson.pageSyntax) kmax[0] = Math.max(kmax[0], Math.min(256, pg.motionLesson.cues.length - 1));
+    if (!pg.motionLesson.pageSyntax) mark(0,Math.min(256,pg.motionLesson.cues.length - 1));
   }
   const pos = [], base = [];
   for (let s = 0; s < NS; s++){ base.push(pos.length); for (let k = 0; k <= kmax[s]; k++) pos.push([s, k]); }
@@ -25396,6 +25497,7 @@ function stepGo(j, opts = {}){
 }
 function stepExit(msg){
   if (!stepActive()) return false;
+  FX.cache.clear(); FX.morph.clear(); FORMULA_MOTION_CACHE.clear();
   STEP.pg = null; STEP.motion = null; STEP.bridge = null; S.dirty = true; updateStepBar(true);
   if (msg) flashHint(msg, 2600);
   return true;
@@ -29974,6 +30076,24 @@ const FX = {cache: new Map(), morph: new Map(), sig: '', cv: null, has: false, h
   hand: new Map(),       // 'id:i' → {v, p, pg}: valor que a mão pôs no parâmetro i de um gráfico, na posição p do passo a passo
   shown: new Map(),      // id → o objeto como está na tela agora (parâmetros do momento), para os controles responderem
   moved: new Map()};     // id → matriz do objeto na tela (move, escala, gira)
+const FX_RECORD_WORK = 36000, FX_RECORD_CACHE_WORK = 120000, FX_RECORD_RUN_LENGTH = 768;
+const FX_MORPH_WORK = 96000, FX_MORPH_CACHE_WORK = 192000;
+const FX_TOO_COMPLEX = Symbol('FX recording limit');
+// Work counts retained drawing commands, glyphs and polyline coordinates, so one
+// exceptionally large effect cannot exhaust the cache on its own.
+function fxCacheSet(cache, key, entry, slots, budget){
+  cache.delete(key);
+  const cost = (k, item) => k.length + (item.key?.length || 0) + item.weight;
+  let weight = cost(key,entry);
+  if (weight > budget) return;
+  for (const [k,item] of cache) weight += cost(k,item);
+  while (cache.size >= slots || weight > budget){
+    const oldest = cache.keys().next().value;
+    weight -= cost(oldest,cache.get(oldest));
+    cache.delete(oldest);
+  }
+  cache.set(key,entry);
+}
 const FX_CAM = 850;                    // ms que a câmera leva de uma parada à outra nas páginas com roteiro
 const FX_TYPES = new Set(['text', 'shape', 'ink', 'atom', 'bond', 'brk', 'table', 'chart', 'mo', 'ptab', 'card', 'link', 'matrix', 'spatial']);
 const FX_IN = new Set(['draw', 'fade', 'grow', 'tf']), FX_OUT = new Set(['fade', 'erase', 'shrink', 'tf']);
@@ -30141,17 +30261,21 @@ function fxRecorder(base){
   const real = FX.cv.getContext('2d');
   real.setTransform(base[0], base[1], base[2], base[3], base[4], base[5]);
   const log = [], ops = [], fns = new Map();
-  let path = [], T = null;
+  let path = [], T = null, work = 0, pathWork = 0;
+  const spend = n => { work += n; if (work > FX_RECORD_WORK) throw FX_TOO_COMPLEX; };
   const getT = () => T || (T = fxMatArr(real.getTransform()));
   const paint = (k, args) => {
     const op = {i: ops.length, k, args, T: getT(), ga: real.globalAlpha};
     if (k === 'fill' || k === 'stroke'){
       if (args[0] && typeof args[0] === 'object') op.opaque = true;        // Path2D: não dá para medir
-      else op.path = path.slice();
+      else { spend(pathWork); op.path = path.slice(); }
       op.col = k === 'fill' ? real.fillStyle : real.strokeStyle;
       if (k === 'stroke'){ op.lw = real.lineWidth; op.dash = real.getLineDash(); }
     } else if (k === 'fillText' || k === 'strokeText'){
       op.text = String(args[0]); op.x = +args[1]; op.y = +args[2];
+      // Per-glyph positions measure prefixes, so bound the length of each run too.
+      if (op.text.length > FX_RECORD_RUN_LENGTH) throw FX_TOO_COMPLEX;
+      spend(op.text.length * 8);
       op.font = real.font; op.align = real.textAlign; op.bl = real.textBaseline;
       op.col = k === 'fillText' ? real.fillStyle : real.strokeStyle;
     } else if (k === 'fillRect' || k === 'strokeRect'){
@@ -30161,13 +30285,19 @@ function fxRecorder(base){
     ops.push(op); log.push([2, k, args, op]);
   };
   const call = k => function(...args){
+    if (!FX_QUERY.has(k)) spend(1 + args.length);
     if (FX_PAINT.has(k)){ paint(k, args); return undefined; }
     const r = real[k](...args);
     if (FX_QUERY.has(k)) return r;
     log.push([0, k, args]);
     if (FX_XFC.has(k)) T = null;
-    else if (k === 'beginPath') path = [];
-    else if (FX_PATHC.has(k)) path.push([k, args, getT()]);
+    else if (k === 'beginPath'){ path = []; pathWork = 0; }
+    else if (FX_PATHC.has(k)){
+      path.push([k, args, getT()]);
+      // The stored path is flattened for bounds and interpolated morphs.
+      pathWork += k === 'arc' || k === 'ellipse' ? 84 : k === 'roundRect' ? 48
+        : k === 'bezierCurveTo' ? 32 : k === 'quadraticCurveTo' ? 20 : k === 'rect' ? 8 : 2;
+    }
     return r;
   };
   const ctx = new Proxy(real, {
@@ -30178,9 +30308,9 @@ function fxRecorder(base){
       let f = fns.get(k); if (!f){ f = call(k); fns.set(k, f); }
       return f;
     },
-    set(t, k, v){ t[k] = v; log.push([1, k, v]); return true; }
+    set(t, k, v){ spend(1); t[k] = v; log.push([1, k, v]); return true; }
   });
-  return {ctx, log, ops, real, base, failed: false};
+  return {ctx, log, ops, real, base, failed: false, get weight(){ return work; }};
 }
 // caminho anotado → linhas quebradas no espaço do dispositivo (para medir, enquadrar e transformar)
 function fxFlatten(path){
@@ -30313,7 +30443,13 @@ function fxRecordItems(items, index, base){
   const keep = [S.index, S._seaAtoms, S._skel, S._rings, S.settings.lewis.check];
   S.index = index; S.settings.lewis.check = false;
   try { drawScene(R.ctx, {list: items, spatialFallback:true}); }
-  catch (e){ R.failed = true; if (!FX.warned){ FX.warned = true; console.warn('ChemBoard · cenas: não consegui gravar o desenho; o objeto só aparece.', e); } }
+  catch (e){
+    if (e !== FX_TOO_COMPLEX && !FX.warned){
+      FX.warned = true; console.warn('ChemBoard · cenas: não consegui gravar o desenho; o objeto só aparece.', e);
+    }
+    // Keep only the failure marker. Never finish or retain a partial recording.
+    return {failed:true,weight:1};
+  }
   finally { [S.index, S._seaAtoms, S._skel, S._rings, S.settings.lewis.check] = keep; }
   return fxFinishRec(R);
 }
@@ -30347,8 +30483,12 @@ function fxRec(items, index, base, key){
   const sig = (S.rev || 0) + '|' + base.map(v => Math.round(v * 1e3) / 1e3).join(',') + '|' + S.settings.theme + '|' + LAYOUT_EPOCH + '|' + LANG + '|' + page().id;
   if (FX.sig !== sig){ FX.sig = sig; FX.cache.clear(); FX.morph.clear(); }
   const idk = fxIds(items);                                     // uma gravação por grupo: a do estado que está na tela
+  if (idk.length + key.length > FX_RECORD_CACHE_WORK - FX_RECORD_WORK) return {failed:true};
   let R = FX.cache.get(idk);
-  if (!R || R.key !== key){ if (FX.cache.size > 80) FX.cache.clear(); R = fxRecordItems(items, index, base); R.key = key; FX.cache.set(idk, R); }
+  if (!R || R.key !== key){
+    R = fxRecordItems(items, index, base); R.key = key;
+    fxCacheSet(FX.cache,idk,R,80,FX_RECORD_CACHE_WORK);
+  }
   return R;
 }
 // a sequência de letras de uma gravação (para achar trechos e parear transformações)
@@ -30361,9 +30501,10 @@ function fxCharSeq(R){
 /* trecho de um texto ou equação (o.part): onde ele está na gravação. O trecho é desenhado sozinho, com o mesmo estilo,
    e a sequência de letras dele é procurada na do objeto (com os tamanhos relativos: índices e expoentes contam). */
 function fxPartSel(R, G, part, nth){
+  if (part.length > FX_RECORD_RUN_LENGTH) return null;
   const key = part + '|' + (nth || 0);
   if (!R.parts) R.parts = new Map();
-  if (R.parts.has(key)) return R.parts.get(key);
+  if (R.parts.has(key)) return R.parts.get(key).selection;
   const all = fxCharSeq(R);
   let seq = null;
   const host = G.items.find(o => o.t === 'text');
@@ -30401,7 +30542,8 @@ function fxPartSel(R, G, part, nth){
     const px = (sel.bb[2] - sel.bb[0]) * 0.04 + 1, py = (sel.bb[3] - sel.bb[1]) * 0.04 + 1;
     for (const op of R.ops) if (op.text == null && op.bb && op.bb[0] >= sel.bb[0] - px && op.bb[2] <= sel.bb[2] + px && op.bb[1] >= sel.bb[1] - py && op.bb[3] <= sel.bb[3] + py) sel.ops.add(op.i);
   }
-  R.parts.set(key, sel);
+  const selectionWeight = sel ? sel.u.size + sel.ops.size + 4 * sel.matches.length : 1;
+  fxCacheSet(R.parts,key,{selection:sel,weight:selectionWeight},16,1600);
   return sel;
 }
 
@@ -30604,17 +30746,20 @@ function fxMorphPlan(A, B){
   }
   // traços e figuras: par a par, na ordem em que são desenhados
   const nA = A.ps.length, nB = B.ps.length, np = nA && nB ? Math.max(nA, nB) : 0, paths = [], K = 48;
+  let weight = 1 + n + m + np;
   // uma elipse desenhada de 0 a 2π não é "fechada" para o canvas, mas é para quem vai transformá-la
   const shut = sp => sp.closed || Math.hypot(sp.p[0] - sp.p[sp.p.length - 2], sp.p[1] - sp.p[sp.p.length - 1]) < 2;
   for (let i = 0; i < np; i++){
     const a = A.ps[Math.min(i, nA - 1)], b = B.ps[Math.min(i, nB - 1)];
     if (a.poly.length !== b.poly.length){ paths.push(null); continue; }
+    for (let j = 0; j < a.poly.length; j++) weight += 4 * K + a.poly[j].p.length + b.poly[j].p.length;
+    if (weight > FX_MORPH_WORK) return null;
     paths.push(a.poly.map((sa, q) => {
       const sb = b.poly[q], ca = shut(sa), cb = shut(sb), cl = ca && cb, ra = fxResample({p: sa.p, closed: ca}, K);
       return {a: ra, b: fxAlign(ra, fxResample({p: sb.p, closed: cb}, K), cl), closed: cl};
     }));
   }
-  return {pa, pb, paths, np, nA, nB};
+  return {pa, pb, paths, np, nA, nB, weight};
 }
 function fxDrawPolys(c, it, al, dx, dy){
   if (al <= 0.003) return;
@@ -30629,8 +30774,14 @@ function fxDrawPolys(c, it, al, dx, dy){
 function fxMorphDraw(c, A, B, u){
   const IA = fxItems(A.R, A.M), IB = fxItems(B.R, B.M);
   const mk = A.key + '>' + B.key + '|' + A.R.itemsKey + '|' + B.R.itemsKey;
-  let pl = FX.morph.get(mk);
-  if (!pl){ if (FX.morph.size > 40) FX.morph.clear(); pl = fxMorphPlan(IA, IB); FX.morph.set(mk, pl); }
+  let entry = FX.morph.get(mk);
+  if (!entry){
+    const plan = fxMorphPlan(IA,IB);
+    entry = {plan,weight:plan?.weight || 1};
+    fxCacheSet(FX.morph,mk,entry,40,FX_MORPH_CACHE_WORK);
+  }
+  const pl = entry.plan;
+  if (!pl) return false;
   const e = fxSmooth(u), ga = c.globalAlpha;
   const sx = IB.c[0] - IA.c[0], sy = IB.c[1] - IA.c[1];
   const aOut = 1 - fxSmooth(clamp(u / 0.55, 0, 1)), aIn = fxSmooth(clamp((u - 0.45) / 0.55, 0, 1));
@@ -30673,6 +30824,7 @@ function fxMorphDraw(c, A, B, u){
   });
   IB.g.forEach((b, j) => { if (pl.pb[j] < 0) glyph(b, b.lin, b.x - sx * (1 - e), b.y - sy * (1 - e), fxCss(b.col), b.ga * aIn * ga); });
   c.restore();
+  return true;
 }
 
 /* ---------- contorno, sublinhado, risco e clarão (desenhados por cima do objeto) ---------- */
@@ -30726,12 +30878,20 @@ function fxOverlay(c, R, G, ov, k){
 }
 
 /* ---------- o grupo animado, como um objeto da cena (t: 'fxg') ---------- */
-function fxPlainDraw(c, G, alpha){
+function fxPlainDraw(c, G, alpha, matrix = null){
+  if (alpha <= .003) return;
   const keep = [S.index, S._seaAtoms, S._skel, S._rings, S.settings.lewis.check];
   S.index = G.index; S.settings.lewis.check = false;
   c.save(); c.globalAlpha *= alpha;
-  try { drawScene(c, {list: G.items}); } catch (e) {}
+  if (matrix) c.transform(...matrix);
+  const list = G.items.map(o => o._alpha == null ? o : {...o,_alpha:o._alpha*c.globalAlpha});
+  try { drawScene(c, {list}); } catch (e) {}
   finally { c.restore(); [S.index, S._seaAtoms, S._skel, S._rings, S.settings.lewis.check] = keep; }
+}
+function fxPlainMorph(c,G){
+  const k = fxSmooth(G.plan.morph.u);
+  fxPlainDraw(c,G.src,1-k,G.src.M);
+  fxPlainDraw(c,G,k,G.plan.M);
 }
 function fxGroupDraw(c, G){
   const base = fxMatArr(c.getTransform()), pl = G.plan;
@@ -30764,14 +30924,18 @@ function fxGroupDraw(c, G){
     return;
   }
   const R = fxRec(G.items, G.index, base, G.key);
-  if (R.failed || !R.dbb){ fxPlainDraw(c, G, fxSmooth(pl.morph ? pl.morph.u : inScene)); return; }
+  if (R.failed || !R.dbb){
+    if (pl.morph && G.src) fxPlainMorph(c,G);
+    else fxPlainDraw(c,G,fxSmooth(pl.morph ? pl.morph.u : inScene),pl.M);
+    return;
+  }
   let Mw = pl.M || null;
   if (pl.morph && G.src){
     const Ra = fxRec(G.src.items, G.index, base, G.src.key);
-    if (!Ra.failed && Ra.dbb){
-      fxMorphDraw(c, {R: Ra, M: G.src.M ? fxDev(base, G.src.M) : null, key: G.src.key}, {R, M: Mw ? fxDev(base, Mw) : null, key: G.key}, pl.morph.u);
-      return;
-    }
+    if (Ra.failed || !Ra.dbb ||
+        !fxMorphDraw(c, {R: Ra, M: G.src.M ? fxDev(base, G.src.M) : null, key: G.src.key}, {R, M: Mw ? fxDev(base, Mw) : null, key: G.key}, pl.morph.u))
+      fxPlainMorph(c,G);
+    return;
   }
   const k = fxScaleOf(base);
   const db = R.dbb, cx = (db.x1 + db.x2) / 2, cy = (db.y1 + db.y2) / 2, span = Math.min(db.x2 - db.x1, db.y2 - db.y1);
@@ -31441,6 +31605,7 @@ function spCompile(st, X, group, visible, at, tm){
   const poses = x => state.get(x.id) || (state.set(x.id, {}), state.get(x.id));
   const save = (x, channel, to, extra = {}) => {
     const values = poses(x), from = values[channel] ?? spInitial(x,channel);
+    X.spend(scEffectWork(from) + scEffectWork(to),ln);
     (x.fxDo || (x.fxDo = [])).push({k:'spboard', at:at(), ...tm(0,d), channel, from, to, ...extra});
     values[channel] = to;
   };
@@ -32866,6 +33031,54 @@ const SC_CONTROL_NUMBER = new Intl.NumberFormat('en-US',{useGrouping:false,maxim
 const SC_CONTROL_ITERATIONS = 4096;
 const SC_CONTROL_INSTRUCTIONS = 12000;
 const SC_CONTROL_TEXT = 1000000;
+const SC_PAGE_WORK = 48000;
+const SC_ANIMATION_WORK = 192000;
+const SC_TABLE_CELLS = 8192;
+const SC_MOLECULE_ATOMS = 128;
+const SC_PAGE_CUES = 1024;
+const SC_LATTICE_WORK = 16000;
+
+// Units estimate the payload retained by native objects, poses and cues.
+// Charge a page budget and its enclosing Animation budget before expanding the payload.
+function scWorkBudget(limit,message,aggregate){
+  return (amount,ln) => {
+    if (amount > limit || !Number.isFinite(amount)) throw scErr(ln,message);
+    if (aggregate) aggregate(amount,ln);
+    limit -= amount;
+  };
+}
+function scPageBudget(aggregate){
+  return scWorkBudget(SC_PAGE_WORK,stepsText(
+    'Este roteiro da página gera trabalho demais. Divida-o em páginas.',
+    'This page script creates too much work. Split it across pages.'),aggregate);
+}
+function scNativeWork(o){
+  const points = Array.isArray(o?.pts) ? Math.ceil(o.pts.length/2) : 0;
+  const cells = Array.isArray(o?.rows) ? o.rows.reduce((n,row) => n + (Array.isArray(row) ? row.length : 1),0) : 0;
+  const text = (typeof o?.s === 'string' ? o.s.length : 0) + (typeof o?.src === 'string' ? o.src.length : 0);
+  const effects = Array.isArray(o?.fxDo) ? o.fxDo.reduce((n,fx) => n + 4 + (fx?.path?.length || 0) +
+    scEffectWork(fx?.from) + scEffectWork(fx?.to),0) : 0;
+  return 8 + points + cells + Math.ceil(text/16) + effects + 4*(o?.fxLife?.length || 0) +
+    4*((o?.atoms?.length || 0) + (o?.bonds?.length || 0) + (o?.sites?.length || 0) + (o?.edges?.length || 0));
+}
+function scEffectWork(value){
+  if (Array.isArray(value)) return value.reduce((n,row) => n + 1 + (Array.isArray(row) ? row.length : 0),0);
+  if (Array.isArray(value?.arcs)) return 8*value.arcs.length;
+  return 0;
+}
+function scLatticeWork(lattice,reps,center,shift,ln){
+  const spread = Math.max(...shift.map(Math.abs));
+  const neighbors = lattice.nbrs?.length || 0;
+  const extra = spread > 1e-6 ? Math.ceil(spread)+1 : (neighbors ? 1 : 0);
+  const dimensions = lattice.dim === 2 ? 2 : 3;
+  const sites = reps.slice(0,dimensions).reduce((n,axis) => n*(Math.ceil(axis)+1+2*extra),1) *
+    (SY_CEN[center]?.length || 1) * Math.max(1,lattice.motif?.length || 0);
+  const work = sites*(1 + neighbors + (lattice.mbonds?.length || 0));
+  if (!Number.isFinite(work) || work > SC_LATTICE_WORK) throw scErr(ln,stepsText(
+    'A rede do roteiro gera sítios demais para desenhar. Reduza as repetições, o motivo ou a translação.',
+    'The scripted lattice creates too many sites to draw. Reduce its repetitions, motif, or translation.'));
+  return work;
+}
 
 function scControlHead(line){
   const match = /^\s*([A-Za-zÀ-ÿ]+)(?=[\s(#]|$)/.exec(line);
@@ -32930,7 +33143,15 @@ function scControlInterpolate(text, scope, ln){
 
 // Expand numeric variables and loop bodies to ordinary commands, keeping original error lines.
 function scExpandScript(source){
-  const lines = String(source || '').split(/\r?\n/).map((raw,i) => ({text:raw.trim(),ln:i + 1}));
+  source = String(source || '');
+  if (source.length > SC_CONTROL_TEXT) throw scErr(1,stepsText(
+    'O roteiro da página deve ter até 1 milhão de caracteres.',
+    'A page script may have at most 1 million characters.'));
+  const lines = [];
+  source.split(/\r?\n/).forEach((raw,i) => {
+    const text = raw.trim();
+    if (text) lines.push({text,ln:i + 1});
+  });
   // Old scripts can contain literal LaTeX fragments with the same punctuation.
   if (!lines.some(({text}) => scControlHead(text))) return lines;
 
@@ -33015,13 +33236,23 @@ function scExpandScript(source){
 function scParse(text){
   const prog = [];
   let lastObj = null;
+  let instructions = 0;
   scExpandScript(text).forEach(entry => {
     const {text:line,ln} = entry;
     if (!line) return;
+    if (!/^(?:#|\/\/)/.test(line) && ++instructions > SC_CONTROL_INSTRUCTIONS)
+      throw scErr(ln,stepsText('O roteiro excedeu 12000 instruções.', 'The script exceeded 12000 instructions.'));
     if (/^-{3,}$/.test(line)){ prog.push({c: 'step', ln}); return; }
     if (line[0] === '|'){
       if (!lastObj || lastObj.kind !== 'table') throw scErr(ln, tt('linha de tabela sem uma tabela antes'));
-      lastObj.rows.push(line.replace(/^\|/, '').replace(/\|\s*$/, '').split('|').map(s => s.trim()));
+      const rowLimit = Math.floor(SC_TABLE_CELLS/(lastObj.rows.length + 1));
+      const row = line.replace(/^\|/, '').replace(/\|\s*$/, '').split('|',rowLimit + 1).map(s => s.trim());
+      const width = Math.max(lastObj.tableWidth || 0,row.length);
+      if ((lastObj.rows.length + 1)*width > SC_TABLE_CELLS) throw scErr(ln,stepsText(
+        'Uma tabela do roteiro pode ter até 8192 células, incluindo as vazias.',
+        'A script table may have at most 8192 cells, including blanks.'));
+      lastObj.tableWidth = width;
+      lastObj.rows.push(row);
       lastObj.source.push(entry); return;
     }
     const toks = scTokens(line, ln);
@@ -33264,6 +33495,19 @@ function scBoxOf(list){
 function scMolecule(X, ob, fs){
   const f = String(ob.s).trim();
   if (/\((s|met)\)$/.test(f)) throw scErr(ob.ln, tt('metais sólidos, como Na(s), ainda não entram pelo roteiro'));
+  const tooLarge = () => scErr(ob.ln,stepsText(
+    'Uma estrutura de Lewis no roteiro pode ter até 128 átomos.',
+    'A Lewis structure in a script may have at most 128 atoms.'));
+  if (f.length > 512) throw scErr(ob.ln,stepsText(
+    'Uma fórmula de Lewis no roteiro pode ter até 512 caracteres.',
+    'A scripted Lewis formula may have at most 512 characters.'));
+  let parsed;
+  try { parsed = parseFormula(f); }
+  catch (error){ throw scErr(ob.ln, `${tt('não consegui montar a estrutura de')} “${f}”: ${tt(error.message)}`); }
+  const atoms = Object.values(parsed.counts).reduce((sum,n) => sum + n,0);
+  if (!Number.isSafeInteger(atoms) || atoms > SC_MOLECULE_ATOMS || !Number.isFinite(parsed.charge)) throw tooLarge();
+  // Allow for both atoms and bonds before the generator allocates them.
+  X.spend(16*atoms,ob.ln);
   const st = generateLewis(f, {});
   if (!st || st.error) throw scErr(ob.ln, `${tt('não consegui montar a estrutura de')} “${f}”` + (st && st.error ? ': ' + tt(st.error) : ''));
   const L = fs * 2.2;
@@ -33279,6 +33523,8 @@ function scMolecule(X, ob, fs){
 function scMake(X, ob){
   const o = ob.o, F = X.frame, ln = ob.ln;
   if (X.names.has(ob.name)) throw scErr(ln, `${tt('já existe um objeto chamado')} “${ob.name}”`);
+  const sourceLength = ob.source.reduce((n,line) => n + line.text.length,0);
+  X.spend(8 + Math.ceil(sourceLength/16),ln);
   const c = o.c || 'p0';
   let list = [], placed = false;
   const two = () => {
@@ -33307,6 +33553,7 @@ function scMake(X, ob){
     if (points.length < 2 || points.length > 128 || !(pathLen(points) > 1e-6) || points.some(p => p.some(v => Math.abs(v) > 1e6)))
       throw scErr(ln, tt('o trajeto precisa de 2 a 128 pontos válidos e de comprimento positivo'));
     if (o.lw != null && !(o.lw > 0 && o.lw <= 100)) throw scErr(ln, tt('espessura inválida'));
+    X.spend(points.length*(o.angularRoute ? 1 : 8),ln);
     const pts = (o.angularRoute ? points : catmull(points, 8)).flat();
     list = [addObj({t: 'ink', pts, c: o.c || 'p4', w: o.lw || 3, linear: true, pathGuide: !o.hideRoute}, {silent: true})];
     placed = !o.pos;
@@ -33320,6 +33567,7 @@ function scMake(X, ob){
     list = [addObj({t: 'chart', x: 0, y: 0, w, h: fs * 2.7, fs, params, sliderOnly: true}, {silent: true})];
   } else if (ob.kind === 'chart'){
     const cfg = ob.chart, w = o.size ? o.size[0] : 760, hh = o.size && o.size[1] != null ? o.size[1] : Math.round(w * 0.62);
+    X.spend(cfg.series.reduce((n,series) => n + 2*series.pts.length,0),ln);
     let params = [], fns = [];
     for (const p of cfg.paramsRaw){ try { params = params.concat(chartParseParams(p.text)); } catch (e){ throw scErr(p.ln, `${tt('não entendi o parâmetro')}: ${e.message}`); } }
     const pn = params.map(p => p.n);
@@ -33332,12 +33580,14 @@ function scMake(X, ob){
     list = [addObj({t: 'chart', x: 0, y: 0, w, h: hh, fs: o.fs || 22, title: cfg.title, xl: cfg.xl, yl: cfg.yl, series: cfg.series, fns,
       ...(params.length ? {params} : {}), ...(cfg.xr ? {xr: cfg.xr} : {}), ...(cfg.yr ? {yr: cfg.yr} : {}), ...(cfg.legend ? {legend: cfg.legend} : {}), ...(cfg.hl ? {hl: cfg.hl} : {}), ...(overlays.length ? {overlays} : {})}, {silent: true})];
   } else if (SY_KINDS.has(ob.kind)){
+    if (ob.kind === 'lattice') X.spend(scLatticeWork(ob.sy,ob.sy.reps,ob.sy.cen,[0,0,0],ln),ln);
     list = [addObj(syMake(ob),{silent:true})];
   } else if (ob.kind === 'spatial' || ob.kind === 'crystal' || ob.kind === 'matrix'){
     list = [addObj(spMake(ob),{silent:true})];
   } else if (ob.kind === 'table'){
     if (!ob.rows.length) throw scErr(ln, tt('a tabela não tem linhas: escreva-as embaixo, começando com |'));
-    const nc = Math.max(...ob.rows.map(r => r.length));
+    const nc = ob.tableWidth;
+    X.spend(ob.rows.length*nc,ln);
     const tfs = o.fs || (o.size ? o.size[0] : 26);
     list = [addObj({t: 'table', x: 0, y: 0, fs: tfs, rows: ob.rows.map(r => { const q = r.slice(); while (q.length < nc) q.push(''); return q; }), head: true, c, ac: o.c || 'p1',
       ...(o.width > 0 ? {mw: +(o.width / tfs).toFixed(2)} : {})}, {silent: true})];
@@ -33489,17 +33739,10 @@ function scCheckRemovedRefs(pg, oldGenerated){
   const hasRef = v => typeof v === 'string' ? removed.has(v) : Array.isArray(v) ? v.some(hasRef) : !!v && typeof v === 'object' && Object.values(v).some(hasRef);
   for (const q of pg.objects) if (hasRef(q)) throw scErr(1, 'Script edit removes an object still referenced by ' + (q.nm || q.id) + '. Remove or detach that reference first.');
 }
-function scRun(pg, prog){
-  const before = pageSnapshot(pg), state = {sel: [...S.sel], rev: S.rev, dirty: S.dirty, hover:S.hover};
-  try { return scRunTransaction(pg, prog); }
-  catch (e){
-    restorePageSnapshot(pg, before); S.sel.clear(); for (const id of state.sel) S.sel.add(id); reindex();
-    S.rev = state.rev; S.dirty = state.dirty; S.hover = state.hover;
-    throw e;
-  }
-}
-function scRunTransaction(pg, prog){
-  const X = {pg, names: new Map(), aff: new Map(), used: new Map(), prev: null, back: 0, made: 0, s: 0, k: 0, cur: 0, last: 0, cam: false, ownStops: false, steps: 0, warn: []};
+// Callers compile a detached page. It can be discarded on failure without a second snapshot.
+function scRun(pg, prog, aggregate){
+  const spend = scPageBudget(aggregate);
+  const X = {pg, spend, names: new Map(), aff: new Map(), used: new Map(), prev: null, back: 0, made: 0, s: 0, k: 0, cur: 0, last: 0, cam: false, ownStops: false, steps: 0, warn: []};
   X.oldGenerated = new Map();
   for (const q of pg.objects) if (q.sc){
     if (!X.oldGenerated.has(q.nm)) X.oldGenerated.set(q.nm, []);
@@ -33523,7 +33766,12 @@ function scRunTransaction(pg, prog){
   X.frame = fr ? [0, 0, fr.w, fr.h] : had && !pg.fxStops ? [had[0][0], had[0][1], had[0][2] - had[0][0], had[0][3] - had[0][1]] : [0, 0, SC_FRAME[0], SC_FRAME[1]];
   if (fr || fresh || pg.fxStops || prog.some(st => st.c === 'anim' && st.k === 'camera')) X.ownStops = true;
   const stops = [[X.frame[0], X.frame[1], X.frame[0] + X.frame[2], X.frame[1] + X.frame[3]]];
-  const group = (name, ln) => { const L = X.names.get(name); if (!L || !L.length) throw scErr(ln, `${tt('não existe objeto chamado')} “${name}”`); return L; };
+  const group = (name, ln) => {
+    const L = X.names.get(name);
+    if (!L || !L.length) throw scErr(ln, `${tt('não existe objeto chamado')} “${name}”`);
+    spend(4*L.length,ln);
+    return L;
+  };
   // caixa do grupo como ele está sendo mostrado (depois dos "move")
   X.box = (name, ln) => {
     const bb = scBoxOf(group(name, ln));
@@ -33566,6 +33814,12 @@ function scRunTransaction(pg, prog){
   };
   for (const st of prog){
     const ln = st.ln;
+    if (st.c === 'step' || (st.c === 'anim' && st.k === 'camera')){
+      if (X.steps >= SC_PAGE_CUES) throw scErr(ln,stepsText(
+        'Um roteiro da página pode ter até 1024 passos e paradas de câmera.',
+        'A page script may have at most 1024 cues and camera stops.'));
+      spend(4 + Math.ceil((st.label?.length || 0)/16),ln);
+    }
     if (st.c === 'page'){ pg.name = st.name; continue; }
     if (st.c === 'frame') continue;
     if (st.c === 'obj'){ scMake(X, st); continue; }
@@ -33647,6 +33901,10 @@ function scRunTransaction(pg, prog){
       for (const t of st.tg) visible(t.name, ln);
       for (const t of st.to){ const u = use(t.name); if (u.in || u.out) throw scErr(ln, `“${t.name}” ${tt('já entrou em cena antes; um objeto só entra uma vez')}`); }
       const sd = {R: side(st.tg), P: side(st.to)};
+      if (Math.max(sd.R.atoms.length,sd.P.atoms.length) > SC_MOLECULE_ATOMS) throw scErr(ln,stepsText(
+        'Uma reação no roteiro pode mapear até 128 átomos de cada lado.',
+        'A scripted reaction may map up to 128 atoms on each side.'));
+      spend(Math.ceil(sd.R.atoms.length*sd.P.atoms.length/8),ln);
       if ([...sd.R.atoms, ...sd.R.bonds, ...sd.R.other].some(o => o.fxLife)) throw scErr(ln, LANG === 'en'
         ? 'A reaction needs a reactant that has not left and returned. Declare a separate molecule for this reaction.'
         : 'A reação precisa de um reagente que ainda não tenha saído e voltado. Declare outra molécula para esta reação.');
@@ -33755,6 +34013,8 @@ function scRunTransaction(pg, prog){
       const samples = path.length === 1 && fxRoutePoints(path[0]);
       if (name === st.src || !samples || samples.length < 2 || samples.length > 5000)
         throw scErr(ln, tt('use um trajeto, traço ou seta livre com comprimento positivo'));
+      // Each target writes its own copy of these points to the saved board.
+      spend(samples.length*L.length,ln);
       if (!bb || L.some(x => !FX_TYPES.has(x.t) || (x.t === 'shape' && (x.a1 || x.a2))))
         throw scErr(ln, tt('esse objeto não aceita deslocamento por trajeto'));
       visible(name, ln);
@@ -37224,12 +37484,19 @@ function syCompile(st, X, group, visible, at, tm){
   const save = (channel, to, extra = {}, dd) => {
     const from = cur(x, channel);
     const dur = dd ?? d ?? syDur(k, o, x);
+    X.spend(4 + scEffectWork(from) + scEffectWork(to),ln);
     (x.fxDo || (x.fxDo = [])).push({k:'spboard', at:at(), ...tm(0, dur), channel, from, to, ...extra});
     poses(x)[channel] = to;
     return dur;
   };
   const need = (cond, msg) => { if (!cond) throw scErr(ln, tt(msg)); };
   const isMol = x.v2 === 'mol', isLat = x.v2 === 'lat', isTab = x.v2 === 'tab', isMat = x.t === 'matrix';
+  const latticeChange = (channel,value) => {
+    const state = {reps:cur(x,'reps'),cen:cur(x,'cen'),shift:cur(x,'shift') || [0,0,0]};
+    state[channel] = value;
+    X.spend(scLatticeWork(x,state.reps,state.cen,state.shift,ln),ln);
+    return save(channel,value);
+  };
   switch (k){
     case 'syshow': case 'syhide': {
       need(isMol || isLat || isTab, 'a instrução exige uma molécula 3D, uma rede ou uma tabela de caracteres');
@@ -37290,8 +37557,8 @@ function syCompile(st, X, group, visible, at, tm){
       syCheckCell(v, x.dim, ln);
       return save('cell', v);
     }
-    case 'sycen': need(isLat, 'centra exige uma rede'); need(SY_CEN[o.cen], 'esperava P, I, F, C, A, B ou R'); return save('cen', o.cen);
-    case 'syreps': need(isLat, 'replica exige uma rede'); return save('reps', o.reps);
+    case 'sycen': need(isLat, 'centra exige uma rede'); need(SY_CEN[o.cen], 'esperava P, I, F, C, A, B ou R'); return latticeChange('cen', o.cen);
+    case 'syreps': need(isLat, 'replica exige uma rede'); return latticeChange('reps', o.reps);
     case 'syrad': {
       need(isLat, 'raio exige uma rede');
       const now = {...(cur(x,'rad') || {})};
@@ -37308,7 +37575,7 @@ function syCompile(st, X, group, visible, at, tm){
     case 'syshift': {
       need(isLat, 'translada exige uma rede');
       const now = cur(x,'shift') || [0,0,0];
-      return save('shift', now.map((v,i) => v+o.shift[i]));
+      return latticeChange('shift', now.map((v,i) => v+o.shift[i]));
     }
     case 'syfill': {
       need(isMat, 'preenche exige uma matriz');

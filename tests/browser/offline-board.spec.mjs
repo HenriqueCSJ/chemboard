@@ -143,6 +143,65 @@ test('navigates pages, appends imported pages and rejects malformed input withou
   expect(await docState(page)).toEqual(beforeInvalid);
 });
 
+test('rejects oversized board input before reading and sparse timelines before replacing the board', async ({ page }) => {
+  await importBoard(page);
+  await expect(page.locator('#pgLabel')).toHaveText('1 / 2');
+  const before = await docState(page);
+  // Simulate an out-of-budget file without allocating its content in the test.
+  await page.locator('#openInput').evaluate(input => {
+    const file = {size:64*1024*1024+1,text:async () => { window.oversizeRead = true; return '{}'; }};
+    Object.defineProperty(input,'files',{value:[file],configurable:true});
+    input.dispatchEvent(new Event('change',{bubbles:true}));
+    delete input.files;
+  });
+  await expect(page.locator('#toast')).toHaveText('O arquivo do quadro excede 64 MiB.');
+  expect(await page.evaluate(() => Boolean(window.oversizeRead))).toBe(false);
+  await importBoard(page,manualFixture([{t:'text',s:'Sparse cue',stIn:[0,1000000000]}]));
+  await expect(page.locator('#toast')).toHaveText('O quadro tem passos demais em uma página.');
+  expect(await docState(page)).toEqual(before);
+  await importBoard(page,manualFixture([{id:'ok',t:'text',s:'Ordinary page',x:180,y:200,fs:30,c:'p0'}]));
+  await page.getByRole('button',{name:'Substituir o quadro atual',exact:true}).click();
+  await expect.poll(async () => (await docState(page)).pages[0].objects[0]?.id).toBe('ok');
+});
+
+test('evicts older undo snapshots across pages while keeping recent undo and redo', async ({ page }) => {
+  const board = manualFixture([]);
+  const rect = {t:'shape',s:'rect',id:'large-shape',x1:240,y1:240,x2:400,y2:360,c:'p1',w:3,fill:'solid'};
+  const large = 'z'.repeat(600000);
+  const first = {...board.doc.pages[0],id:'history-first',objects:[{...rect,extra:large}]};
+  const second = {...first,id:'history-second',objects:[{...rect,id:'second-shape',extra:large}]};
+  board.doc.pages = [first,second];
+  await importBoard(page,board);
+  await expect(page.locator('#pgLabel')).toHaveText('1 / 2');
+  await page.locator('[data-tool="select"]').click();
+  for (let i=0;i<2;i++) {
+    if (i) await page.locator('#pgNext').click();
+    await page.mouse.click(320,300);
+    for (let n=0;n<12;n++) await page.keyboard.press('ArrowRight');
+  }
+  const stats = () => page.evaluate(() => {
+    const {doc,undo,redo} = window.lousaAnim.S;
+    const all = Object.values(undo).concat(Object.values(redo)).flat();
+    return {bytes:all.reduce((n,r) => n+2*r.state.length,0),old:undo[doc.pages[0].id]?.length || 0,
+      recent:undo[doc.pages[1].id]?.length || 0,x:doc.pages[1].objects[0].x1};
+  });
+  const initial = await stats();
+  expect(initial).toMatchObject({recent:12,x:252});
+  expect(initial.old).toBeLessThan(12);
+  expect(initial.bytes).toBeLessThanOrEqual(24*1024*1024);
+  await page.keyboard.press('Control+z');
+  expect((await stats()).x).toBe(251);
+  await page.keyboard.press('Control+y');
+  expect((await stats()).x).toBe(252);
+
+  await page.locator('#pgPrev').click();
+  await page.locator('#pgLabel').click();
+  await page.getByRole('menuitem',{name:'Excluir página',exact:true}).click();
+  await page.getByRole('button',{name:'Excluir página',exact:true}).click();
+  await expect(page.locator('#pgLabel')).toHaveText('1 / 1');
+  expect(await page.evaluate(() => Object.hasOwn(window.lousaAnim.S.undo,'history-first'))).toBe(false);
+});
+
 test('plays cues forward and backward without changing authored objects', async ({ page }) => {
   await importBoard(page);
   await expect(page.locator('#pgLabel')).toHaveText('1 / 2');
@@ -657,18 +716,28 @@ test('morphs a pen outline into a filled native shape with a gradual fill', asyn
   const panel = await createVisualMorph(page, [238, 280], [665, 315]);
   await page.getByRole('button', { name: 'Aplicar ao passo' }).click();
   await panel.getByRole('button', { name: 'Ensaiar com PgDn / PgUp' }).click();
+  const observeBetween = () => page.evaluate(() => {
+    window.fillMidpoint = new Promise(resolve => {
+      const deadline = performance.now()+4000;
+      function sample(now) {
+        const frame = window.lousaAnim.animDisplay()?.list || [];
+        const contour = frame.find(o => o.id === 'native' && o.t === 'ink');
+        const fill = frame.find(o => o.id === 'morph-fill~native');
+        if (contour && fill && contour.pts[0] > 300 && contour.pts[0] < 620 &&
+            fill._alpha > .12 && fill._alpha < .9 && contour._alpha === 1) return resolve(true);
+        if (now >= deadline) return resolve(false);
+        requestAnimationFrame(sample);
+      }
+      requestAnimationFrame(sample);
+    });
+  });
+  await observeBetween();
   await page.keyboard.press('PageDown');
-  const between = async () => {
-    const frame = await renderedObjects(page);
-    const contour = frame.find(o => o.id === 'native' && o.t === 'ink');
-    const fill = frame.find(o => o.id === 'morph-fill~native');
-    return !!contour && !!fill && contour.pts[0] > 300 && contour.pts[0] < 620 &&
-      fill._alpha > .12 && fill._alpha < .9 && contour._alpha === 1;
-  };
-  await expect.poll(between).toBe(true);
+  expect(await page.evaluate(() => window.fillMidpoint)).toBe(true);
   await expect.poll(async () => (await renderedObjects(page)).some(o => o.id === 'native' && o.s === 'ellipse')).toBe(true);
+  await observeBetween();
   await page.keyboard.press('PageUp');
-  await expect.poll(between).toBe(true);
+  expect(await page.evaluate(() => window.fillMidpoint)).toBe(true);
   await expect.poll(async () => (await renderedObjects(page)).find(o => o.id === 'sketch')?.pts).toEqual(drawing.pts);
 });
 
@@ -1948,6 +2017,46 @@ test('an unbounded Page script while loop highlights its line and preserves the 
   await dialog.getByRole('button',{name:'Aplicar',exact:true}).click();
   await expect(dialog.locator('.scerr')).toContainText('Linha 2: O roteiro excedeu o limite de expansão dos laços.');
   expect(await script.evaluate(el => el.value.slice(el.selectionStart,el.selectionEnd))).toBe('while i < 1');
+  expect(await docState(page)).toEqual(before);
+});
+
+test('rejects memory-heavy Page script objects and keeps the last applied board', async ({ page }) => {
+  await importBoard(page,manualFixture([{id:'keep',t:'shape',s:'rect',x1:100,x2:200,y1:100,y2:200,c:'p1',w:3}]));
+  await expect.poll(async () => (await docState(page)).pages[0].objects.length).toBe(1);
+  const before = await docState(page);
+  await page.locator('#brandBtn').click();
+  await page.getByRole('menuitem',{name:'Roteiro da página…',exact:true}).click();
+  const dialog = page.getByRole('dialog',{name:'Roteiro da página',exact:true});
+  const script = dialog.getByRole('textbox',{name:'Roteiro da página',exact:true});
+  const apply = dialog.getByRole('button',{name:'Aplicar',exact:true});
+  await script.fill('mol moleculeA "CF99999999"');
+  await apply.click();
+  await expect(dialog.locator('.scerr')).toContainText(/Linha 1.*128 átomos/);
+  expect(await docState(page)).toEqual(before);
+
+  await script.fill(['table largeTable at 100 100','|'+' item |'.repeat(65),
+    ...Array(128).fill('| item |')].join('\n'));
+  await apply.click();
+  await expect(dialog.locator('.scerr')).toContainText(/Linha \d+.*8192 células/);
+  expect(await docState(page)).toEqual(before);
+});
+
+test('rejects the aggregate size of reused Animation scenes before adding any pages', async ({ page }) => {
+  const before = await docState(page);
+  await page.locator('#brandBtn').click();
+  await page.getByRole('menuitem',{name:'Roteiro de animação…',exact:true}).click();
+  const editor = page.getByRole('dialog',{name:'Roteiro de animação',exact:true});
+  const script = editor.getByRole('textbox',{name:'Código do roteiro',exact:true});
+  await script.fill([
+    'scene "Base"',
+    'page script',
+    'for i = 1 to 2000',
+    '  rect tile${i} at 200 220 size 45 filled',
+    'end',
+    ...Array.from({length:13},(_,i) => 'scene "Copy '+(i+1)+'" from "Base"')
+  ].join('\n'));
+  await editor.getByRole('button',{name:'Compilar em novas páginas',exact:true}).click();
+  await expect(editor.getByRole('status')).toContainText('Este roteiro de animação gera trabalho demais.');
   expect(await docState(page)).toEqual(before);
 });
 

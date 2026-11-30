@@ -138,6 +138,8 @@ Open a board JSON in **Menu → Open board…**. To read or edit a standalone `.
 
 To animate a formula or a shape in a teaching step, select its initial and final poses in that order. Right-click either object and choose **Move between steps…**. For formulas, click the starting term and its corresponding term in the two previews. Press **→** or **Page Down** to advance to the chosen step while presenting.
 
+Board JSON files can be up to 64 MiB. For larger lessons, split the board into files or reduce the size of embedded media. Opening a board that exceeds the file or timeline limit keeps your current board open. Undo keeps recent edits within a shared limit across pages. When a detailed animation exceeds the playback budget, ChemBoard fades between the poses.
+
 While presenting, use Pen or Highlighter to annotate the current cue. The marks stay with that cue for the session. The step toolbar clears them, and **Ctrl+Z** undoes the last annotation on the current cue.
 
 ### Build steps without a script

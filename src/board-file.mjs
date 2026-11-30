@@ -1,4 +1,56 @@
 const isRecord = value => value !== null && typeof value === 'object' && !Array.isArray(value);
+export const MAX_BOARD_FILE_BYTES = 64 * 1024 * 1024;
+export const MAX_BOARD_CUES = 8192;
+const MAX_JSON_DEPTH = 96;
+const MAX_JSON_STRUCTURE = 1000000;
+
+// Count container entries before JSON.parse creates objects. Long media strings count once.
+function boardTextInBudget(text) {
+  if (text.length > MAX_BOARD_FILE_BYTES) return false;
+  let depth = 0, structure = 0, inString = false;
+  for (let i = 0; i < text.length; i++) {
+    const ch = text.charCodeAt(i);
+    if (inString) {
+      if (ch === 92) i++;
+      else if (ch === 34) inString = false;
+    } else if (ch === 34) inString = true;
+    else if (ch === 123 || ch === 91) {
+      if (++depth > MAX_JSON_DEPTH || ++structure > MAX_JSON_STRUCTURE) return false;
+    } else if (ch === 125 || ch === 93) depth--;
+    else if (ch === 44 && ++structure > MAX_JSON_STRUCTURE) return false;
+  }
+  return true;
+}
+
+function pageTimelineInBudget(page) {
+  const stops = Math.max(1, Array.isArray(page.stops) ? page.stops.length : 0);
+  if (stops > MAX_BOARD_CUES) return false;
+  const maxStep = new Uint16Array(stops);
+  let slots = stops;
+  const count = (cue, after = 0) => {
+    if (!Array.isArray(cue)) return true;
+    const numeric = value => typeof value === 'number' || typeof value === 'string' ? (Number(value) || 0) : 0;
+    const stop = Math.min(stops - 1, Math.max(0, numeric(cue[0]) | 0));
+    const step = Math.max(0, Math.trunc(numeric(cue[1])) + after);
+    if (step <= maxStep[stop]) return true;
+    slots += step - maxStep[stop];
+    if (slots > MAX_BOARD_CUES) return false;
+    maxStep[stop] = step;
+    return true;
+  };
+  for (const o of page.objects) {
+    if (!count(o.stIn) || !count(o.stOut) || !count(o.stDim)) return false;
+    const stages = Array.isArray(o.build) && o.build.length;
+    const columns = Array.isArray(o.cols) ? o.cols.length : 0;
+    const after = o.t === 'mo' ? (stages || columns + 2) - 1 : 0;
+    if (!count(o.stPlay, after)) return false;
+    for (const track of [o.fxDo, o.fxLife]) {
+      if (Array.isArray(track) && track.some(effect => !count(effect?.at))) return false;
+    }
+  }
+  return !Array.isArray(page.scriptCues) || page.scriptCues.every(cue => count(cue?.at));
+}
+
 export const isObjectList = objects => Array.isArray(objects) &&
   objects.every(object => isRecord(object) && typeof object.t === 'string');
 
@@ -21,6 +73,8 @@ function restoreLessonSources(doc, sources) {
 }
 
 export function readBoardFile(text) {
+  if (typeof text !== 'string') return null;
+  if (!boardTextInBudget(text)) return { kind: 'limit', reason: 'structure' };
   let data;
   try {
     data = JSON.parse(text);
@@ -29,10 +83,13 @@ export function readBoardFile(text) {
   }
   if (!data) return null;
   if (data.lousaQuimica && Array.isArray(data.objects)) {
-    return isObjectList(data.objects) ? { kind: 'clipboard', data } : null;
+    if (!isObjectList(data.objects)) return null;
+    if (!pageTimelineInBudget(data)) return { kind: 'limit', reason: 'timeline' };
+    return { kind: 'clipboard', data };
   }
   const doc = data.doc || data;
   if (!isBoardDocument(doc) || !restoreLessonSources(doc, data.lessonSources)) return null;
+  if (!doc.pages.every(pageTimelineInBudget)) return { kind: 'limit', reason: 'timeline' };
   return { kind: 'board', doc, assets: data.assets };
 }
 

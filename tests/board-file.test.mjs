@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import test from 'node:test';
-import { normalizeBoardDocument, readBoardFile, writeBoardFile } from '../src/board-file.mjs';
+import { MAX_BOARD_CUES, normalizeBoardDocument, readBoardFile, writeBoardFile } from '../src/board-file.mjs';
 
 const example = name => readFile(new URL(`../examples/${name}.json`, import.meta.url), 'utf8');
 
@@ -71,6 +71,27 @@ test('rejects malformed documents and unresolved source references', () => {
     { doc: { pages: [{ objects: [], motionLesson: { sourceIndex: 2 } }] }, lessonSources: ['source'] }
   ]) assert.equal(readBoardFile(JSON.stringify(value)), null);
   assert.equal(readBoardFile('{unfinished'), null);
+});
+
+test('bounds the parsed JSON structure while allowing punctuation inside strings', () => {
+  const punctuation = '[{,"\\}]'.repeat(180000);
+  const doc = {pages:[{objects:[{t:'text',s:punctuation}]}]};
+  assert.deepEqual(readBoardFile(JSON.stringify(doc))?.doc,doc);
+  const nested = '{"pages":[{"objects":[],"extra":'+'['.repeat(100)+'0'+']'.repeat(100)+'}]}';
+  const wide = '{"pages":[{"objects":[],"extra":['+'0,'.repeat(1000000)+'0]}]}';
+  assert.deepEqual(readBoardFile(nested),{kind:'limit',reason:'structure'});
+  assert.deepEqual(readBoardFile(wide),{kind:'limit',reason:'structure'});
+});
+
+test('rejects sparse and cumulative timeline expansion before the document is opened', () => {
+  const readPage = page => readBoardFile(JSON.stringify({pages:[page]}));
+  assert.equal(readPage({objects:[{t:'text',stIn:[0,MAX_BOARD_CUES - 1]}]})?.kind,'board');
+  const effects = [{t:'shape',fxDo:[{k:'paint',at:[0,1000000000]}]}];
+  assert.deepEqual(readPage({objects:effects}),{kind:'limit',reason:'timeline'});
+  const stops = [[0,0,500,500],[400,0,900,500]];
+  const objects = [{t:'shape',stIn:[0,5000]},{t:'shape',fxLife:[{at:[1,4000]}]}];
+  assert.deepEqual(readPage({stops,objects}),{kind:'limit',reason:'timeline'});
+  assert.deepEqual(readBoardFile(JSON.stringify({lousaQuimica:true,objects:effects})),{kind:'limit',reason:'timeline'});
 });
 
 test('repairs metadata and fits the first valid camera stop on import', () => {
