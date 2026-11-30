@@ -1,0 +1,284 @@
+// Referências da demonstração
+// H₂O (geometria de equilíbrio aproximada): https://cccbdb.nist.gov/expgeom2x.asp?casno=7732185
+// Dispersão de London: https://goldbook.iupac.org/terms/view/L03617
+// Equação de Arrhenius: https://goldbook.iupac.org/terms/view/A00446
+// Rede cúbica de faces centradas: https://it.iucr.org/Ac/ch1o3v0001/sec1o3o2o4/
+
+// Química em movimento · demonstração interativa do ChemBoard
+// Abra pelo Roteiro de animação. PgDn avança um passo, PgUp retorna.
+// O roteiro usa objetos editáveis, sem imagens externas ou dependências de rede.
+
+scene "Química em movimento" background #121D2B
+page script
+frame 2400 1350
+text kicker "CHEMBOARD  /  DEMONSTRAÇÃO INTERATIVA" at 150 69 size 36 color #7CE2DB plain
+text title "Química em movimento" at 150 132 size 108 bold color #F7F1E8 plain
+line showRule from 150 264 to 2250 264 thickness 3 color #375265
+text intro "De átomos que trocam de parceiro a padrões que se repetem." at 150 330 size 55 color #ABC2D0 plain
+box stage from 150 446 to 2250 1088 fillcolor #172838 bordercolor #375265 thickness 3
+line baseline from 280 883 to 2120 883 thickness 2 color #375265
+line horizon from 280 615 to 2120 615 thickness 2 color #375265 dashed
+path track "330,883 565,845 810,625 1075,720 1280,790 1525,624 1770,611 2070,777" color #375265 thickness 5
+path finalTrack "330,883 565,845 810,625 1075,720 1280,790 1525,624 1770,611 2070,777" color #7CE2DB thickness 6
+arrow direction from 2070 777 to 2138 829 color #7CE2DB thickness 5
+for i = 0 to 4
+  circle halo${i} center ${330+435*i} 883 size ${96+8*i} fillopacity 0 bordercolor #507283 borderopacity 0.58 thickness 3
+  circle beat${i} center ${330+435*i} 883 size 19 fillcolor #ABC2D0 borderopacity 0
+end
+circle cursor center 330 883 size 51 fillcolor #7CE2DB bordercolor #F7F1E8 thickness 5
+text stageTitle "Trajetória de um ponto" at 260 500 size 43 bold color #ABC2D0 plain
+text atoms "Átomos e moléculas" at 262 967 size 44 color #F7CB83 plain
+text models "Modelos e medidas" center 1200 996 size 44 color #7CE2DB plain
+text patterns "Padrões e repetição" at 1700 967 size 44 color #C7AEFA plain
+text prompt "PgDn avança  ·  PgUp retorna  ·  V seleciona a ferramenta de interação" at 150 1170 size 43 color #ABC2D0 plain
+step "Abra a sequência seguindo o ponto"
+travel cursor along track in 2.1s trail color #7CE2DB
+with appear atoms, models, patterns in 0.38s cascade 0.33 delay 0.35
+with bordercolor halo0, halo1, halo2, halo3, halo4 #7CE2DB in 0.34s cascade 0.26 delay 0.10
+with appear finalTrack in 0.32s delay 1.32
+with appear direction in 0.35s
+
+scene "Átomos mudam de parceiro" background #121D2B
+page script
+frame 2400 1350
+text kicker "ESTEQUIOMETRIA  /  CONSERVAÇÃO DE ÁTOMOS" at 150 69 size 36 color #7CE2DB plain
+text title "Átomos mudam de parceiro" at 150 130 size 87 bold color #F7F1E8 plain
+line showRule from 150 264 to 2250 264 thickness 3 color #375265
+transition 700 showRule
+text rxEq "2 H₂ + O₂  →  2 H₂O" center 1200 393 size 83 bold color #F7F1E8 plain
+box rxStage from 150 518 to 2250 1015 fillcolor #EEE6D8 bordercolor #D4C7B1 thickness 3
+box leftPanel from 176 544 to 1030 989 fillcolor #E5DDD0 bordercolor #A69F92 thickness 4
+box rightPanel from 1370 544 to 2224 989 fillcolor #E5DDD0 bordercolor #A69F92 thickness 4
+text leftHead "REAGENTES" at 236 575 size 43 bold color #526571 plain
+text rightHead "PRODUTOS" at 1430 575 size 43 bold color #526571 plain
+mol hA "H2" center 370 746 size 51 color #253C4C
+mol hB "H2" center 785 746 size 51 color #253C4C
+mol oA "O2" center 577 896 size 51 color #914B37
+mol wA "H2O" center 1635 786 size 51 color #253C4C
+mol wB "H2O" center 1985 806 size 51 color #253C4C
+arrow routeArrow from 1080 770 to 1330 770 thickness 8 color #17676A
+text firstNote "O balanço acompanha quatro H e dois O." at 150 1128 size 57 color #F7CB83 plain
+text lastNote "Quatro H e dois O agora ocupam duas moléculas de água." at 150 1128 size 56 color #7CE2DB plain
+step "Conte os átomos nos reagentes"
+indicate hA, hB color #8F510F in 0.78s
+with indicate oA color #A52E31 in 0.8s delay 0.72
+with appear firstNote in 0.45s delay 0.2
+step "Acompanhe o mapa estequiométrico"
+react hA, hB, oA into wA, wB out
+with bordercolor rightPanel #17676A in 1.0s
+with hide firstNote in 0.3s
+step "Confira o total do outro lado"
+indicate wA, wB color #17676A in 0.75s
+with appear lastNote in 0.5s
+
+// Idealização de H₂O: plano xz; O na origem; +z bisseta H–O–H.
+// Coordenadas em unidades de O–H, com ângulo H–O–H de aproximadamente 104,5°.
+// Matrizes operam sobre vetores-coluna na base cartesiana fixa.
+scene "Simetria · uma volta de meia rotação" background #121D2B
+page script
+transition 700 showRule
+frame 2400 1350
+text waterKicker "SIMETRIA MOLECULAR · H₂O" at 150 72 size 37 color #ABC2D0 plain
+text waterTitle "A meia-volta troca os hidrogênios" at 150 130 size 82 bold color #F7F1E8 plain
+line showRule from 150 264 to 2250 264 thickness 2 color #375265
+line waterDivider from 1230 348 to 1230 1106 thickness 2 color #375265
+spatial waterModel center 680 738 size 1000 770 scale 365
+site O 0 0 0 "O" color #FF9689 radius 74
+site Ha 0.791 0 0.612 "Hₐ" color #F7CB83 radius 54
+site Hb -0.791 0 0.612 "Hᵦ" color #F7F1E8 radius 54
+edge O Ha
+edge O Hb
+view -23 17
+eixos waterModel oculta in 0.1s
+text waterGeometry "H₂O idealizada · plano xz" at 150 345 size 43 color #ABC2D0 plain
+text waterOperation "C₂(z) · rotação de 180°" at 1370 365 size 53 bold color #7CE2DB plain
+matrix waterMatrix center 1775 651 size 500 380 font 75 color #F7F1E8 blank
+row 0 0 0
+row 0 0 0
+row 0 0 0
+text waterQuestion "Em qual sítio Hₐ vai parar?" at 1370 945 size 48 width 800 color #F7CB83 plain
+equation waterMap "(x,\,y,\,z)\;↦\;(-x,\,-y,\,z)" center 1775 945 size 64 color #7CE2DB
+text waterFixed "O fica no eixo. Hₐ e Hᵦ trocam de sítio." at 1370 1035 size 43 width 830 color #F7F1E8 plain
+equation waterTwice "C_2^2=E" center 1775 1180 size 70 color #C7AEFA
+text waterFooter "A vista pode girar. O eixo z continua fixo na base da molécula." at 150 1240 size 36 color #ABC2D0 plain
+
+step "Marque Hₐ e preveja o destino da meia volta"
+guia waterModel eixo z in 0.65s
+with observa waterModel Ha in 0.5s
+with appear waterQuestion in 0.5s
+
+step "Aplique C₂ e revele a transformação das coordenadas"
+disappear waterQuestion in 0.25s
+aplica waterModel eixo z 180 matrix waterMatrix in 2s
+with appear waterMap, waterFixed in 0.6s delay 1.2
+
+step "Repita C₂ e acompanhe o retorno dos núcleos"
+aplica waterModel eixo z 180 in 1.8s
+with write waterTwice in 0.8s delay 0.8
+
+scene "London: distância em foco" background #121D2B
+page script
+transition 700 showRule
+frame 2400 1350
+text londonKicker "INTERAÇÕES INTERMOLECULARES" at 150 72 size 37 color #7CE2DB bold
+text londonTitle "A distância muda a atração" at 150 130 size 84 color #F7F1E8 bold
+line showRule from 150 264 to 2250 264 color #375265 thickness 3
+text londonQuestion "O que acontece com a energia se a distância dobra?" at 150 316 size 43 color #ABC2D0 plain
+box londonPaper from 150 394 to 1325 1116 fillcolor #EFE8DA bordercolor #D8CBB3 thickness 3
+chart londonPlot center 737.5 755 size 1100 670 font 37
+x "r / r₀" from 1 to 3
+y "U / U₀" from -1.05 to 0.05
+function "Atração: -1/x^6 [1; 3]" color #196867
+parameter "s = 1.20 [1; 3] point"
+legend none
+circle londonCloudA center 1580 650 size 205 fillcolor #7CE2DB fillopacity 0.18 bordercolor #7CE2DB thickness 4
+circle londonCloudB center 1820 650 size 205 fillcolor #C7AEFA fillopacity 0.18 bordercolor #C7AEFA thickness 4
+circle londonCoreA center 1580 650 size 16 filled color #F7F1E8
+circle londonCoreB center 1820 650 size 16 filled color #F7F1E8
+line londonDistance from 1580 850 to 1820 850 color #F7CB83 thickness 4
+text londonR "1,20 × r₀" at 1500 900 size 55 color #F7CB83 bold
+text londonU "-0,335 × U₀" at 1500 982 size 55 color #7CE2DB bold
+equation londonLaw "\frac{U}{U_0}=-\left(\frac{r_0}{r}\right)^6" center 1890 430 size 74 color #F7F1E8
+text londonScale "r₀ é a distância de referência. U₀ é uma escala positiva de energia." at 150 1144 size 39 color #ABC2D0 plain
+text londonTakeaway "Dobrar r reduz |U| por um fator 64." at 150 1128 size 53 color #F7CB83 bold
+text londonExplore "Com Selecionar (V), arraste o ponto na curva." at 150 1141 size 46 color #F7F1E8 plain
+text londonFoot "Modelo de longo alcance com nuvens esquemáticas · IUPAC Gold Book, L03617" at 150 1240 size 33 color #ABC2D0 plain
+bind londonCloudB x from londonPlot "1580 + 200*s"
+bind londonCoreB x from londonPlot "1580 + 200*s"
+bind londonDistance x2 from londonPlot "1580 + 200*s"
+appear londonKicker, londonTitle, showRule, londonQuestion
+step "Uma curva, uma distância, uma energia"
+appear londonPaper in 0.36s
+with write londonPlot in 1.1s delay 0.22
+with appear londonCloudA, londonCloudB, londonCoreA, londonCoreB, londonDistance in 0.8s
+with write londonLaw in 1.1s
+with appear londonR, londonU, londonScale, londonFoot in 0.8s
+follow londonR londonPlot "s" decimals 2
+follow londonU londonPlot "-1/s^6" decimals 3
+step "Dobrar a separação"
+vary londonPlot.s to 2.4 in 2.4s
+disappear londonScale in 0.3s
+appear londonTakeaway from below in 0.55s
+step "O expoente explica a queda rápida"
+indicate londonLaw "6" color #F7CB83 in 1s
+with vary londonPlot.s to 1.5 in 2.2s
+step "Agora o controle é seu"
+disappear londonTakeaway in 0.3s
+appear londonExplore from below in 0.45s
+vary londonPlot.s to 1.2 in 1.8s
+
+scene "Arrhenius: da exponencial à reta" background #121D2B
+page script
+transition 700 showRule
+frame 2400 1350
+text arrKicker "CINÉTICA QUÍMICA" at 150 72 size 37 color #C7AEFA bold
+text arrTitle "Da exponencial à reta" at 150 130 size 84 color #F7F1E8 bold
+line showRule from 150 264 to 2250 264 color #375265 thickness 3
+text arrRoute "EXPONENCIAL    →    LOGARITMO    →    RETA" at 150 326 size 39 color #ABC2D0 bold
+equation arrStart "\term{k}{k}=\term{A}{A}\,\mathrm{e}^{-\frac{E_a}{RT}}" center 1200 620 size 124 color #F7F1E8
+equation arrLog "\ln\!\left(\frac{\term{k}{k}}{k_{\mathrm{ref}}}\right)=\ln\!\left[\frac{\term{A}{A}}{k_{\mathrm{ref}}}\,\mathrm{e}^{-\frac{E_a}{RT}}\right]" center 1200 620 size 104 color #F7F1E8
+equation arrSplit "\term{y}{\ln\!\left(\frac{k}{k_{\mathrm{ref}}}\right)}=\term{b}{\ln\!\left(\frac{A}{k_{\mathrm{ref}}}\right)}-\frac{E_a}{RT}" center 1200 620 size 112 color #F7F1E8
+equation arrLinear "\term{y}{\ln\!\left(\frac{k}{k_{\mathrm{ref}}}\right)}=\term{b}{\ln\!\left(\frac{A}{k_{\mathrm{ref}}}\right)}+\term{m}{\left(-\frac{E_a}{R}\right)}\term{x}{\frac{1}{T}}" center 1200 620 size 108 color #F7F1E8
+text arrExpNote "O fator exponencial conecta a temperatura à constante de velocidade." at 150 892 size 45 color #ABC2D0
+text arrLogNote "Os argumentos dos logaritmos são razões sem dimensão." at 150 892 size 45 color #F7CB83
+text arrSplitNote "O produto vira soma e o logaritmo revela o expoente." at 150 892 size 45 color #7CE2DB
+equation arrSlope "m=-\frac{E_a}{R}" center 600 945 size 88 color #C7AEFA
+text arrAxes "y = ln(k/kref)       x = 1/T       b = ln(A/kref)" at 1150 902 size 43 color #ABC2D0 plain
+text arrSlopeNote "A inclinação da reta permite obter Eₐ = −mR." at 150 1042 size 47 color #C7AEFA bold
+text arrDefOne "k é a constante de velocidade e A é o fator pré-exponencial." at 150 1140 size 38 color #ABC2D0 plain
+text arrDefTwo "Eₐ é a energia de ativação, R é a constante dos gases e T é a temperatura em K." at 150 1192 size 38 color #ABC2D0 plain
+text arrRef "kref é uma referência fixa com as mesmas unidades de k e A · IUPAC Gold Book, A00446" at 150 1245 size 31 color #ABC2D0 plain
+appear arrKicker, arrTitle, showRule, arrRoute, arrDefOne, arrDefTwo, arrRef
+step "Começar pela dependência exponencial"
+write arrStart in 1.6s
+with appear arrExpNote from below in 0.6s
+step "Normalizar e aplicar o logaritmo"
+rewrite arrStart into arrLog in 2s
+with disappear arrExpNote in 0.3s
+with appear arrLogNote from below in 0.6s
+step "Separar o produto e simplificar"
+rewrite arrLog into arrSplit in 2s
+with disappear arrLogNote in 0.3s
+with appear arrSplitNote from below in 0.6s
+step "Reconhecer y = b + mx"
+rewrite arrSplit into arrLinear in 2s
+with disappear arrSplitNote in 0.3s
+color arrLinear "\left(-\frac{E_a}{R}\right)" #C7AEFA
+with color arrLinear "\frac{1}{T}" #F7CB83
+appear arrSlope, arrAxes, arrSlopeNote from below in 0.8s
+underline arrLinear "\frac{1}{T}" keep color #F7CB83 in 0.7s
+
+// Rede cúbica de faces centradas: sítios pontuais, não esferas em contato.
+// Coordenadas do cristal são relativas ao centro da primeira célula, de lado 1.
+scene "Estado sólido · uma célula não encerra o cristal" background #121D2B
+page script
+transition 700 showRule
+frame 2400 1350
+text crystalKicker "ESTADO SÓLIDO · CÚBICA DE FACES CENTRADAS" at 150 72 size 37 color #ABC2D0 plain
+text crystalTitle "O cristal continua além da célula" at 150 130 size 82 bold color #F7F1E8 plain
+line showRule from 150 264 to 2250 264 thickness 2 color #375265
+line crystalDivider from 1260 348 to 1260 1106 thickness 2 color #375265
+crystal latticeModel center 705 742 size 1090 850 scale 425 kind faces color #ABC2D0
+view -33 24
+vertice cor #F7CB83
+corpo cor #7CE2DB
+faces color #C7AEFA
+text crystalLabel "Célula convencional CFC" at 150 345 size 43 color #ABC2D0 plain
+text crystalClaim "Um sítio de face é compartilhado" at 1390 365 size 52 bold width 820 color #C7AEFA plain
+text crystalOpening "Os vértices e os centros das faces descrevem a rede." at 1390 508 size 45 width 780 color #F7F1E8 plain
+text crystalFace "O ponto marcado pertence às duas células vizinhas." at 1390 508 size 45 width 780 color #F7F1E8 plain
+equation crystalShare "\frac{1}{2}+\frac{1}{2}=1" center 1790 778 size 105 color #C7AEFA
+text crystalRepeat "A mesma regra se repete nas três direções." at 1390 508 size 45 width 780 color #F7F1E8 plain
+equation crystalCount "8\,\frac{1}{8}+6\,\frac{1}{2}=4" center 1790 960 size 74 color #F7F1E8
+text crystalCountLabel "Sítios por célula convencional" center 1790 1085 size 43 color #ABC2D0 plain
+text crystalFooter "Modelo de sítios da rede · raios esquemáticos." at 150 1240 size 36 color #ABC2D0 plain
+
+step "Isole a face superior e marque o seu sítio"
+camada latticeModel z 0.5 in 0.8s
+with observa latticeModel 0 0 0.5 in 0.8s
+
+step "Acrescente a célula que compartilha a face"
+disappear crystalOpening in 0.3s
+replica latticeModel 1 1 2 in 1.6s
+with appear crystalFace in 0.6s delay 0.7
+with write crystalShare in 0.9s delay 0.8
+
+step "Expanda a rede e conte sem duplicar sítios"
+disappear crystalFace, crystalShare in 0.3s
+replica latticeModel 2 2 2 in 1.7s
+with camada latticeModel limpa in 1.3s
+with observa latticeModel limpa in 0.8s
+with vista latticeModel -39 28 in 1.7s
+with appear crystalRepeat in 0.6s delay 0.8
+with write crystalCount in 0.9s delay 1.0
+with appear crystalCountLabel in 0.5s delay 1.4
+
+scene "Doze amostras, três passagens" background #121D2B
+page script
+frame 2400 1350
+text kicker "AUTOMAÇÃO VISUAL  /  LAÇOS E CAMADAS" at 150 69 size 36 color #7CE2DB plain
+text title "Doze amostras, três passagens" at 150 130 size 87 bold color #F7F1E8 plain
+line showRule from 150 264 to 2250 264 thickness 3 color #375265
+transition 700 showRule
+text subhead "Cada passagem seleciona uma fileira de quatro amostras." at 150 335 size 55 color #ABC2D0 plain
+box plate from 150 464 to 2250 1082 fillcolor #172838 bordercolor #375265 thickness 3
+let row = 0
+while row < 3
+  text rowName${row} "Fileira ${row+1}" at 218 ${551+166*row} size 45 color #ABC2D0 plain
+  for col = 0 to 3
+    box well${row*4+col+1} at ${510+402*col} ${521+166*row} size 351 124 fillcolor #245A63 fillopacity 0.16 bordercolor #507283 thickness 4
+    text sample${row*4+col+1} "Amostra ${row*4+col+1}" center ${685.5+402*col} ${583+166*row} size 47 bold color #F7F1E8 plain
+  end
+  set row = row + 1
+end
+text legend "A borda âmbar marca a seleção. O preenchimento registra a passagem." at 150 1168 size 44 color #ABC2D0 plain
+for row = 0 to 2
+  step "Selecione a fileira ${row+1}"
+  bordercolor well${row*4+1}, well${row*4+2}, well${row*4+3}, well${row*4+4} #F7CB83 in 0.5s cascade 0.13
+  with fillopacity well${row*4+1}, well${row*4+2}, well${row*4+3}, well${row*4+4} 1 in 0.77s cascade 0.13 delay 0.14
+  bordercolor well${row*4+1}, well${row*4+2}, well${row*4+3}, well${row*4+4} #7CE2DB in 0.38s
+end
+step "Mostre o painel preenchido"
+for row = 0 to 2
+  borderopacity well${row*4+1}, well${row*4+2}, well${row*4+3}, well${row*4+4} 0.45 in 0.35s cascade 0.08
+end
