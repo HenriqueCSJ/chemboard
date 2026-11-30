@@ -173,4 +173,6 @@ Abra **SHIFT → MODE** para configurar a calculadora. A primeira página reúne
 
 Abra [`index.html`](../index.html) em um navegador de computador. A caneta e as aulas embutidas funcionam a partir do HTML local. A busca online de moléculas, as mídias remotas e as fontes web usam a internet. O renderizador das aulas espaciais usa WebGL quando disponível e tem uma alternativa em Canvas. O navegador salva o quadro no endereço usado para abri-lo. Exporte JSON para fazer backup ou trocar de computador.
 
+Consulte a versão do aplicativo e o contato em **Menu → Sobre o ChemBoard…**.
+
 [Apache 2.0](../LICENSE). O Three.js incorporado usa a licença MIT, incluída em `index.html`. [Relatar um problema](https://github.com/HenriqueCSJ/chemboard/issues/new)

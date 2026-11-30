@@ -6,6 +6,8 @@
 <meta name="theme-color" content="#f6f7f5">
 <title>ChemBoard</title>
 <meta name="description" content="ChemBoard, an interactive whiteboard for teaching chemistry.">
+<!-- App version generated from package.json by npm run build. -->
+<meta name="chemboard-version" content="0.1.0">
 <link rel="icon" href="./favicon.png" type="image/png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -207,6 +209,10 @@ body.dropping #dropHint{ display: grid; }
 .mtitle{ display: flex; align-items: center; justify-content: space-between; margin-bottom: 10px; }
 .mtitle h2{ margin: 0; font-size: 18px; font-weight: 600; letter-spacing: -.01em; }
 .mtext{ margin: 4px 0 6px; font-size: 14px; color: var(--ui-muted); line-height: 1.5; }
+.about-details{ display: grid; grid-template-columns: max-content minmax(0,1fr); gap: 10px 18px; margin: 18px 0 4px; font-size: 14px; }
+.about-details dt{ color: var(--ui-muted); }
+.about-details dd{ margin: 0; overflow-wrap: anywhere; }
+.about-details a{ color: var(--accent); }
 .shape-paint-controls{ display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 12px; }
 .shape-paint-controls label{ display: grid; align-content: start; gap: 5px; font-size: 13px; }
 .shape-paint-controls input[type="color"]{ width: 100%; min-height: 32px; cursor: pointer; }
@@ -4746,6 +4752,9 @@ const EN = {
   'O arquivo foi salvo sem o roteiro editável desta página.': 'This file was saved without the editable page script.',
   'Copiar imagem da página': 'Copy page image', 'Ocultar a interface': 'Hide the interface', 'Carregar exemplo': 'Load example', 'Limpar página': 'Clear page',
   'Ajuda e atalhos': 'Help and shortcuts', 'Renomear página': 'Rename page', 'Duplicar página': 'Duplicate page', 'Excluir página': 'Delete page',
+  'Sobre o ChemBoard…': 'About ChemBoard…', 'Sobre o ChemBoard': 'About ChemBoard',
+  'Lousa interativa para o ensino de química.': 'An interactive whiteboard for teaching chemistry.',
+  'Versão': 'Version', 'Criado por': 'Created by', 'Contato': 'Contact',
   'Carga +1': 'Charge +1', 'Carga −1': 'Charge −1', 'Zerar carga': 'Clear charge', 'Completar pares deste átomo': 'Fill this atom’s lone pairs',
   'Reorganizar elétrons': 'Rearrange electrons', 'Remover elétrons': 'Remove electrons', 'Trocar elemento…': 'Change element…',
   'Escolha o novo elemento na tabela': 'Pick the new element in the table', 'Remover destaque': 'Remove highlight', 'Selecionar molécula': 'Select molecule',
@@ -11598,6 +11607,7 @@ function openMainMenu(anchor){
     {label: 'Assistente de IA…', icon: 'agent', key: 'J', fn: openAssistant},
     {label: 'Preferências…', icon: 'gear', key: 'Ctrl+,', fn: openPrefs},
     {label: 'Ajuda e atalhos', icon: 'help', key: '?', fn: openHelp},
+    {label: 'Sobre o ChemBoard…', fn: openAbout},
     {label: LANG === 'en' ? 'Português (Brasil)' : 'English', icon: 'globe', fn: () => setLang(LANG === 'en' ? 'pt' : 'en')},
   ], x, y);
 }
@@ -11871,6 +11881,18 @@ function promptDialog(title, value, fn){
   inp.addEventListener('keydown', e => { if (e.key === 'Enter') ok(); e.stopPropagation(); });
   modal(title, inp, [h('button', {class: 'btn ghost', onclick: closeModal}, 'Cancelar'), h('button', {class: 'btn', onclick: ok}, 'Salvar')]);
   setTimeout(() => { inp.focus(); inp.select(); }, 30);
+}
+
+function openAbout(){
+  const version = $('meta[name="chemboard-version"]').content;
+  const email = 'henriquecsj@ufrrjj.br';
+  const details = h('dl',{class:'about-details'},
+    h('dt',{},'Versão'),h('dd',{},version),
+    h('dt',{},'Criado por'),h('dd',{},'Henrique C. S. Junior'),
+    h('dt',{},'Contato'),h('dd',{},h('a',{href:'mailto:'+email},email)));
+  const dialog = modal('Sobre o ChemBoard',h('div',{},
+    h('p',{class:'mtext'},'Lousa interativa para o ensino de química.'),details));
+  dialog.querySelector('.close').focus({preventScroll:true});
 }
 
 function openHelp(){

@@ -104,6 +104,33 @@ test('opens locally offline, imports and exports a board through the browser UI'
   expect((await docState(page)).pages).toEqual(saved.doc.pages);
 });
 
+test('shows the app version, author, and contact in the offline About dialog', async ({ page }) => {
+  const { version } = JSON.parse(await readFile(new URL('../../package.json', import.meta.url), 'utf8'));
+  expect(version).toMatch(/^\d+\.\d+\.\d+/);
+  await expect(page.locator('meta[name="chemboard-version"]')).toHaveAttribute('content', version);
+  const email = 'henriquecsj@ufrrjj.br';
+  const brandMenu = page.locator('#brandBtn');
+  const expectAbout = async (title, closeLabel) => {
+    await brandMenu.click();
+    await page.getByRole('menuitem', { name: title + '…', exact: true }).click();
+    const about = page.getByRole('dialog', { name: title, exact: true });
+    await expect(about).toBeVisible();
+    await expect(about.getByRole('button', { name: closeLabel, exact: true })).toBeFocused();
+    await expect(about).toContainText(version);
+    await expect(about.getByText('Henrique C. S. Junior', { exact: true })).toBeVisible();
+    const contact = about.getByRole('link', { name: email, exact: true });
+    await expect(contact).toBeVisible();
+    await expect(contact).toHaveAttribute('href', 'mailto:' + email);
+    await page.keyboard.press('Escape');
+    await expect(about).toBeHidden();
+  };
+  await expectAbout('Sobre o ChemBoard', 'Fechar');
+
+  await brandMenu.click();
+  await page.getByRole('menuitem', { name: 'English', exact: true }).click();
+  await expectAbout('About ChemBoard', 'Close');
+});
+
 test('draws a pen stroke and reverses it with real undo and redo controls', async ({ page }) => {
   await page.locator('[data-tool="pen"]').click();
   const before = await docState(page);

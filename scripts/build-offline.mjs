@@ -3,6 +3,12 @@ import { fileURLToPath } from 'node:url';
 import { build } from 'esbuild';
 
 const index = new URL('../index.html', import.meta.url);
+const packageFile = new URL('../package.json', import.meta.url);
+const { version } = JSON.parse(await readFile(packageFile, 'utf8'));
+if (typeof version !== 'string' || !/^\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?(?:\+[0-9A-Za-z.-]+)?$/.test(version)) {
+  throw new Error('Set a valid app version in package.json.');
+}
+const versionTag = /(<meta name="chemboard-version" content=")[^"]*(">)/;
 const sections = [
   {
     name: 'board file codec',
@@ -31,6 +37,7 @@ const sections = [
 ];
 
 const html = await readFile(index, 'utf8');
+if (!versionTag.test(html)) throw new Error('Missing ChemBoard version tag in index.html.');
 const bundles = await Promise.all(sections.map(async ({ name, source, globalName, marker }) => {
   if (!marker.test(html)) throw new Error('Missing ' + name + ' markers in index.html.');
   const { outputFiles: [output] } = await build({
@@ -46,10 +53,11 @@ const bundles = await Promise.all(sections.map(async ({ name, source, globalName
 }));
 
 const built = bundles.reduce((current, { marker, content }) =>
-  current.replace(marker, (_, start, newline, end) => start + newline + content + newline + end), html);
+  current.replace(marker, (_, start, newline, end) => start + newline + content + newline + end), html)
+  .replace(versionTag, (_, start, end) => start + version + end);
 if (process.argv.includes('--check')) {
   if (built !== html) {
-    console.error('The embedded modules are stale. Run npm run build.');
+    console.error('The embedded modules or app version are stale. Run npm run build.');
     process.exitCode = 1;
   }
 } else if (built !== html) {

@@ -199,9 +199,11 @@ The current board autosaves in the browser under the address where it was opened
 
 ## Report a problem or contribute
 
-Include the browser and version, the board or lecture page, and the exact action that led to the problem. A shareable JSON board or a short screen recording can make an intermittent issue reproducible. [Open an issue](https://github.com/HenriqueCSJ/chemboard/issues/new)
+Include the ChemBoard version from **Menu → About ChemBoard…**, your browser and its version, the board or lecture page, and the action that led to the problem. A shareable JSON board or a short screen recording can make an intermittent issue reproducible. [Open an issue](https://github.com/HenriqueCSJ/chemboard/issues/new)
 
 The app entry point is [`index.html`](index.html). The [example boards](examples/) can be used to check import, lecture navigation, and scripted playback. GitHub Pages serves the committed HTML from the root of `main`.
+
+The app version lives in [`package.json`](package.json). Use `npm version <version> --no-git-tag-version` to update the package and lockfile, then run `npm run build` to embed the version in the offline HTML. Tag the checked commit with the matching `v<version>`.
 
 The board JSON codec lives in [`src/board-file.mjs`](src/board-file.mjs), and the reaction coefficient solver lives in [`src/reaction-balance.mjs`](src/reaction-balance.mjs). The calculator tools are bundled from [`src/calculator-tools.mjs`](src/calculator-tools.mjs). Run `npm ci` and `npm run build` to refresh the embedded modules in `index.html`. Run `npm run check:offline` to check that the committed HTML matches the source. `npm test` checks JSON, coefficient balancing, calculator behavior, and the intermolecular model. `npm run test:browser` opens the HTML directly with networking disabled and uses Edge on Windows or Playwright Chromium elsewhere. For Chromium, run `npx playwright install chromium` once.
 
