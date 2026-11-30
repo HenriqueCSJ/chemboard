@@ -153,6 +153,14 @@ Acrescente `roteiro pagina` logo após `cena` para usar os efeitos do roteiro de
 
 **Abrir arquivo…** carrega um roteiro. **Compilar em novas páginas** insere uma cópia editável após a página atual. **Salvar roteiro** exporta um arquivo `.chemboard`. Consulte o [roteiro completo de Bohr–Rydberg](../examples/bohr-rydberg.chemboard) para ver várias cenas em sequência. Para animar uma forma que já está no quadro, selecione-a antes de abrir o editor.
 
+## Use a calculadora científica
+
+Pressione **C** para abrir a calculadora. **MODE → 1** abre COMP para cálculos comuns. **MODE → 2** abre STAT. Escolha o tipo de cálculo, confirme cada valor com **=** e pressione **AC** para chegar à tela de cálculo. Use **SHIFT → 1** para obter médias, desvios padrão, coeficientes de regressão e estimativas.
+
+**MODE → 3** abre TABLE. Digite **f(X)**, usando **ALPHA → )** para inserir X. Pressione **=** para avançar por **Início**, **Fim** e **Passo**. A tabela mostra até 30 valores. Use **AC** para voltar à função.
+
+Abra **SHIFT → MODE** para configurar a calculadora. A primeira página reúne MathO, LineO, LineIO, unidades de ângulo e os formatos Fix, Sci e Norm. Pressione **▼** para configurar frações, a coluna de frequências de STAT, o separador decimal e o contraste. **SHIFT → 9** abre o menu de restauração.
+
 ## Uso local e licença
 
 Abra [`index.html`](../index.html) em um navegador de computador. A caneta e as aulas embutidas funcionam a partir do HTML local. A busca online de moléculas, as mídias remotas e as fontes web usam a internet. O renderizador das aulas espaciais usa WebGL quando disponível e tem uma alternativa em Canvas. O navegador salva o quadro no endereço usado para abri-lo. Exporte JSON para fazer backup ou trocar de computador.

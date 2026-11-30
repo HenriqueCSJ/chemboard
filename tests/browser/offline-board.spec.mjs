@@ -1493,3 +1493,177 @@ test('calculator never sends a previous result from cleared or invalid input', a
   await send.click();
   expect((await docState(page)).pages[0].objects).toEqual(objects);
 });
+
+async function pressCalculatorKeys(calculator, ...labels) {
+  for (const label of labels) {
+    await calculator.getByRole('button', { name: label, exact: true }).click();
+  }
+}
+
+test('calculator TABLE follows the Casio key sequence and returns to the function with AC', async ({ page }) => {
+  const calculator = await openCalculator(page);
+  await pressCalculatorKeys(calculator, 'MODE', '3');
+  const prompt = calculator.locator('.calc-step-label');
+  await expect(prompt).toHaveText('f(X) =');
+  await pressCalculatorKeys(calculator, 'ALPHA', ')', 'x²', '+', '□⁄□', '1', '▼', '2', '=');
+
+  await expect(prompt).toHaveText('Início');
+  await pressCalculatorKeys(calculator, '(−)', '1', '=');
+  await expect(prompt).toHaveText('Fim');
+  await pressCalculatorKeys(calculator, '1', '=');
+  await expect(prompt).toHaveText('Passo');
+  await pressCalculatorKeys(calculator, '0', '.', '5', '=');
+
+  const table = calculator.getByRole('table', { name: 'TABLE', exact: true });
+  await expect(table.getByRole('columnheader')).toHaveText(['#', 'X', 'f(X)']);
+  await expect(table.locator('tbody td')).toHaveText([
+    '−1', '1.5', '−0.5', '0.75', '0', '0.5', '0.5', '0.75', '1', '1.5',
+  ]);
+  await expect(calculator.getByRole('button', { name: 'Levar para o quadro', exact: true })).toBeDisabled();
+  await pressCalculatorKeys(calculator, '▼', '▶');
+  await expect(table.locator('.current')).toHaveText('0.75');
+
+  await pressCalculatorKeys(calculator, 'AC');
+  await expect(prompt).toHaveText('f(X) =');
+  await expect(calculator.locator('#lexpr')).toContainText('X²');
+});
+
+test('calculator TABLE keeps undefined values in the grid and enforces the row limit', async ({ page }) => {
+  const calculator = await openCalculator(page);
+  await pressCalculatorKeys(calculator, 'MODE', '3', '1', '÷', 'ALPHA', ')', '=');
+  await pressCalculatorKeys(calculator, '(−)', '1', '=', '1', '=', '1', '=');
+  const table = calculator.getByRole('table', { name: 'TABLE', exact: true });
+  await expect(table.locator('tbody td')).toHaveText(['−1', '−1', '0', 'Error', '1', '1']);
+
+  await pressCalculatorKeys(calculator, 'AC', '=', '0', '=', '3', '0', '=', '1', '=');
+  await expect(calculator.locator('#lexpr')).toHaveText(/Insufficient MEM ERROR/i);
+});
+
+test('calculator STAT uses FREQ to compute weighted one-variable results', async ({ page }) => {
+  const calculator = await openCalculator(page);
+  await pressCalculatorKeys(calculator, 'SHIFT', 'MODE', '▼', '3', '1');
+  await pressCalculatorKeys(calculator, 'MODE', '2', '1');
+  const table = calculator.getByRole('table', { name: 'STAT · 1-VAR', exact: true });
+  await expect(table.getByRole('columnheader')).toHaveText(['#', 'X', 'FREQ']);
+
+  await pressCalculatorKeys(calculator, '0', '=', '5', '=', '▲', '▲', '▶', '4', '=', '1', '=');
+  await expect(table.getByRole('button', { name: 'X 1', exact: true })).toHaveText('0');
+  await expect(table.getByRole('button', { name: 'X 2', exact: true })).toHaveText('5');
+  await expect(table.getByRole('button', { name: 'FREQ 1', exact: true })).toHaveText('4');
+  await expect(table.getByRole('button', { name: 'FREQ 2', exact: true })).toHaveText('1');
+
+  await pressCalculatorKeys(calculator, 'AC', 'SHIFT', '1', '4');
+  await expect(calculator.getByRole('group', { name: 'STAT · Var', exact: true })).toBeVisible();
+  await pressCalculatorKeys(calculator, '2', '=');
+  await expect(calculator.locator('#lres')).toHaveText('1');
+  await pressCalculatorKeys(calculator, 'SHIFT', '1', '4', '3', '=');
+  await expect(calculator.locator('#lres')).toHaveText('2');
+});
+
+test('calculator STAT returns linear regression coefficients and predictions', async ({ page }) => {
+  const calculator = await openCalculator(page);
+  await pressCalculatorKeys(calculator, 'MODE', '2', '2');
+  const table = calculator.getByRole('table', { name: 'STAT · A+BX', exact: true });
+  await expect(table.getByRole('columnheader')).toHaveText(['#', 'X', 'Y']);
+  await pressCalculatorKeys(calculator, '1', '=', '2', '=', '3', '=', '▲', '▲', '▲', '▶', '3', '=', '5', '=', '7', '=');
+
+  await pressCalculatorKeys(calculator, 'AC', 'SHIFT', '1', '5', '1', '=');
+  await expect(calculator.locator('#lres')).toHaveText('1');
+  await pressCalculatorKeys(calculator, 'SHIFT', '1', '5', '2', '=');
+  await expect(calculator.locator('#lres')).toHaveText('2');
+  await pressCalculatorKeys(calculator, '4', 'SHIFT', '1', '5', '5', '=');
+  await expect(calculator.locator('#lres')).toHaveText('9');
+});
+
+test('calculator SETUP shows both complete screens and changes LCD contrast', async ({ page }) => {
+  const calculator = await openCalculator(page);
+  const display = calculator.locator('#lexpr');
+  await pressCalculatorKeys(calculator,'SHIFT','MODE');
+  const first = calculator.getByRole('group',{name:'SETUP 1/2',exact:true});
+  await expect(first.getByRole('button')).toHaveText([
+    '1MthIO','2LineIO','3Deg','4Rad','5Gra','6Fix','7Sci','8Norm',
+  ]);
+  const entireScreenVisible = () => display.evaluate(el =>
+    el.scrollHeight <= el.clientHeight+1 &&
+    [...el.querySelectorAll('button')].every(button =>
+      button.getBoundingClientRect().bottom <= el.getBoundingClientRect().bottom+1));
+  expect(await entireScreenVisible()).toBe(true);
+
+  await pressCalculatorKeys(calculator,'▼');
+  const second = calculator.getByRole('group',{name:'SETUP 2/2',exact:true});
+  await expect(second.getByRole('button')).toHaveText(['1ab/c','2d/c','3STAT','4Disp','5Contrast']);
+  expect(await entireScreenVisible()).toBe(true);
+  await pressCalculatorKeys(calculator,'5','▶');
+  await expect(calculator.locator('#lcd')).toHaveCSS('filter','contrast(1.1)');
+  await pressCalculatorKeys(calculator,'AC','SHIFT','MODE','▼','4','2');
+  await page.keyboard.type('0.5');
+  await page.keyboard.press('Enter');
+  await expect(display).toContainText('0.5');
+  await expect(calculator.locator('#lres')).toHaveText('0,5');
+  await pressCalculatorKeys(calculator,'SHIFT','9','1','=');
+  await expect(calculator.locator('#lcd')).toHaveCSS('filter','contrast(1)');
+  await page.keyboard.type('0.5');
+  await page.keyboard.press('Enter');
+  await expect(calculator.locator('#lres')).toHaveText('0.5');
+});
+
+test('calculator SETUP applies angle units and Fix, Sci, and Norm result formats', async ({ page }) => {
+  const calculator = await openCalculator(page);
+  const result = calculator.locator('#lres');
+  async function calculate(input,expected) {
+    await pressCalculatorKeys(calculator,'AC');
+    await page.keyboard.type(input);
+    await page.keyboard.press('Enter');
+    await expect(result).toHaveText(expected);
+  }
+
+  await pressCalculatorKeys(calculator,'SHIFT','MODE','2');
+  await pressCalculatorKeys(calculator,'SHIFT','MODE','6','3');
+  await calculate('100/7','14.286');
+  await pressCalculatorKeys(calculator,'SHIFT','MODE','7','4');
+  await calculate('1/7','1.429×10−1');
+  await pressCalculatorKeys(calculator,'SHIFT','MODE','8','1');
+  await calculate('1/200','5×10−3');
+  await pressCalculatorKeys(calculator,'SHIFT','MODE','8','2');
+  await calculate('1/200','0.005');
+  await pressCalculatorKeys(calculator,'SHIFT','MODE','3');
+  await calculate('s30)','0.5');
+  await pressCalculatorKeys(calculator,'SHIFT','MODE','4');
+  await calculate('sp/2)','1');
+  await pressCalculatorKeys(calculator,'SHIFT','MODE','5');
+  await calculate('s100)','1');
+});
+
+test('calculator SETUP reflows fractions between MathO, LineO, and LineIO', async ({ page }) => {
+  const calculator = await openCalculator(page);
+  const input = calculator.locator('#lexpr'), output = calculator.locator('#lres');
+  await calculator.focus();
+  await page.keyboard.type('1/3');
+  await page.keyboard.press('Enter');
+  await expect(output.locator('.frac')).toBeVisible();
+  await pressCalculatorKeys(calculator,'SHIFT','MODE','2');
+  await expect(output).toHaveText('0.3333333333');
+  await pressCalculatorKeys(calculator,'S⇔D');
+  await expect(output).toHaveText('1⌟3');
+  await expect(output.locator('.frac')).toHaveCount(0);
+
+  await pressCalculatorKeys(calculator,'AC','SHIFT','MODE','1','1','□⁄□','7','▼','6','=');
+  await expect(input.locator('.calc-in-fraction')).toBeVisible();
+  await expect(output.locator('.frac > span')).toHaveText(['7','6']);
+  await pressCalculatorKeys(calculator,'SHIFT','MODE','▼','1');
+  await expect(output.locator('.calc-mixed-whole')).toHaveText('1');
+  await expect(output.locator('.frac > span')).toHaveText(['1','6']);
+  await pressCalculatorKeys(calculator,'SHIFT','MODE','1','2');
+  await expect(input.locator('.calc-in-fraction')).toBeVisible();
+  await expect(output).toHaveText('1.166666667');
+  await pressCalculatorKeys(calculator,'SHIFT','MODE','2');
+  await expect(input.locator('.calc-in-fraction')).toHaveCount(0);
+  await expect(output).toHaveText('1⌟1⌟6');
+  await pressCalculatorKeys(calculator,'SHIFT','S⇔D');
+  await expect(output).toHaveText('7⌟6');
+
+  await pressCalculatorKeys(calculator,'AC','SHIFT','MODE','1','1','√□','1','8',')','=');
+  await expect(output.locator('.calc-exact')).toHaveText('3√2');
+  await pressCalculatorKeys(calculator,'SHIFT','MODE','1','2');
+  await expect(output).toHaveText('4.242640687');
+});

@@ -356,6 +356,37 @@ body.dropping #dropHint{ display: grid; }
 .lres sup{ font-size: 14px; vertical-align: 10px; }
 .frac{ display: inline-flex; flex-direction: column; align-items: center; vertical-align: middle; font-size: 17px; line-height: 1.05; }
 .frac span:first-child{ border-bottom: 2px solid #1d241b; padding: 0 3px; }
+.calc{ max-width:calc(100vw / var(--uiz,1) - 24px); max-height:calc(100dvh / var(--uiz,1) - 82px); overflow:auto; }
+.lcd.calc-expanded{ height:auto; min-height:86px; }
+.lcd.calc-expanded .lexpr{ height:auto; min-height:26px; }
+.lcd.calc-expanded .lres{ min-height:0; }
+.lexpr.calc-natural{ min-height:29px; max-height:110px; overflow:auto; padding:3px 0; }
+.calc-menu-title, .calc-data-title{ font-family:var(--font); font-weight:650; font-size:11px; line-height:1.3; margin:0 0 3px; }
+.calc-menu-list{ display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:1px 5px; }
+.calc-menu-item{ padding:2px 3px; text-align:left; font:inherit; color:inherit; border-radius:3px; line-height:1.2; }
+.calc-menu-item:hover, .calc-menu-item:focus-visible{ background:rgba(29,36,27,.14); }
+.calc-menu-item kbd{ font:inherit; font-weight:700; margin-right:5px; }
+.calc-menu-page{ font-size:10px; text-align:right; margin-top:2px; }
+.calc-data-scroll{ max-height:105px; overflow:auto; }
+.calc-data-table{ width:100%; border-collapse:collapse; font-size:12px; line-height:1.25; table-layout:fixed; }
+.calc-data-table :is(td,th){ border:1px solid rgba(29,36,27,.24); padding:1px 3px; text-align:right; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.calc-data-table th:first-child{ width:26px; }
+.calc-data-table thead th{ position:sticky; top:0; background:#c5cfb9; z-index:1; }
+.calc-data-table td.current{ color:#f4f6f2; background:#344532; }
+.calc-data-table td button{ width:100%; padding:0; overflow:hidden; text-overflow:ellipsis; font:inherit; color:inherit; text-align:right; }
+.calc-data-entry{ font-size:13px; line-height:1.4; min-height:19px; margin-top:4px; overflow:auto; }
+.calc-step-label{ font-size:13px; padding-right:6px; font-family:var(--font); }
+.calc-default{ opacity:.65; }
+.calc-in-fraction{ display:inline-flex; flex-direction:column; align-items:stretch; text-align:center; vertical-align:middle; font-size:.83em; line-height:1.1; margin:0 .08em; }
+.calc-in-fraction > span{ min-width:.7em; padding:0 .13em; }
+.calc-in-fraction > span:first-child{ border-bottom:1px solid currentColor; }
+.calc-in-radical{ display:inline-flex; align-items:stretch; vertical-align:middle; line-height:1.08; }
+.calc-in-radicand{ border-top:1px solid currentColor; padding:0 .1em; }
+.calc-in-placeholder{ opacity:.7; }
+.calc-in-power{ display:inline-block; line-height:1.05; }
+.calc-in-fraction .caret, .calc-in-power .caret, .calc-in-radical .caret{ height:1em; vertical-align:-.14em; }
+.lres .calc-mixed-whole{ padding-right:.12em; }
+.ctool:disabled{ opacity:.45; cursor:default; }
 .ckeys{ display: flex; flex-direction: column; gap: 7px; }
 .crow{ display: grid; gap: 7px; }
 .crow.r0, .crow.r1, .crow.r2, .crow.r3, .crow.r4{ grid-template-columns: repeat(6, 1fr); }
@@ -12730,11 +12761,34 @@ function insertCard(Z){
    11 · Calculadora científica (layout de calculadora de prova)
    ============================================================ */
 const CALC = {
-  built: false, open: false, on: true, toks: [], cur: 0, shift: false, alpha: false,
-  ans: 0, vars: {A: 0, B: 0, C: 0, D: 0, E: 0, F: 0, X: 0, Y: 0, M: 0},
-  angle: 'D', disp: {mode: 'norm', n: 1}, mathIO: true, result: null, resultRaw: null, showFrac: true,
-  hist: [], histIdx: -1, pending: null, error: null, engShift: 0, justEvaluated: false, menu: null, hyp: false,
+  built:false, open:false, on:true, mode:'comp', toks:[], cur:0, shift:false, alpha:false,
+  ans:0, vars:{A:0,B:0,C:0,D:0,E:0,F:0,X:0,Y:0,M:0},
+  angle:'D', disp:{mode:'norm',n:1}, io:'math', fractionStyle:'improper', fractionOverride:null,
+  statFrequency:false, decimal:null, contrast:0,
+  result:null, resultRaw:null, resultMeta:null, showFrac:true, showEng:false,
+  hist:[], histIdx:-1, error:null, engShift:0, justEvaluated:false, menu:null, stat:null, table:null,
 };
+const CALC_STAT_TYPES = [
+  ['1-var','1-VAR'],['linear','A+BX'],['quadratic','_+CX²'],['log','ln X'],
+  ['exp','e^X'],['exp-base','A·B^X'],['power','A·X^B'],['inverse','1/X']
+];
+const CALC_STAT_COMMANDS = {
+  sum:[['sumX2','Σx²'],['sumX','Σx'],['sumY2','Σy²'],['sumY','Σy'],['sumXY','Σxy'],
+    ['sumX3','Σx³'],['sumX2Y','Σx²y'],['sumX4','Σx⁴']],
+  var:[['n','n'],['meanX','x̄'],['populationStdX','σx'],['sampleStdX','sx'],
+    ['meanY','ȳ'],['populationStdY','σy'],['sampleStdY','sy']],
+  minmax:[['minX','minX'],['maxX','maxX'],['minY','minY'],['maxY','maxY']],
+  reg:[['a','A'],['b','B'],['r','r'],['predictX','x̂'],['predictY','ŷ']],
+  quadratic:[['a','A'],['b','B'],['c','C'],['predictX','x̂₁'],['predictX2','x̂₂'],['predictY','ŷ']]
+};
+const CALC_STAT_LABELS = Object.fromEntries(Object.values(CALC_STAT_COMMANDS).flat());
+const CALC_TABLE_FIELDS = ['start','end','step'];
+const calcNaturalInput = () => CALC.mode !== 'stat' && CALC.io !== 'linear';
+const calcNaturalResult = () => CALC.mode !== 'stat' && CALC.io === 'math';
+const calcT = (en,pt) => LANG === 'en' ? en : pt;
+/* BEGIN GENERATED CALCULATOR TOOLS */
+var CalculatorTools=(()=>{var I=Object.defineProperty;var U=Object.getOwnPropertyDescriptor;var H=Object.getOwnPropertyNames;var J=Object.prototype.hasOwnProperty;var K=(n,t)=>{for(var i in t)I(n,i,{get:t[i],enumerable:!0})},Q=(n,t,i,e)=>{if(t&&typeof t=="object"||typeof t=="function")for(let s of H(t))!J.call(n,s)&&s!==i&&I(n,s,{get:()=>t[s],enumerable:!(e=U(t,s))||e.enumerable});return n};var Z=n=>Q(I({},"__esModule",{value:!0}),n);var ue={};K(ue,{calculateStat:()=>Y,calculatorFractionRanges:()=>B,exactCalculatorResult:()=>W,generateCalculatorTable:()=>O,naturalCalculatorExpression:()=>L});var N=n=>n,P=n=>1/n,y=n=>Math.exp(n)||NaN,z={linear:{predictor:N,response:N,invertPredictor:N,invertResponse:N},log:{predictor:Math.log,response:N,invertPredictor:y,invertResponse:N},exp:{predictor:N,response:Math.log,invertPredictor:N,invertResponse:y},"exp-base":{predictor:N,response:Math.log,invertPredictor:N,invertResponse:y},power:{predictor:Math.log,response:Math.log,invertPredictor:y,invertResponse:y},inverse:{predictor:P,response:N,invertPredictor:P,invertResponse:N}},q=n=>Number.isFinite(n)?n:null;function v(n){if(!Number.isFinite(n))throw new RangeError("The estimate is outside the regression domain.");return n}function X(n){let t=0,i=0;for(let e of n){let s=t+e;if(!Number.isFinite(s))return s;i+=Math.abs(t)>=Math.abs(e)?t-s+e:e-s+t,t=s}return t+i}function S(n,t){let i=n[0],e=n.reduce((o,u)=>Math.max(o,Math.abs(u-i)),0);Number.isFinite(e)||(i=0,e=n.reduce((o,u)=>Math.max(o,Math.abs(u)),0)),e||=1;let s=n.map(o=>(o-i)/e),r=t(o=>s[o]),a=s.map(o=>o-r),l=t(o=>a[o]**2);return{scale:e,centered:a,variance:l,normalize:o=>(o-i)/e-r,restore:o=>i+(o+r)*e}}function T(n,t,i,e){let s=S(n,e),r=s.scale*Math.sqrt(s.variance);return{["mean"+t]:q(s.restore(0)),["populationStd"+t]:q(r),["sampleStd"+t]:i>1?q(r*Math.sqrt(i/(i-1))):null,["min"+t]:n.reduce((a,l)=>Math.min(a,l),1/0),["max"+t]:n.reduce((a,l)=>Math.max(a,l),-1/0)}}function k(n,t,i,e){let{predictor:s,response:r,invertPredictor:a,invertResponse:l}=z[i],o=n.map(s),u=t.map(r);if(!o.every(Number.isFinite)||!u.every(Number.isFinite))return null;let c=S(o,e),p=S(u,e);if(!c.variance)return null;let h=e(M=>c.centered[M]*p.centered[M]),f=h/c.variance,x=p.restore(f*c.normalize(0)),w=f*(p.scale/c.scale),m=l(x),d=i==="exp-base"?y(w):w;if(!Number.isFinite(m)||!Number.isFinite(d))return null;let g=p.variance?Math.max(-1,Math.min(1,h/Math.sqrt(c.variance*p.variance))):null;return{a:m,b:d,r:g,predictY(M){let R=v(s(v(M)));return v(l(p.restore(f*c.normalize(R))))},predictX(M){if(!f)throw new RangeError("The regression has no unique inverse.");if(i==="inverse"&&M===m)throw new RangeError("The estimate is outside the regression domain.");let R=v(r(v(M)));return[v(a(c.restore(p.normalize(R)/f)))]}}}function ee(n,t,i){if(!i){if(!t)throw new RangeError("The regression has no unique inverse.");return[-n/t]}let e=Math.max(Math.abs(n),Math.abs(t),Math.abs(i)),s=i/e,r=t/e,a=n/e,l=r*r-4*s*a,o=8*Number.EPSILON*(r*r+Math.abs(4*s*a));if(l<-o)throw new RangeError("The regression has no real estimate for this value.");if(l<=o)return[-r/(2*s),-r/(2*s)];let u=-(r+(r<0?-1:1)*Math.sqrt(l))/2;return r<0?[u/s,a/u]:[a/u,u/s]}function ne(n,t,i){let e=S(n,i),s=S(t,i);if(!e.variance)return null;let r=i(m=>e.centered[m]**3)/e.variance,a=e.centered.map(m=>m*m-e.variance-r*m),l=i(m=>a[m]**2);if(l<=16*Number.EPSILON**2)return null;let o=i(m=>a[m]*s.centered[m])/l,u=i(m=>e.centered[m]*s.centered[m])/e.variance-o*r,c=-o*e.variance,p=m=>c+m*(u+o*m),h=e.normalize(0),f=s.restore(p(h)),x=(u+2*o*h)*(s.scale/e.scale),w=o*(s.scale/e.scale)/e.scale;return[f,x,w].every(Number.isFinite)?{a:f,b:x,c:w,r:null,predictY(m){return v(s.restore(p(e.normalize(v(m)))))},predictX(m){let d=v(s.normalize(v(m)));return ee(c-d,u,o).map(g=>v(e.restore(g)))}}:null}function Y(n,t="1-var"){let i=t!=="1-var";if(i&&t!=="quadratic"&&!Object.hasOwn(z,t))throw new RangeError("Unknown statistical model.");let e=[],s=0;for(let{x:c,y:p,frequency:h=1}of n){if(!Number.isSafeInteger(h)||h<0)throw new RangeError("Frequency must be a nonnegative whole number.");if(h){if(!Number.isFinite(c)||i&&!Number.isFinite(p))throw new RangeError("Enter a number in each sample cell.");if(s+=h,!Number.isSafeInteger(s))throw new RangeError("Total frequency exceeds the supported count.");e.push({x:c,y:p,frequency:h})}}if(!s)throw new RangeError("Enter at least one observation.");let r=e.map(c=>c.x),a=c=>X(e.map(({frequency:p},h)=>c(h)*(p/s))),l=c=>q(X(e.map(p=>c(p)*p.frequency))),o={n:s,sumX:l(c=>c.x),sumX2:l(c=>c.x**2),...T(r,"X",s,a),regression:null};if(!i)return o;let u=e.map(c=>c.y);return{...o,sumY:l(c=>c.y),sumY2:l(c=>c.y**2),sumXY:l(c=>c.x*c.y),sumX3:l(c=>c.x**3),sumX4:l(c=>c.x**4),sumX2Y:l(c=>c.x**2*c.y),...T(u,"Y",s,a),regression:t==="quadratic"?ne(r,u,a):k(r,u,t,a)}}var te=30n,re=1000000000000000n;function se(n){let[t,i="0"]=String(n).split("e"),[e,s=""]=t.split(".");return{digits:BigInt(e+s),exponent:Number(i)-s.length}}function O({start:n,end:t,step:i,evaluate:e}){if(!Number.isFinite(n)||!Number.isFinite(t)||!Number.isFinite(i)||n>=t||i<=0||typeof e!="function")return{ok:!1,error:"invalid-range"};let s=[n,t,i].map(se),r=Math.min(...s.map(d=>d.exponent)),[a,l,o]=s.map(d=>d.digits*10n**BigInt(d.exponent-r)),u=l-a,c=u/o,p=u%o,h=p>0n&&(o-p)*re<=o*(c+1n),f=c+(h?1n:0n);if(f>=te)return{ok:!1,error:"too-many-rows"};let x=[n],w=a;for(let d=1n;d<=f;d++){w+=o;let g=h&&d===f?t:+`${w}e${r}`;if(!Number.isFinite(g)||g<=x.at(-1)||g>t)return{ok:!1,error:"invalid-range"};x.push(g)}return{ok:!0,rows:x.map(d=>{try{let g=e(d);return{x:d,value:Number.isFinite(g)?g:null}}catch{return{x:d,value:null}}})}}var C='<span class="calc-in-placeholder" aria-hidden="true">\u25A1</span>',ie=n=>typeof n=="string"&&n.endsWith("("),_=n=>/^[0-9]$/.test(n||""),V=n=>["neg","-","+"].includes(n),oe=new Set(["sq","cube","inv","!","%"]),ce=new Set(["frac(","^(","sqrt(","cbrt("]);function j(n){let t=new Map,i=[];return n.forEach((e,s)=>{if(ie(e)){let r={open:s,separator:-1,close:-1};t.set(s,r),i.push(r)}else if(e===")"){let r=i.pop();r&&(r.close=s)}else if(e===","){let r=i.at(-1);r&&r.separator===-1&&(r.separator=s)}}),t}function B(n){return[...j(n).values()].filter(({open:t})=>n[t]==="frac(")}function ae(n,t,i){let e=t;for(;e<i&&(_(n[e])||n[e]===".");)e++;if(e<i&&n[e]==="E"){e++,e<i&&V(n[e])&&e++;let s=e;for(;e<i&&_(n[e]);)e++;if(e===s)return-1}return e>t?e:-1}function $(n,t,i,e,s=!1){let r=i;if(s)for(;r<e&&V(n[r]);)r++;if(r>=e)return-1;let a=t.get(r);if(a){if(["^(","xroot("].includes(n[r])||a.close<0||a.close>=e)return-1;r=a.close+1}else if(["pi","e","Ans","Ran#"].includes(n[r])||/^v[A-FXYM]$/.test(n[r]))r++;else if(r=ae(n,r,e),r<0)return-1;for(;r<e;)if(oe.has(n[r]))r++;else if(["^(","xroot("].includes(n[r])){let l=t.get(r);if(!l||l.close<0||l.close>=e)return-1;r=l.close+1}else break;return r}function A(n,t){return'<span class="calc-in-fraction"><span>'+n+"</span><span>"+t+"</span></span>"}function L(n,t,i){let e=j(n),s=n.includes("frac");function r(o,u,c){let p=t>=o&&(t<u||c&&t===u);return i(n.slice(o,u),p?t-o:-1)}function a(o,u,c=!0){let p=l(o,u,c);return o===u?p+C:p}function l(o,u,c=!0){let p="",h=o;for(let f=o;f<u;){let x=n[f],w=s?$(n,e,f,u):-1,m=[],d=w;for(;d>=0&&d<u&&n[d]==="frac";){let b=d+1,E=$(n,e,b,u,!0);if(E<0)break;m.push([b,E]),d=E}if(m.length){p+=r(h,f,!1);let b=a(f,w);m.forEach(([E,D],G)=>{b=A(b,a(E,D,G+1<m.length))}),p+=b,h=f=d;continue}if(!ce.has(x)){f++;continue}let g=e.get(f),M=g.close>=0&&g.close<u,R=M?g.close:u,F=M||c;if(p+=r(h,f,!0),x==="frac("){let b=g.separator,E=b>=0&&b<R;p+=A(a(f+1,E?b:R,E||F),E?a(b+1,R,F):C)}else{let b=a(f+1,R,F);x==="^("?p+='<sup class="calc-in-power">'+b+"</sup>":p+='<span class="calc-in-radical"><span class="calc-in-radical-sign">'+(x==="cbrt("?"\u221B":"\u221A")+'</span><span class="calc-in-radicand">'+b+"</span></span>"}if(!M)return p;h=f=R+1}return p+r(h,u,c)}return l(0,n.length)}function W(n){let t=n.map(f=>f==="neg"?"-":f).join(""),i=/^([+-]?)(?:(\d+)\*?)?pi(?:\/(\d+))?$/.exec(t),e=/^([+-]?)(?:(\d+)\*?)?sqrt\((\d+)(?:\)(?:\/(\d+))?)?$/.exec(t);if(!i&&!e)return null;let[,s,r]=i||e,a=Number(r??1),l=Number((i?i[3]:e[4])??1);if(!Number.isSafeInteger(a)||!Number.isSafeInteger(l)||!a||!l)return null;let o=e?Number(e[3]):null;if(e){if(!Number.isSafeInteger(o)||o<2||o>1e8)return null;for(let f=Math.floor(Math.sqrt(o));f>=2;f--)if(o%(f*f)===0){a*=f,o/=f*f;break}if(o===1||!Number.isSafeInteger(a))return null}let u=a,c=l;for(;c;)[u,c]=[c,u%c];a/=u,l/=u;let p=a===1?"":String(a),h=p+(i?"\u03C0":"\u221A"+o);return h.length+String(l).length>16?null:{sign:s==="-"?"\u2212":"",numerator:h,denominator:l,prefix:p,radicand:o}}return Z(ue);})();
+/* END GENERATED CALCULATOR TOOLS */
 const TOKDISP = {'*': '×', '/': '÷', '-': '−', neg: '−', E: '×10', '^(': '^(', 'sq': '²', 'cube': '³', 'inv': '⁻¹', '!': '!',
   'sqrt(': '√(', 'cbrt(': '∛(', 'xroot(': 'ˣ√(', 'log(': 'log(', 'ln(': 'ln(', 'pow10(': '10^(', 'exp(': 'e^(',
   'sin(': 'sin(', 'cos(': 'cos(', 'tan(': 'tan(', 'asin(': 'sin⁻¹(', 'acos(': 'cos⁻¹(', 'atan(': 'tan⁻¹(',
@@ -12747,10 +12801,10 @@ const CALC_KEYS = [
   [['x⁻¹', 'inv', 'x!', '!', '', '', 'fn'], ['nCr', 'C', 'nPr', 'P', '', '', 'fn'], ['▲', 'UP', '', '', '', '', 'fn nav'], ['▼', 'DOWN', '', '', '', '', 'fn nav'], ['Pol', 'Pol(', 'Rec', 'Rec(', '', '', 'fn'], ['x³', 'cube', '∛', 'cbrt(', '', '', 'fn']],
   [['□⁄□', 'frac', 'Abs', 'abs(', '', '', 'fn'], ['√□', 'sqrt(', '', '', '', '', 'fn'], ['x²', 'sq', '', '', '', '', 'fn'], ['x^□', '^(', 'ˣ√□', 'xroot(', '', '', 'fn'], ['log', 'log(', '10ˣ', 'pow10(', '', '', 'fn'], ['ln', 'ln(', 'eˣ', 'exp(', 'e', 'e', 'fn']],
   [['(−)', 'neg', '', '', 'A', 'A', 'fn'], ["°'\"", 'deg', '', '', 'B', 'B', 'fn'], ['hyp', 'HYP', '', '', 'C', 'C_', 'fn'], ['sin', 'sin(', 'sin⁻¹', 'asin(', 'D', 'D', 'fn'], ['cos', 'cos(', 'cos⁻¹', 'acos(', 'E', 'E_', 'fn'], ['tan', 'tan(', 'tan⁻¹', 'atan(', 'F', 'F', 'fn']],
-  [['RCL', 'RCL', 'STO', 'STO', '', '', 'fn'], ['ENG', 'ENG', '←', 'ENGL', '', '', 'fn'], ['(', '(', '', '', '', '', 'fn'], [')', ')', ',', ',', 'X', 'X', 'fn'], ['S⇔D', 'SD', '', '', 'Y', 'Y', 'fn'], ['M+', 'M+', 'M−', 'M-', 'M', 'M', 'fn']],
-  [['7', '7', '', '', '', '', 'num'], ['8', '8', '', '', '', '', 'num'], ['9', '9', '', '', '', '', 'num'], ['DEL', 'DEL', 'INS', 'INS', '', '', 'del'], ['AC', 'AC', 'OFF', 'OFF', '', '', 'del']],
+  [['RCL', 'RCL', 'STO', 'STO', '', '', 'fn'], ['ENG', 'ENG', '←', 'ENGL', '', '', 'fn'], ['(', '(', '', '', '', '', 'fn'], [')', ')', ',', ',', 'X', 'X', 'fn'], ['S⇔D', 'SD', 'ab/c ⇔ d/c', 'FRACSTYLE', 'Y', 'Y', 'fn'], ['M+', 'M+', 'M−', 'M-', 'M', 'M', 'fn']],
+  [['7', '7', '', '', '', '', 'num'], ['8', '8', '', '', '', '', 'num'], ['9', '9', 'CLR', 'CLR', '', '', 'num'], ['DEL', 'DEL', 'INS', 'INS', '', '', 'del'], ['AC', 'AC', 'OFF', 'OFF', '', '', 'del']],
   [['4', '4', '', '', '', '', 'num'], ['5', '5', '', '', '', '', 'num'], ['6', '6', '', '', '', '', 'num'], ['×', '*', 'nPr', 'P', '', '', 'op'], ['÷', '/', 'nCr', 'C', '', '', 'op']],
-  [['1', '1', '', '', '', '', 'num'], ['2', '2', '', '', '', '', 'num'], ['3', '3', '', '', '', '', 'num'], ['+', '+', '', '', '', '', 'op'], ['−', '-', '', '', '', '', 'op']],
+  [['1', '1', 'STAT', 'STAT', '', '', 'num'], ['2', '2', '', '', '', '', 'num'], ['3', '3', '', '', '', '', 'num'], ['+', '+', '', '', '', '', 'op'], ['−', '-', '', '', '', '', 'op']],
   [['0', '0', 'Rnd', 'Rnd(', '', '', 'num'], ['.', '.', 'Ran#', 'Ran#', '', '', 'num'], ['×10ˣ', 'E', 'π', 'pi', 'e', 'e', 'num'], ['Ans', 'Ans', '', '', '', '', 'num'], ['=', '=', '%', '%', '', '', 'num eq']],
 ];
 const CONSTS = [
@@ -12788,7 +12842,7 @@ function buildCalc(){
     }
     keys.appendChild(r);
   });
-  const toBoard = h('button', {class: 'ctool', title: 'Escrever a conta e o resultado no quadro', onclick: calcToBoard}, 'Levar para o quadro');
+  const toBoard = h('button', {class: 'ctool', id:'calcToBoard', title: 'Escrever a conta e o resultado no quadro', onclick: calcToBoard}, 'Levar para o quadro');
   const constBtn = h('button', {class: 'ctool', title: 'Constantes físico-químicas', onclick: () => p.classList.toggle('consts-open')}, 'Constantes');
   const constList = h('div', {class: 'cconsts'});
   for (const [sym, name, m, ex, unit] of CONSTS){
@@ -12813,7 +12867,8 @@ function toggleCalc(force){
   $('#rb-calc') && $('#rb-calc').classList.toggle('on', CALC.open);
 }
 function calcInsertNumber(m, ex){
-  if (CALC.justEvaluated){ CALC.toks = []; CALC.cur = 0; CALC.justEvaluated = false; CALC.result = null; }
+  if (CALC.menu || CALC.error || CALC.table?.screen === 'result') return;
+  calcStartNextExpression(false);
   const parts = m.split('');
   for (const c of parts) calcInsert(c);
   if (ex){ calcInsert('E'); if (ex < 0) calcInsert('neg'); for (const c of String(Math.abs(ex))) calcInsert(c); }
@@ -12821,63 +12876,387 @@ function calcInsertNumber(m, ex){
 }
 
 function calcKey(e){
-  if (e.ctrlKey || e.metaKey){
-    if (e.key.toLowerCase() === 'v'){ return; }
+  if (e.ctrlKey || e.metaKey) return;
+  const k = e.key;
+  const map = {'Enter':'=','=':'=','Backspace':'DEL','Delete':'DEL','Escape':'AC','*':'*',
+    x:CALC.mode === 'table' ? 'vX' : '*', X:'vX','/':'/','+':'+','-':'-','(':'(',')':')','.':'.',',':'.','^':'^(',
+    ArrowLeft:'LEFT',ArrowRight:'RIGHT',ArrowUp:'UP',ArrowDown:'DOWN',
+    e:'E',s:'sin(',c:'cos(',t:'tan(',l:'log(',n:'ln(',r:'sqrt(',p:'pi',a:'Ans','!':'!','%':'%'};
+  const action = /^\d$/.test(k) ? k : map[k];
+  if (k === 'Tab'){ e.preventDefault(); togglePTable(); return; }
+  if (!action) return;
+  const binding = CALC_KEYS.flat().find(([,act]) => act === action);
+  e.preventDefault(); e.stopPropagation();
+  calcPress(action,binding?.[3],binding?.[5]);
+}
+function calcResetEntry(clearHistory = false){
+  const C = CALC;
+  Object.assign(C,{toks:[],cur:0,result:null,resultRaw:null,resultMeta:null,polMsg:null,stoMsg:null,
+    fractionOverride:null,justEvaluated:false,showEng:false,engShift:0,error:null,errPos:null});
+  if (clearHistory){ C.hist = []; C.histIdx = -1; }
+}
+function calcSetMode(mode){
+  const C = CALC;
+  if (mode !== 'stat') C.stat = null;
+  C.mode = mode;
+  C.table = mode === 'table' ? {screen:'expression',expression:[],start:1,end:5,step:1,rows:[],row:0,col:0} : null;
+  C.menu = mode === 'stat' ? {type:'stat-type',returnTo:'editor'} : null;
+  calcResetEntry(true);
+}
+function calcStatPaired(){
+  return CALC.stat?.model !== '1-var';
+}
+function calcStatColumns(){
+  return [...(calcStatPaired() ? ['x','y'] : ['x']),...(CALC.statFrequency ? ['frequency'] : [])];
+}
+function calcStatLimit(){
+  return CALC.statFrequency ? (calcStatPaired() ? 26 : 40) : (calcStatPaired() ? 40 : 80);
+}
+function calcSetStatType(model,screen){
+  const C = CALC;
+  const compatible = C.stat && (C.stat.model === '1-var') === (model === '1-var');
+  C.stat = {model,screen,rows:compatible ? C.stat.rows : [],row:0,col:0,stats:null};
+  C.menu = null;
+  calcResetEntry(true);
+}
+function calcStatScreen(screen){
+  const C = CALC;
+  C.stat.screen = screen;
+  C.menu = null;
+  calcResetEntry();
+}
+function calcStatRows(){
+  const {rows} = CALC.stat;
+  return rows.filter(row => Number.isFinite(row.x) && (!calcStatPaired() || Number.isFinite(row.y)))
+    .map(row => ({x:row.x,y:row.y,frequency:CALC.statFrequency ? row.frequency ?? 1 : 1}));
+}
+function calcStatValue(command,value){
+  const stat = CALC.mode === 'stat' && CALC.stat;
+  if (!stat) throw new Error('math');
+  const stats = stat.stats ||= CalculatorTools.calculateStat(calcStatRows(),stat.model);
+  let result;
+  if (command === 'predictY') result = stats.regression?.predictY(value);
+  else if (command === 'predictX' || command === 'predictX2'){
+    result = stats.regression?.predictX(value)[command === 'predictX' ? 0 : 1];
+  } else if (['a','b','c','r'].includes(command)) result = stats.regression?.[command];
+  else result = stats[command];
+  if (!Number.isFinite(result)) throw new Error('math');
+  return result;
+}
+function calcStartNextExpression(continueWithAns){
+  if (!CALC.justEvaluated){ CALC.stoMsg = null; return; }
+  calcResetEntry();
+  if (continueWithAns) calcInsert('Ans');
+}
+function calcError(error){
+  if (error?.message === 'syntax') CALC.error = 'Syntax ERROR';
+  else CALC.error = 'Math ERROR';
+  CALC.errPos = error?.pos;
+}
+function calcStatEditorKey(a){
+  const C = CALC, s = C.stat;
+  if (C.mode !== 'stat' || s?.screen !== 'editor') return false;
+  const columns = calcStatColumns(), limit = calcStatLimit();
+  const tail = () => Math.min(s.rows.length,limit-1);
+  switch (a){
+    case 'AC': calcStatScreen('calc'); return true;
+    case 'UP': case 'DOWN':
+      s.row = clamp(s.row+(a === 'UP' ? -1 : 1),0,tail());
+      calcResetEntry();
+      return true;
+    case 'LEFT': case 'RIGHT':
+      if (C.toks.length) return false;
+      s.col = clamp(s.col+(a === 'LEFT' ? -1 : 1),0,columns.length-1);
+      return true;
+    case 'DEL':
+      if (C.toks.length) return false;
+      if (s.row < s.rows.length){ s.rows.splice(s.row,1); s.stats = null; }
+      s.row = Math.min(s.row,tail());
+      return true;
+    case '=': {
+      if (!C.toks.length){
+        if (s.row < s.rows.length) s.row = Math.min(s.row+1,tail());
+        return true;
+      }
+      try {
+        const {v} = calcParse(C.toks,{sideEffects:false});
+        const column = columns[s.col];
+        if (!Number.isFinite(v) || column === 'frequency' && (!Number.isSafeInteger(v) || v < 0)) throw new Error('math');
+        const row = s.rows[s.row] ||= {};
+        row[column] = v;
+        s.stats = null;
+        s.row = Math.min(s.row+1,tail());
+        calcResetEntry();
+      } catch (error){ calcError(error); }
+      return true;
+    }
+  }
+  return false;
+}
+function calcTableKey(a){
+  const C = CALC, t = C.table;
+  if (C.mode !== 'table' || !t) return false;
+  if (t.screen === 'result'){
+    if (a === 'AC'){
+      t.screen = 'expression';
+      calcResetEntry();
+      C.toks = t.expression.slice(); C.cur = C.toks.length;
+    } else if (a === 'UP' || a === 'DOWN'){
+      t.row = clamp(t.row+(a === 'UP' ? -1 : 1),0,t.rows.length-1);
+    } else if (a === 'LEFT' || a === 'RIGHT') t.col = a === 'LEFT' ? 0 : 1;
+    return true;
+  }
+  if (a !== '=') return false;
+  try {
+    if (t.screen === 'expression'){
+      if (!C.toks.length || C.toks.some(tok => ['Pol(','Rec('].includes(tok))) throw new Error('syntax');
+      try { calcParse(C.toks,{x:1,sideEffects:false}); }
+      catch (error) { if (error.message === 'syntax') throw error; }
+      t.expression = C.toks.slice();
+      t.screen = 'start';
+    } else {
+      const field = t.screen;
+      const value = C.toks.length ? calcParse(C.toks,{sideEffects:false}).v : t[field];
+      if (field === 'end' && value <= t.start || field === 'step' && value <= 0) throw new Error('math');
+      t[field] = value;
+      if (field === 'step'){
+        const result = CalculatorTools.generateCalculatorTable({
+          start:t.start,end:t.end,step:t.step,
+          evaluate:x => calcParse(t.expression,{x,sideEffects:false}).v
+        });
+        if (!result.ok){
+          if (result.error === 'too-many-rows'){ C.error = 'Insufficient MEM ERROR'; return true; }
+          throw new Error('math');
+        }
+        t.rows = result.rows;
+        t.row = 0; t.col = 0; t.screen = 'result';
+        C.vars.X = t.rows.at(-1).x;
+      } else t.screen = CALC_TABLE_FIELDS[CALC_TABLE_FIELDS.indexOf(field)+1];
+    }
+    calcResetEntry();
+  } catch (error){ calcError(error); }
+  return true;
+}
+function calcChangeIO(io){
+  const C = CALC;
+  if (C.io !== io && C.mode === 'table' && (C.io === 'linear') !== (io === 'linear')) calcSetMode('table');
+  C.io = io;
+  C.showFrac = calcDefaultFraction(C.resultMeta);
+  C.showEng = false; C.engShift = 0;
+  calcRefreshResult();
+}
+function calcResetSetup(){
+  Object.assign(CALC,{angle:'D',disp:{mode:'norm',n:1},io:'math',fractionStyle:'improper',
+    statFrequency:false,decimal:null,contrast:0});
+  calcSetMode('comp');
+}
+function calcResetMemory(){
+  CALC.ans = 0;
+  for (const key of Object.keys(CALC.vars)) CALC.vars[key] = 0;
+}
+function calcSetupKey(a,digit){
+  const C = CALC, m = C.menu;
+  if (m.sub === 'contrast'){
+    if (a === 'LEFT' || a === 'RIGHT') C.contrast = clamp(C.contrast+(a === 'LEFT' ? -1 : 1),-4,4);
     return;
   }
-  const k = e.key;
-  const map = {'Enter': '=', '=': '=', 'Backspace': 'DEL', 'Delete': 'DEL', 'Escape': 'AC', '*': '*', 'x': '*', '/': '/', '+': '+', '-': '-',
-    '(': '(', ')': ')', '.': '.', ',': '.', '^': '^(', 'ArrowLeft': 'LEFT', 'ArrowRight': 'RIGHT', 'ArrowUp': 'UP', 'ArrowDown': 'DOWN',
-    'e': 'E', 's': 'sin(', 'c': 'cos(', 't': 'tan(', 'l': 'log(', 'n': 'ln(', 'r': 'sqrt(', 'p': 'pi', 'a': 'Ans', '!': '!', '%': '%'};
-  if (/^[0-9]$/.test(k)){ e.preventDefault(); calcPress(k); return; }
-  if (k === 'Tab'){ e.preventDefault(); togglePTable(); return; }
-  if (map[k]){ e.preventDefault(); e.stopPropagation(); calcPress(map[k]); }
+  if (m.sub){
+    if (['fix','sci'].includes(m.sub) && digit != null){
+      C.disp = {mode:m.sub,n:m.sub === 'sci' && digit === 0 ? 10 : digit};
+      C.showEng = false; C.engShift = 0;
+    } else if (digit === 1 || digit === 2){
+      if (m.sub === 'norm'){ C.disp = {mode:'norm',n:digit}; C.showEng = false; C.engShift = 0; }
+      else if (m.sub === 'io') calcChangeIO(digit === 1 ? 'math' : 'math-linear');
+      else if (m.sub === 'decimal') C.decimal = digit === 1 ? 'dot' : 'comma';
+      else if (m.sub === 'frequency'){
+        const enabled = digit === 1;
+        if (enabled !== C.statFrequency && C.stat){
+          C.stat.rows = [];
+          calcSetStatType(C.stat.model,'editor');
+        }
+        C.statFrequency = enabled;
+      }
+    } else return;
+    C.menu = null;
+    calcRefreshResult();
+    return;
+  }
+  if (a === 'DOWN' || a === 'UP'){ m.page = m.page ? 0 : 1; return; }
+  if (m.page){
+    if (digit === 1 || digit === 2){
+      C.fractionStyle = digit === 1 ? 'mixed' : 'improper';
+      C.fractionOverride = null; C.menu = null; calcRefreshResult();
+    } else if (digit >= 3 && digit <= 5) m.sub = ['frequency','decimal','contrast'][digit-3];
+    return;
+  }
+  if (digit === 1) m.sub = 'io';
+  else if (digit === 2){ calcChangeIO('linear'); C.menu = null; }
+  else if (digit >= 3 && digit <= 5){ C.angle = ['D','R','G'][digit-3]; C.menu = null; }
+  else if (digit >= 6 && digit <= 8) m.sub = ['fix','sci','norm'][digit-6];
 }
-
+function calcStatMenuItems(type){
+  const paired = calcStatPaired();
+  if (type === 'stat'){
+    if (CALC.stat?.screen === 'editor') return ['Type','Data','Edit'];
+    return paired ? ['Type','Data','Sum','Var','Reg','MinMax'] : ['Type','Data','Sum','Var','MinMax'];
+  }
+  if (type === 'stat-type') return CALC_STAT_TYPES.map(([,label]) => label);
+  if (type === 'stat-edit') return ['Ins','Del-A'];
+  const key = type.slice(5);
+  if (key === 'reg') return (CALC.stat.model === 'quadratic' ? CALC_STAT_COMMANDS.quadratic : CALC_STAT_COMMANDS.reg);
+  const commands = CALC_STAT_COMMANDS[key] || [];
+  return paired ? commands : commands.slice(0,key === 'var' ? 4 : 2);
+}
+function calcStatMenuKey(type,digit,m){
+  const C = CALC, s = C.stat;
+  const item = calcStatMenuItems(type)[digit-1];
+  if (!item) return;
+  if (type === 'stat-type'){ calcSetStatType(CALC_STAT_TYPES[digit-1][0],m.returnTo || 'editor'); return; }
+  if (type === 'stat'){
+    if (item === 'Type') C.menu = {type:'stat-type',returnTo:'editor'};
+    else if (item === 'Data') calcStatScreen('editor');
+    else C.menu = {type:'stat-'+item.toLowerCase()};
+    return;
+  }
+  if (type === 'stat-edit'){
+    if (digit === 1 && s.rows.length < calcStatLimit()) s.rows.splice(s.row,0,{});
+    else if (digit === 2){ s.rows = []; s.row = 0; s.col = 0; }
+    s.stats = null;
+    calcStatScreen('editor');
+    return;
+  }
+  C.menu = null;
+  const [command] = item;
+  calcStartNextExpression(command.startsWith('predict'));
+  calcInsert((command.startsWith('predict') ? 'estimate:' : 'stat:')+command);
+}
+function calcTemplateMove(a){
+  if (!['UP','DOWN'].includes(a) || !calcNaturalInput()) return false;
+  const C = CALC;
+  const range = CalculatorTools.calculatorFractionRanges(C.toks)
+    .findLast(r => r.separator >= 0 && r.close >= 0 && C.cur > r.open && C.cur <= r.close);
+  if (!range) return false;
+  C.cur = a === 'UP' ? range.separator : range.close;
+  return true;
+}
+function calcInsertFraction(){
+  const C = CALC;
+  if (!calcNaturalInput()){ calcInsert('frac'); return; }
+  const start = C.cur;
+  const left = C.toks[start-1];
+  const hasNumerator = left != null && (/^[0-9.]$/.test(left) || ['pi','e','Ans',')','sq','cube','inv'].includes(left) || /^v[A-FXYM]$/.test(left));
+  let from = start;
+  if (hasNumerator && /^[0-9.]$/.test(left)){
+    while (from > 0 && /^[0-9.]$/.test(C.toks[from-1])) from--;
+    const exponentStart = C.toks[from-1] === 'E' ? from-1 :
+      ['neg','-','+'].includes(C.toks[from-1]) && C.toks[from-2] === 'E' ? from-2 : -1;
+    if (exponentStart >= 0){
+      from = exponentStart;
+      while (from > 0 && /^[0-9.]$/.test(C.toks[from-1])) from--;
+    }
+  } else if (hasNumerator && (left === ')' || ['sq','cube','inv'].includes(left))){
+    // Keep a complete factor together when converting an already-entered numerator.
+    from--;
+    while (from > 0 && ['sq','cube','inv'].includes(C.toks[from])) from--;
+    if (C.toks[from] === ')'){
+      let depth = 1;
+      while (from > 0 && depth){
+        const token = C.toks[--from];
+        if (token === ')') depth++;
+        else if (token.endsWith('(')) depth--;
+      }
+      if (depth) from = start;
+    } else while (from > 0 && /^[0-9.]$/.test(C.toks[from-1])) from--;
+  } else if (hasNumerator) from--;
+  const numerator = C.toks.slice(from,start);
+  C.toks.splice(from,start-from,'frac(',...numerator,',',')');
+  C.cur = numerator.length ? from+numerator.length+2 : from+1;
+}
+function calcDeleteToken(){
+  const C = CALC;
+  if (!C.cur) return;
+  const index = C.cur-1;
+  const range = CalculatorTools.calculatorFractionRanges(C.toks).find(r => r.close >= 0 &&
+    [r.open,r.separator,r.close].includes(index));
+  if (range){
+    if (index === range.separator){ C.cur--; return; }
+    C.toks.splice(range.open,range.close-range.open+1);
+    C.cur = range.open;
+  } else { C.toks.splice(index,1); C.cur--; }
+}
 function calcInsert(tok){
   CALC.toks.splice(CALC.cur, 0, tok); CALC.cur++;
 }
-function calcPress(act, shiftAct, alphaAct){
+function calcPress(act,shiftAct,alphaAct){
   const C = CALC;
   if (!C.on && act !== 'ON') return;
-  if (act === 'ON'){ C.on = true; C.toks = []; C.cur = 0; C.result = null; C.error = null; C.shift = C.alpha = false; C.menu = null; calcRender(); return; }
+  if (act === 'ON'){
+    C.on = true; C.shift = C.alpha = false;
+    C.menu = C.mode === 'stat' && !C.stat ? {type:'stat-type',returnTo:'editor'} : null;
+    calcResetEntry(); calcRender(); return;
+  }
   if (act === 'SHIFT'){ C.shift = !C.shift; C.alpha = false; calcRender(); return; }
   if (act === 'ALPHA'){ C.alpha = !C.alpha; C.shift = false; calcRender(); return; }
   let a = act;
-  if (C.shift && shiftAct){ a = shiftAct; }
-  else if (C.alpha && alphaAct){ a = alphaAct === 'e' ? 'e' : 'v' + alphaAct.replace('_', ''); }
-  const wasShift = C.shift;
-  C.shift = false; C.alpha = false;
-  // menus (MODE / SETUP / STO / RCL / FIX / SCI / NORM)
+  if (C.shift && shiftAct) a = shiftAct;
+  else if (C.alpha && alphaAct) a = alphaAct === 'e' ? 'e' : 'v'+alphaAct.replace('_','');
+  C.shift = C.alpha = false;
+  if (a === 'OFF'){ C.on = false; calcRender(); return; }
+  if (a === 'MODE' || a === 'SETUP' || a === 'CLR'){
+    if (a === 'MODE' && C.mode === 'stat' && !C.stat) C.mode = 'comp';
+    C.menu = {type:a.toLowerCase()}; calcRender(); return;
+  }
   if (C.menu){ calcMenuKey(a); calcRender(); return; }
   if (C.error){
-    if (a === 'AC'){ C.error = null; C.toks = []; C.cur = 0; }
-    else if (a === 'LEFT' || a === 'RIGHT'){ C.error = null; C.cur = clamp(C.errPos ?? C.toks.length, 0, C.toks.length); }
+    if (a === 'AC') calcResetEntry();
+    else if (a === 'LEFT' || a === 'RIGHT'){
+      C.error = null;
+      C.cur = clamp(C.errPos ?? C.toks.length,0,C.toks.length);
+    }
     calcRender(); return;
   }
+  if (a === 'STAT'){
+    if (C.mode === 'stat' && C.stat) C.menu = {type:'stat'};
+    calcRender(); return;
+  }
+  if (calcStatEditorKey(a) || calcTableKey(a) || calcTemplateMove(a)){ calcRender(); return; }
   switch (a){
-    case 'AC': C.toks = []; C.cur = 0; C.result = null; C.justEvaluated = false; C.engShift = 0; break;
-    case 'OFF': C.on = false; break;
-    case 'DEL': if (C.justEvaluated){ C.justEvaluated = false; C.result = null; C.cur = C.toks.length; } if (C.cur > 0){ C.toks.splice(C.cur - 1, 1); C.cur--; } break;
+    case 'AC': calcResetEntry(); break;
+    case 'DEL':
+      if (C.justEvaluated){ C.justEvaluated = false; C.result = null; C.cur = C.toks.length; }
+      calcDeleteToken(); break;
     case 'INS': break;
-    case 'LEFT': if (C.justEvaluated){ C.justEvaluated = false; C.result = null; C.cur = C.toks.length; } else C.cur = C.cur > 0 ? C.cur - 1 : C.toks.length; break;
-    case 'RIGHT': if (C.justEvaluated){ C.justEvaluated = false; C.result = null; C.cur = 0; } else C.cur = C.cur < C.toks.length ? C.cur + 1 : 0; break;
-    case 'UP': case 'DOWN': {
-      if (!C.hist.length) break;
-      C.histIdx = clamp(C.histIdx + (a === 'UP' ? 1 : -1), 0, C.hist.length - 1);
-      const hh = C.hist[C.hist.length - 1 - C.histIdx];
-      C.toks = hh.toks.slice(); C.cur = C.toks.length; C.result = hh.result; C.resultRaw = hh.raw; C.justEvaluated = true;
+    case 'LEFT':
+      if (C.justEvaluated){ C.justEvaluated = false; C.result = null; C.cur = C.toks.length; }
+      else C.cur = C.cur > 0 ? C.cur-1 : C.toks.length;
       break;
+    case 'RIGHT':
+      if (C.justEvaluated){ C.justEvaluated = false; C.result = null; C.cur = 0; }
+      else C.cur = C.cur < C.toks.length ? C.cur+1 : 0;
+      break;
+    case 'UP': case 'DOWN': {
+      if (!C.hist.length || C.mode === 'table') break;
+      C.histIdx = clamp(C.histIdx+(a === 'UP' ? 1 : -1),0,C.hist.length-1);
+      const saved = C.hist[C.hist.length-1-C.histIdx];
+      Object.assign(C,{toks:saved.toks.slice(),cur:saved.toks.length,resultRaw:saved.raw,resultMeta:saved.meta,
+        showFrac:calcDefaultFraction(saved.meta),fractionOverride:null,justEvaluated:true,showEng:false,engShift:0,
+        polMsg:saved.polMsg,stoMsg:null});
+      calcRefreshResult(); break;
     }
-    case 'MODE': C.menu = {type: 'mode'}; break;
-    case 'SETUP': C.menu = {type: 'setup'}; break;
-    case 'STO': C.menu = {type: 'sto'}; break;
-    case 'RCL': C.menu = {type: 'rcl'}; break;
-    case 'HYP': C.menu = {type: 'hyp'}; break;
+    case 'STO': case 'RCL': C.menu = {type:a.toLowerCase()}; break;
+    case 'HYP': C.menu = {type:'hyp'}; break;
     case '=': calcEvaluate(); break;
-    case 'SD':
+    case 'SD': case 'FRACSTYLE':
       if (!(C.justEvaluated && C.resultRaw != null)) calcEvaluate();
-      if (!C.error && C.resultRaw != null){ C.showFrac = !C.showFrac; C.showEng = false; C.engShift = 0; calcRefreshResult(); }
+      if (!C.error && C.justEvaluated && C.resultRaw != null){
+        if (a === 'SD') C.showFrac = !C.showFrac;
+        else {
+          C.fractionOverride = (C.fractionOverride || C.fractionStyle) === 'improper' ? 'mixed' : 'improper';
+          C.showFrac = true;
+        }
+        C.showEng = false; C.engShift = 0;
+        calcRefreshResult();
+      }
       break;
     case 'ENG': case 'ENGL':
       if (C.resultRaw != null && C.justEvaluated){
@@ -12886,77 +13265,67 @@ function calcPress(act, shiftAct, alphaAct){
         C.showEng = true; calcRefreshResult();
       }
       break;
-    case 'M+': case 'M-': {
-      let v = C.resultRaw;
-      if (!C.justEvaluated){ calcEvaluate(); v = C.resultRaw; }
-      if (v != null && !C.error){ C.vars.M += a === 'M+' ? v : -v; }
+    case 'M+': case 'M-':
+      if (!C.justEvaluated) calcEvaluate();
+      if (C.justEvaluated && C.resultRaw != null && !C.error) C.vars.M += a === 'M+' ? C.resultRaw : -C.resultRaw;
       break;
-    }
     case 'DRG': break;
-    default: {
-      // após "=", operadores continuam com Ans; números começam conta nova
-      if (C.justEvaluated){
-        const cont = ['+', '-', '*', '/', 'sq', 'cube', 'inv', '!', '^(', 'xroot(', 'frac', '%', 'P', 'C'].includes(a);
-        C.justEvaluated = false; C.result = null; C.engShift = 0; C.showEng = false;
-        C.toks = cont ? ['Ans'] : []; C.cur = C.toks.length;
-      }
-      calcInsert(a);
-    }
+    default:
+      calcStartNextExpression(['+','-','*','/','sq','cube','inv','!','^(','xroot(','frac','%','P','C'].includes(a));
+      if (a === 'frac') calcInsertFraction();
+      else calcInsert(a);
   }
-  void wasShift;
   calcRender();
 }
 function calcMenuKey(a){
-  const C = CALC, m = C.menu;
-  const digit = /^[0-9]$/.test(a) ? +a : null;
-  if (a === 'AC'){ C.menu = null; return; }
-  if (m.type === 'mode'){ if (digit === 1) C.menu = null; return; }
-  if (m.type === 'hyp'){
-    const map = {'sin(': 'sinh(', 'cos(': 'cosh(', 'tan(': 'tanh(', 'asin(': 'asinh(', 'acos(': 'acosh(', 'atan(': 'atanh('};
-    C.menu = null;
-    if (digit >= 1 && digit <= 6){ calcInsert(['sinh(', 'cosh(', 'tanh(', 'asinh(', 'acosh(', 'atanh('][digit - 1]); return; }
-    if (map[a]){ if (C.justEvaluated){ C.toks = []; C.cur = 0; C.justEvaluated = false; C.result = null; } calcInsert(map[a]); }
+  const C = CALC, m = C.menu, digit = /^\d$/.test(a) ? +a : null;
+  if (a === 'AC'){
+    if (C.mode === 'stat' && !C.stat) calcSetMode('comp');
+    else C.menu = null;
     return;
   }
-  if (m.type === 'setup'){
-    if (m.sub){
-      if (m.sub === 'fix' && digit != null){ C.disp = {mode: 'fix', n: digit}; C.menu = null; }
-      else if (m.sub === 'sci' && digit != null){ C.disp = {mode: 'sci', n: digit === 0 ? 10 : digit}; C.menu = null; }
-      else if (m.sub === 'norm' && (digit === 1 || digit === 2)){ C.disp = {mode: 'norm', n: digit}; C.menu = null; }
-      calcRefreshResult();
-      return;
+  if (m.type === 'mode'){
+    if (digit >= 1 && digit <= 3) calcSetMode(['comp','stat','table'][digit-1]);
+    return;
+  }
+  if (m.type === 'setup'){ calcSetupKey(a,digit); return; }
+  if (m.type === 'stat' || m.type.startsWith('stat-')){ if (digit) calcStatMenuKey(m.type,digit,m); return; }
+  if (m.type === 'clr'){
+    if (!m.choice && digit >= 1 && digit <= 3) m.choice = digit;
+    else if (m.choice && a === '='){
+      if (m.choice !== 1) calcResetMemory();
+      if (m.choice !== 2) calcResetSetup();
+      else { C.menu = null; calcResetEntry(true); }
     }
-    if (digit === 1){ C.mathIO = true; C.menu = null; }
-    else if (digit === 2){ C.mathIO = false; C.menu = null; }
-    else if (digit === 3){ C.angle = 'D'; C.menu = null; }
-    else if (digit === 4){ C.angle = 'R'; C.menu = null; }
-    else if (digit === 5){ C.angle = 'G'; C.menu = null; }
-    else if (digit === 6) m.sub = 'fix';
-    else if (digit === 7) m.sub = 'sci';
-    else if (digit === 8) m.sub = 'norm';
-    calcRefreshResult();
+    return;
+  }
+  if (m.type === 'hyp'){
+    const map = {'sin(':'sinh(','cos(':'cosh(','tan(':'tanh(','asin(':'asinh(','acos(':'acosh(','atan(':'atanh('};
+    C.menu = null;
+    const func = digit >= 1 && digit <= 6 ?
+      ['sinh(','cosh(','tanh(','asinh(','acosh(','atanh('][digit-1] : map[a];
+    if (func){ calcStartNextExpression(false); calcInsert(func); }
     return;
   }
   if (m.type === 'sto' || m.type === 'rcl'){
-    const v = /^v[A-FXYM]$/.test(a) ? a.slice(1) : ({neg: 'A', deg: 'B', HYP: 'C', 'sin(': 'D', 'cos(': 'E', 'tan(': 'F', ')': 'X', SD: 'Y', 'M+': 'M'}[a]);
+    const v = /^v[A-FXYM]$/.test(a) ? a.slice(1) :
+      ({neg:'A',deg:'B',HYP:'C','sin(':'D','cos(':'E','tan(':'F',')':'X',SD:'Y','M+':'M'}[a]);
     if (!v || !(v in C.vars)) return;
     C.menu = null;
     if (m.type === 'sto'){
-      let val = C.resultRaw;
-      if (!C.justEvaluated || val == null){ calcEvaluate(); val = C.resultRaw; }
-      if (val != null && !C.error){ C.vars[v] = val; C.stoMsg = v; }
+      if (!C.justEvaluated) calcEvaluate();
+      if (C.justEvaluated && C.resultRaw != null && !C.error){ C.vars[v] = C.resultRaw; C.stoMsg = v; }
     } else {
-      C.toks = ['v' + v]; C.cur = 1; calcEvaluate();
+      calcResetEntry(); calcInsert('v'+v); calcEvaluate();
     }
   }
 }
-
 /* ---------- avaliação ---------- */
 function factorial(n){
   if (n < 0 || !Number.isInteger(n) || n > 69) throw new Error('math');
   let r = 1; for (let i = 2; i <= n; i++) r *= i; return r;
 }
-function calcParse(toks){
+function calcParse(toks,{x:tableX,sideEffects = true} = {}){
   let i = 0;
   const C = CALC;
   const peek = () => toks[i];
@@ -12964,7 +13333,7 @@ function calcParse(toks){
     if (t == null) return false;
     if (/^[0-9.]$/.test(t) || t === '(' || t === 'E') return true;
     if (/\($/.test(t)) return t !== '^(' && t !== 'xroot(';
-    return ['pi', 'e', 'Ans', 'Ran#'].includes(t) || /^v[A-FXYM]$/.test(t);
+    return ['pi','e','Ans','Ran#'].includes(t) || /^v[A-FXYM]$/.test(t) || t.startsWith('stat:');
   };
   const toRad = x => C.angle === 'D' ? x * Math.PI / 180 : C.angle === 'G' ? x * Math.PI / 200 : x;
   const fromRad = x => C.angle === 'D' ? x * 180 / Math.PI : C.angle === 'G' ? x * 200 / Math.PI : x;
@@ -13003,13 +13372,15 @@ function calcParse(toks){
     if (t === 'e'){ i++; transcendental = true; return Math.E; }
     if (t === 'Ans'){ i++; return C.ans; }
     if (t === 'Ran#'){ i++; transcendental = true; return Math.round(Math.random() * 1000) / 1000; }
-    if (/^v[A-FXYM]$/.test(t)){ i++; return C.vars[t[1]]; }
+    if (/^v[A-FXYM]$/.test(t)){ i++; return t === 'vX' && tableX !== undefined ? tableX : C.vars[t[1]]; }
+    if (t.startsWith('stat:')){ i++; return calcStatValue(t.slice(5)); }
     if (/\($/.test(t)){
       i++;
       const A = args();
       const x = A[0];
-      transcendental = transcendental || !['abs(', 'Rnd('].includes(t);
+      transcendental = transcendental || !['abs(', 'Rnd(', 'frac('].includes(t);
       switch (t){
+        case 'frac(': if (A.length !== 2) err(); if (A[1] === 0) throw new Error('math'); return x/A[1];
         case 'sqrt(': if (x < 0) throw new Error('math'); return Math.sqrt(x);
         case 'cbrt(': return Math.cbrt(x);
         case 'log(': if (A.length === 2){ if (x <= 0 || A[1] <= 0 || x === 1) throw new Error('math'); return Math.log(A[1]) / Math.log(x); }
@@ -13028,8 +13399,18 @@ function calcParse(toks){
         case 'atanh(': if (Math.abs(x) >= 1) throw new Error('math'); return Math.atanh(x);
         case 'abs(': return Math.abs(x);
         case 'Rnd(': return parseFloat(formatCalc(x, true));
-        case 'Pol(': { if (A.length !== 2) err(); const r = Math.hypot(A[0], A[1]); C.vars.X = r; C.vars.Y = fromRad(Math.atan2(A[1], A[0])); C.polMsg = {r, t: C.vars.Y, kind: 'Pol'}; return r; }
-        case 'Rec(': { if (A.length !== 2) err(); const xx = A[0] * Math.cos(toRad(A[1])), yy = A[0] * Math.sin(toRad(A[1])); C.vars.X = xx; C.vars.Y = yy; C.polMsg = {r: xx, t: yy, kind: 'Rec'}; return xx; }
+        case 'Pol(': {
+          if (A.length !== 2) err();
+          const r = Math.hypot(A[0],A[1]), theta = fromRad(Math.atan2(A[1],A[0]));
+          if (sideEffects){ C.vars.X = r; C.vars.Y = theta; C.polMsg = {r,t:theta,kind:'Pol'}; }
+          return r;
+        }
+        case 'Rec(': {
+          if (A.length !== 2) err();
+          const xx = A[0]*Math.cos(toRad(A[1])), yy = A[0]*Math.sin(toRad(A[1]));
+          if (sideEffects){ C.vars.X = xx; C.vars.Y = yy; C.polMsg = {r:xx,t:yy,kind:'Rec'}; }
+          return xx;
+        }
       }
       err();
     }
@@ -13045,6 +13426,7 @@ function calcParse(toks){
       else if (t === 'inv'){ i++; if (v === 0) throw new Error('math'); v = 1 / v; }
       else if (t === '!'){ i++; v = factorial(v); }
       else if (t === '%'){ i++; v = v / 100; }
+      else if (t?.startsWith('estimate:')){ i++; v = calcStatValue(t.slice(9),v); }
       else if (t === 'deg'){
         i++; degParts = (degParts || 0) + 1;
         // a°b°c° → a + b/60 + c/3600
@@ -13080,6 +13462,7 @@ function calcParse(toks){
       if (t === 'sq'){ i++; v = v * v; } else if (t === 'cube'){ i++; v = v * v * v; }
       else if (t === 'inv'){ i++; if (v === 0) throw new Error('math'); v = 1 / v; }
       else if (t === '!'){ i++; v = factorial(v); } else if (t === '%'){ i++; v /= 100; }
+      else if (t?.startsWith('estimate:')){ i++; v = calcStatValue(t.slice(9),v); }
       else break;
     }
     return v;
@@ -13130,29 +13513,30 @@ function calcParse(toks){
   const v = expr();
   if (i < toks.length){ if (toks[i] === ')'){ i++; } if (i < toks.length) err(); }
   if (!isFinite(v) || Math.abs(v) >= 1e100) throw new Error('math');
-  return {v, transcendental, hasDecimal: toks.includes('.') || toks.includes('E')};
+  return {v,transcendental,hasDecimal:toks.includes('.') || toks.includes('E'),
+    hasFractionKey:toks.includes('frac') || toks.includes('frac(')};
+}
+function calcDefaultFraction(meta){
+  return Boolean(meta && !meta.transcendental && !meta.hasDecimal &&
+    (calcNaturalResult() || (CALC.io === 'linear' || CALC.mode === 'stat') && meta.hasFractionKey)) ||
+    Boolean(calcNaturalResult() && meta?.exact);
 }
 function calcEvaluate(){
   const C = CALC;
+  if (!C.toks.length) return;
   C.polMsg = null; C.stoMsg = null;
-  if (!C.toks.length){ if (C.justEvaluated) return; C.result = null; return; }
   try {
-    const r = calcParse(C.toks);
-    if (r.v == null) return;
-    C.ans = r.v;
-    C.resultRaw = r.v;
-    C.resultMeta = r;
-    C.showFrac = C.mathIO && !r.transcendental && !r.hasDecimal;
-    C.engShift = 0; C.showEng = false;
+    const result = calcParse(C.toks);
+    result.exact = CalculatorTools.exactCalculatorResult(C.toks);
+    C.ans = result.v; C.resultRaw = result.v; C.resultMeta = result;
+    C.showFrac = calcDefaultFraction(result);
+    C.fractionOverride = null; C.engShift = 0; C.showEng = false;
     C.justEvaluated = true;
-    C.hist.push({toks: C.toks.slice(), raw: r.v});
+    C.hist.push({toks:C.toks.slice(),raw:result.v,meta:result,polMsg:C.polMsg});
     if (C.hist.length > 30) C.hist.shift();
     C.histIdx = -1;
     calcRefreshResult();
-  } catch (e){
-    C.error = e.message === 'math' ? 'Math ERROR' : 'Syntax ERROR';
-    C.errPos = e.pos;
-  }
+  } catch (error){ C.justEvaluated = false; calcError(error); }
 }
 function calcRefreshResult(){
   const C = CALC;
@@ -13188,12 +13572,12 @@ function formatCalc(x, plain){
     const ex = C.engShift > 0 ? std - 3 * (C.engShift - 1) : std - 3 * C.engShift;
     const m = x / Math.pow(10, ex);
     const ms = trimZeros(parseFloat(m.toPrecision(10)).toString());
-    return plain ? ms + 'e' + ex : `${ms}<span class="x10">×10<sup>${ex}</sup></span>`;
+    return plain ? ms + 'e' + ex : calcDisplayedDecimal(ms).replace('-','−')+'<span class="x10">×10<sup>'+String(ex).replace('-','−')+'</sup></span>';
   }
   let mant, ex = null;
   if (d.mode === 'sci'){ [mant, ex] = sciParts(x, d.n); }
   else if (d.mode === 'fix'){
-    if (Math.abs(x) >= 1e10 || (x !== 0 && Math.abs(x) < Math.pow(10, -d.n) / 2 && false)){ [mant, ex] = sciParts(x, 10); mant = trimZeros(mant); }
+    if (Math.abs(x) >= 1e10){ [mant, ex] = sciParts(x, 10); mant = trimZeros(mant); }
     else mant = x.toFixed(d.n);
   } else {
     const lo = d.n === 1 ? 0.01 : 1e-9;
@@ -13201,22 +13585,51 @@ function formatCalc(x, plain){
     else { mant = trimZeros(parseFloat(x.toPrecision(10)).toFixed(Math.max(0, 9 - Math.floor(Math.log10(Math.abs(x) || 1))))); if (mant === '-0') mant = '0'; }
   }
   if (plain) return ex == null ? mant : mant + 'e' + ex;
-  return ex == null ? mant.replace('-', '−') : `${mant.replace('-', '−')}<span class="x10">×10<sup>${String(ex).replace('-', '−')}</sup></span>`;
+  const localized = calcDisplayedDecimal(mant).replace('-','−');
+  return ex == null ? localized : localized+'<span class="x10">×10<sup>'+String(ex).replace('-','−')+'</sup></span>';
 }
 function calcDisplayFraction(x){
   if (!CALC.showFrac || CALC.showEng) return null;
   const f = toFraction(x);
   return f && (String(Math.abs(f[0])) + String(f[1])).length + 1 <= 10 ? f : null;
 }
+function calcFractionParts([n,d]){
+  const sign = n < 0 ? '−' : '';
+  const mixed = (CALC.fractionOverride || CALC.fractionStyle) === 'mixed';
+  const whole = mixed ? Math.floor(Math.abs(n)/d) : 0;
+  return {sign,whole,numerator:Math.abs(n)-whole*d,denominator:d};
+}
+function calcVisibleExact(){
+  return calcNaturalResult() && CALC.showFrac && !CALC.showEng ? CALC.resultMeta?.exact : null;
+}
 function resultHTML(x){
   const C = CALC;
-  if (C.polMsg){ const p = C.polMsg; return p.kind === 'Pol' ? `r=${formatCalc(p.r)}, θ=${formatCalc(p.t)}` : `X=${formatCalc(p.r)}, Y=${formatCalc(p.t)}`; }
-  const f = calcDisplayFraction(x);
-  if (!f) return formatCalc(x);
-  const [n,d] = f;
-  return `${n < 0 ? '−' : ''}<span class="frac"><span>${Math.abs(n)}</span><span>${d}</span></span>`;
+  if (C.polMsg){
+    const {kind,r,t} = C.polMsg, labels = kind === 'Pol' ? ['r','θ'] : ['X','Y'];
+    const separator = C.decimal === 'comma' ? '; ' : ', ';
+    return labels[0]+'='+formatCalc(r)+separator+labels[1]+'='+formatCalc(t);
+  }
+  const exact = calcVisibleExact();
+  if (exact){
+    const numerator = exact.radicand == null ? exact.numerator : exact.prefix+
+      '<span class="calc-in-radical"><span class="calc-in-radical-sign">√</span><span class="calc-in-radicand">'+exact.radicand+'</span></span>';
+    return '<span class="calc-exact">'+exact.sign+(exact.denominator === 1 ? numerator :
+      '<span class="frac"><span>'+numerator+'</span><span>'+exact.denominator+'</span></span>')+'</span>';
+  }
+  const fraction = calcDisplayFraction(x);
+  if (!fraction) return formatCalc(x);
+  const {sign,whole,numerator,denominator} = calcFractionParts(fraction);
+  if (!calcNaturalResult()) return sign+(whole ? whole+'⌟' : '')+numerator+'⌟'+denominator;
+  return sign+(whole ? '<span class="calc-mixed-whole">'+whole+'</span>' : '')+
+    '<span class="frac"><span>'+numerator+'</span><span>'+denominator+'</span></span>';
 }
 function exprHTML(toks, cur, showCaret){
+  const delimiters = new Map();
+  if (toks.includes('frac(')) for (const {open,separator,close} of CalculatorTools.calculatorFractionRanges(toks)){
+    delimiters.set(open,'((');
+    if (separator >= 0) delimiters.set(separator,')⌟(');
+    if (close >= 0) delimiters.set(close,'))');
+  }
   let out = '', exponent = null;
   for (let k = 0; k <= toks.length; k++){
     if (showCaret && k === cur) out += '<span class="caret"></span>';
@@ -13230,54 +13643,171 @@ function exprHTML(toks, cur, showCaret){
       continue;
     }
     exponent = null;
-    let d = TOKDISP[t] ?? (/^v[A-FXYM]$/.test(t) ? t[1] : t);
+    const statLabel = t === 'estimate:predictX' && CALC.stat?.model !== 'quadratic' ? 'x̂' :
+      CALC_STAT_LABELS[t.replace(/^(?:stat:|estimate:)/,'')];
+    const d = delimiters.get(k) ?? TOKDISP[t] ?? statLabel ?? (/^v[A-FXYM]$/.test(t) ? t[1] : t);
     out += d.replace(/&/g, '&amp;').replace(/</g, '&lt;');
   }
   return out;
 }
-function calcRender(){
-  if (!CALC.built) return;
+function calcLCDPress(action){
+  $('#calcPanel').focus({preventScroll:true});
+  calcPress(action);
+}
+function calcMenuScreen(menu,ex){
+  let title = menu.type.toUpperCase(), items = [], hint = '';
+  if (menu.type === 'mode') items = ['COMP','STAT','TABLE'];
+  if (menu.type === 'setup'){
+    title = 'SETUP '+(menu.page ? '2/2' : '1/2');
+    if (!menu.sub){
+      items = menu.page ? ['ab/c','d/c','STAT','Disp','Contrast'] : ['MthIO','LineIO','Deg','Rad','Gra','Fix','Sci','Norm'];
+      hint = menu.page ? '▲' : '▼';
+    } else {
+      title = {io:'MthIO',frequency:'STAT FREQ',decimal:'Disp',fix:'Fix',sci:'Sci',norm:'Norm',contrast:'Contrast'}[menu.sub];
+      if (menu.sub === 'contrast'){
+        hint = calcT('◀ Lighter · Darker ▶ · AC to close','◀ Mais claro · Mais escuro ▶ · AC para fechar');
+        items = [['LEFT','◀',calcT('Lighter','Mais claro')],['RIGHT','▶',calcT('Darker','Mais escuro')],
+          ['AC','AC',calcT('Close contrast','Fechar contraste')]];
+      } else if (menu.sub === 'fix' || menu.sub === 'sci'){
+        items = Array.from({length:10},(_,i) => [String(i),digitLabel(i,menu.sub)]);
+      } else items = {io:['MathO','LineO'],frequency:['On','Off'],decimal:['Dot','Comma'],norm:['Norm 1','Norm 2']}[menu.sub];
+    }
+  } else if (menu.type === 'stat' || menu.type.startsWith('stat-')){
+    title = {stat:'STAT','stat-type':'STAT · Type','stat-edit':'STAT · Edit','stat-sum':'STAT · Sum',
+      'stat-var':'STAT · Var','stat-reg':'STAT · Reg','stat-minmax':'STAT · MinMax'}[menu.type];
+    items = calcStatMenuItems(menu.type);
+    if (['stat-sum','stat-var','stat-reg','stat-minmax'].includes(menu.type)) items = items.map(([,label]) => label);
+  } else if (menu.type === 'hyp') items = ['sinh','cosh','tanh','sinh⁻¹','cosh⁻¹','tanh⁻¹'];
+  else if (menu.type === 'clr'){
+    items = menu.choice ? [['=',calcT('Yes','Sim')],['AC',calcT('Cancel','Cancelar')]] : ['Setup','Memory','All'];
+    if (menu.choice) title += ' · '+['Setup','Memory','All'][menu.choice-1]+'?';
+  } else if (menu.type === 'sto' || menu.type === 'rcl') hint = calcT('Select a variable','Selecione uma variável');
+  const list = h('div',{class:'calc-menu-list',role:'group','aria-label':title},items.map((item,index) => {
+    const [action,label,accessibleLabel] = Array.isArray(item) ? item : [String(index+1),item];
+    const number = /^\d$/.test(action);
+    return h('button',{type:'button',class:'calc-menu-item','data-calc-action':action,'aria-label':accessibleLabel,
+      onclick:() => calcLCDPress(action)},
+      number && h('kbd',{},action),label);
+  }));
+  ex.replaceChildren(h('div',{class:'menu-txt'},h('div',{class:'calc-menu-title'},title),list,
+    hint && h('div',{class:'calc-menu-page'},hint)));
+}
+function digitLabel(digit,sub){
+  if (sub === 'sci' && digit === 0) return calcT('10 digits','10 dígitos');
+  return sub === 'sci' ? calcT('digits','dígitos') : calcT('decimals','decimais');
+}
+function calcDisplayedDecimal(s){
+  return CALC.decimal === 'comma' ? String(s).replace('.',',') : String(s);
+}
+function calcGrid(title,headers,rows,current,opts = {}){
+  const header = h('thead',{},h('tr',{},h('th',{scope:'col'},'#'),headers.map(label => h('th',{scope:'col'},label))));
+  const body = h('tbody',{},rows.map((values,i) => h('tr',{},h('th',{scope:'row'},i+1),values.map((value,j) => {
+    const html = value === undefined ? '' : value === null ? 'Error' : formatCalc(value);
+    const cell = h('td',{class:current.row === i && current.col === j ? 'current' : ''});
+    if (opts.choose) cell.append(h('button',{type:'button',html:html || ' ','aria-label':headers[j]+' '+(i+1),
+      onclick:() => opts.choose(i,j)}));
+    else cell.innerHTML = html;
+    return cell;
+  }))));
+  const view = h('div',{class:'calc-data-scroll'},h('table',{class:'calc-data-table','aria-label':title},header,body));
+  const node = h('div',{},h('div',{class:'calc-data-title'},title),view);
+  return {node,updateScroll:() => {
+    const row = body.children[current.row];
+    if (!row) return;
+    view.scrollTop = Math.max(0,row.offsetTop-header.offsetHeight-row.offsetHeight*2);
+  }};
+}
+function calcWorkScreen(ex){
   const C = CALC;
-  const lcd = $('#lcd');
-  lcd.classList.toggle('off', !C.on);
-  const ind = [];
-  if (C.shift) ind.push('<b class="is">S</b>'); if (C.alpha) ind.push('<b class="ia">A</b>');
-  if (C.vars.M !== 0) ind.push('M');
-  if (C.menu && C.menu.type === 'sto') ind.push('STO'); if (C.menu && C.menu.type === 'rcl') ind.push('RCL');
-  ind.push(C.angle === 'D' ? 'D' : C.angle === 'R' ? 'R' : 'G');
-  if (C.disp.mode === 'fix') ind.push('FIX'); if (C.disp.mode === 'sci') ind.push('SCI');
-  if (C.mathIO) ind.push('Math▲');
-  $('#lind').innerHTML = ind.map(x => `<span>${x}</span>`).join('');
-  const ex = $('#lexpr'), rs = $('#lres');
-  if (!C.on){ ex.innerHTML = ''; rs.innerHTML = ''; return; }
-  if (C.error){ ex.innerHTML = `<span class="err">${C.error}</span>`; rs.innerHTML = ttHtml('<small>[AC] : Cancelar&nbsp;&nbsp;[◀][▶] : Ir ao erro</small>'); return; }
-  if (C.menu){
-    const m = C.menu;
-    let html = '';
-    if (m.type === 'mode') html = '1:COMP&nbsp;&nbsp; <small>(única do modo)</small>';
-    else if (m.type === 'hyp') html = '1:sinh 2:cosh 3:tanh<br>4:sinh⁻¹ 5:cosh⁻¹ 6:tanh⁻¹';
-    else if (m.type === 'setup'){
-      if (m.sub === 'fix') html = 'Fix 0~9?'; else if (m.sub === 'sci') html = 'Sci 0~9?'; else if (m.sub === 'norm') html = 'Norm 1~2?';
-      else html = '1:MthIO 2:LineIO<br>3:Deg 4:Rad 5:Gra<br>6:Fix 7:Sci 8:Norm';
-    } else if (m.type === 'sto') html = 'STO → <small>ALPHA + variável</small>';
-    else if (m.type === 'rcl') html = 'RCL → <small>variável</small>';
-    ex.innerHTML = `<span class="menu-txt">${ttHtml(html)}</span>`; rs.innerHTML = ''; return;
+  if (C.mode === 'stat' && C.stat?.screen === 'editor'){
+    const s = C.stat, columns = calcStatColumns(), names = columns.map(k => k === 'frequency' ? 'FREQ' : k.toUpperCase());
+    const size = Math.min(s.rows.length+1,calcStatLimit());
+    const rows = Array.from({length:size},(_,i) => columns.map(k => s.rows[i]?.[k] ??
+      (k === 'frequency' && s.rows[i]?.x != null ? 1 : undefined)));
+    const title = 'STAT · '+CALC_STAT_TYPES.find(([id]) => id === s.model)[1];
+    const grid = calcGrid(title,names,rows,s,{choose:(row,col) => {
+      s.row = row; s.col = col;
+      calcResetEntry(); $('#calcPanel').focus({preventScroll:true}); calcRender();
+    }});
+    const entry = h('div',{class:'calc-data-entry',html:names[s.col]+(s.row+1)+' = '+exprHTML(C.toks,C.cur,true)});
+    ex.replaceChildren(grid.node,entry);
+    grid.updateScroll();
+    return true;
   }
-  ex.innerHTML = exprHTML(C.toks, C.cur, !C.justEvaluated);
-  ex.scrollLeft = ex.scrollWidth;
-  if (C.stoMsg){ rs.innerHTML = `${C.stoMsg} = ${formatCalc(C.vars[C.stoMsg])}`; return; }
-  rs.innerHTML = C.justEvaluated && C.result != null ? C.result : '';
-  const kb = $$('#calcPanel .ckey.shift .kb')[0]; if (kb) kb.classList.toggle('lit', C.shift);
-  const ka = $$('#calcPanel .ckey.alpha .kb')[0]; if (ka) ka.classList.toggle('lit', C.alpha);
+  if (C.mode !== 'table' || !C.table) return false;
+  const t = C.table;
+  if (t.screen === 'result'){
+    const grid = calcGrid('TABLE',['X','f(X)'],t.rows.map(row => [row.x,row.value]),t);
+    ex.replaceChildren(grid.node);
+    grid.updateScroll();
+    return true;
+  }
+  const label = {expression:'f(X) =',start:calcT('Start','Início'),end:calcT('End','Fim'),step:calcT('Step','Passo')}[t.screen];
+  const reminder = !C.toks.length && t.screen !== 'expression' ?
+    '<span class="calc-default">'+formatCalc(t[t.screen])+'</span>' : '';
+  ex.innerHTML = '<span class="calc-step-label">'+label+'</span>'+reminder+calcExpressionDisplay(C.toks,C.cur,true);
+  return true;
+}
+function calcExpressionDisplay(tokens,cur,caret){
+  return calcNaturalInput() ? CalculatorTools.naturalCalculatorExpression(tokens,caret ? cur : -1,
+    (fragment,cursor) => exprHTML(fragment,cursor,cursor >= 0)) : exprHTML(tokens,cur,caret);
+}
+function calcCanSend(){
+  return CALC.mode === 'comp' || CALC.mode === 'stat' && CALC.stat?.screen === 'calc';
+}
+function calcRender(){
+  const C = CALC;
+  if (!C.built) return;
+  const lcd = $('#lcd'), ex = $('#lexpr'), rs = $('#lres');
+  lcd.style.filter = 'contrast('+(1+.10*C.contrast)+')';
+  lcd.classList.toggle('off',!C.on);
+  const workspace = C.mode === 'table' || C.stat?.screen === 'editor';
+  const natural = calcNaturalInput() && !C.menu && !(C.table?.screen === 'result') &&
+    C.toks.some(t => ['frac(','frac','sqrt(','cbrt(','^('].includes(t));
+  lcd.classList.toggle('calc-expanded',Boolean(C.menu || workspace || natural || C.error));
+  ex.classList.toggle('calc-natural',natural && !C.error);
+  $('#calcPanel .ckey.shift .kb').classList.toggle('lit',C.shift);
+  $('#calcPanel .ckey.alpha .kb').classList.toggle('lit',C.alpha);
+  $('#calcToBoard').disabled = !C.on || Boolean(C.menu || C.error) || !calcCanSend();
+  const ind = [];
+  if (C.shift) ind.push('<b class="is">S</b>');
+  if (C.alpha) ind.push('<b class="ia">A</b>');
+  if (C.vars.M !== 0) ind.push('M');
+  if (['sto','rcl'].includes(C.menu?.type)) ind.push(C.menu.type.toUpperCase());
+  if (C.mode !== 'comp') ind.push(C.mode.toUpperCase());
+  ind.push(C.angle);
+  if (C.disp.mode === 'fix') ind.push('FIX');
+  if (C.disp.mode === 'sci') ind.push('SCI');
+  if (calcNaturalInput()) ind.push('Math▲');
+  $('#lind').innerHTML = ind.map(x => '<span>'+x+'</span>').join('');
+  rs.innerHTML = '';
+  if (!C.on){ ex.innerHTML = ''; return; }
+  if (C.menu){ calcMenuScreen(C.menu,ex); return; }
+  if (C.error){
+    ex.textContent = C.error;
+    rs.innerHTML = ttHtml('<small>[AC] : Cancelar&nbsp;&nbsp;[◀][▶] : Ir ao erro</small>');
+    return;
+  }
+  if (calcWorkScreen(ex)) return;
+  ex.innerHTML = calcExpressionDisplay(C.toks,C.cur,!C.justEvaluated);
+  const caret = ex.querySelector('.caret');
+  if (caret){
+    const offset = caret.getBoundingClientRect().left-ex.getBoundingClientRect().left+ex.scrollLeft;
+    if (offset < ex.scrollLeft || offset > ex.scrollLeft+ex.clientWidth-5) ex.scrollLeft = offset-10;
+  } else ex.scrollLeft = ex.scrollWidth;
+  if (C.stoMsg) rs.innerHTML = C.stoMsg+' = '+formatCalc(C.vars[C.stoMsg]);
+  else rs.innerHTML = C.justEvaluated && C.result != null ? C.result : '';
 }
 function calcToBoard(){
   const C = CALC;
-  if (!C.on || C.menu || C.error || !C.toks.length){ toast('Faça uma conta primeiro'); return; }
+  if (!C.on || C.menu || C.error || !C.toks.length || !calcCanSend()){ toast('Faça uma conta primeiro'); return; }
   if (!C.justEvaluated || C.resultRaw == null){ calcEvaluate(); calcRender(); }
   if (!C.justEvaluated || C.resultRaw == null || C.error){ toast('Faça uma conta primeiro'); return; }
   const fraction = calcDisplayFraction(C.resultRaw);
   const [mantissa,exponent] = formatCalc(C.resultRaw,true).split('e');
-  const value = fraction ? fraction.join('/').replace('-','−') :
+  const parts = fraction ? calcFractionParts(fraction) : null;
+  const exact = calcVisibleExact();
+  const value = exact ? exact.sign+exact.numerator+(exact.denominator === 1 ? '' : '/'+exact.denominator) : parts ? parts.sign+(parts.whole ? parts.whole+' ' : '')+parts.numerator+'/'+parts.denominator :
     (decSep(mantissa)+(exponent == null ? '' : ' × 10'+toSup(exponent))).replace('-','−');
   const tokens = C.toks.map(t => t === 'neg' ? '-' : t).join('');
   const literal = /^[+-]?(?:(?:\d+(?:\.\d*)?|\.\d+)(?:E[+-]?\d+)?|E[+-]?\d+)$/.test(tokens);
@@ -13285,7 +13815,7 @@ function calcToBoard(){
   if (!literal){
     const tmp = document.createElement('div');
     tmp.innerHTML = exprHTML(C.toks,-1,false).replace(/<sup>([^<]*)<\/sup>/g,(_,part) => toSup(part.replace('−','-')));
-    text = tmp.textContent+' = '+value;
+    if (tmp.textContent !== value) text = tmp.textContent+' = '+value;
   }
   const T = S.settings.tools.text;
   const [cx,cy] = centerWorld();

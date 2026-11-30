@@ -16,6 +16,12 @@ const sections = [
     globalName: 'ReactionBalanceSolver',
     marker: /(\/\* BEGIN GENERATED REACTION BALANCE \*\/)(\r?\n)[\s\S]*?(\/\* END GENERATED REACTION BALANCE \*\/)/,
   },
+  {
+    name: 'calculator tools',
+    source: new URL('../src/calculator-tools.mjs', import.meta.url),
+    globalName: 'CalculatorTools',
+    marker: /(\/\* BEGIN GENERATED CALCULATOR TOOLS \*\/)(\r?\n)[\s\S]*?(\/\* END GENERATED CALCULATOR TOOLS \*\/)/,
+  },
 ];
 
 const html = await readFile(index, 'utf8');

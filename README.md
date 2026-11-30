@@ -167,6 +167,14 @@ Add `roteiro pagina` immediately after a `cena` line to use English or Portugues
 
 **Open file…** loads a script and **Compile into new pages** inserts an editable rehearsal copy after the current page. **Save script** saves the text as a `.chemboard` file. Open [the Bohr–Rydberg source](examples/bohr-rydberg.chemboard) for a multi-scene example. To script shapes already on the board, select a shape before opening the editor.
 
+## Use the scientific calculator
+
+Press **C** to open the calculator. **MODE → 1** is COMP for ordinary calculations. **MODE → 2** opens STAT. Choose a calculation type, enter the values with **=**, and press **AC** to reach the calculation screen. Use **SHIFT → 1** for statistics commands such as mean, standard deviation, regression coefficients, and estimates.
+
+**MODE → 3** opens TABLE. Enter **f(X)**, using **ALPHA → )** for X. Press **=** to advance through **Start**, **End**, and **Step**. The table shows up to 30 values. Use **AC** to return to the function.
+
+Open **SHIFT → MODE** for SETUP. The first page covers MathO, LineO, and LineIO, angle units, and Fix, Sci, and Norm. Press **▼** for fraction style, the STAT frequency column, decimal mark, and contrast. **SHIFT → 9** opens the reset menu.
+
 ## Run locally
 
 Open [`index.html`](index.html) from a downloaded copy of the repository, or serve the checkout over HTTP:
@@ -187,7 +195,7 @@ Include the browser and version, the board or lecture page, and the exact action
 
 The app entry point is [`index.html`](index.html). The [example boards](examples/) can be used to check import, lecture navigation, and scripted playback. GitHub Pages serves the committed HTML from the root of `main`.
 
-The board JSON codec lives in [`src/board-file.mjs`](src/board-file.mjs), and the reaction coefficient solver lives in [`src/reaction-balance.mjs`](src/reaction-balance.mjs). Run `npm ci` and `npm run build` to refresh both embedded modules in `index.html`. Run `npm run check:offline` to check that the committed HTML matches the source. `npm test` checks JSON and coefficient balancing. `npm run test:browser` opens the HTML directly with networking disabled and uses Edge on Windows or Playwright Chromium elsewhere. For Chromium, run `npx playwright install chromium` once.
+The board JSON codec lives in [`src/board-file.mjs`](src/board-file.mjs), and the reaction coefficient solver lives in [`src/reaction-balance.mjs`](src/reaction-balance.mjs). The calculator tools are bundled from [`src/calculator-tools.mjs`](src/calculator-tools.mjs). Run `npm ci` and `npm run build` to refresh the embedded modules in `index.html`. Run `npm run check:offline` to check that the committed HTML matches the source. `npm test` checks JSON, coefficient balancing, and calculator calculations and rendering. `npm run test:browser` opens the HTML directly with networking disabled and uses Edge on Windows or Playwright Chromium elsewhere. For Chromium, run `npx playwright install chromium` once.
 
 The Pages check runs after each push to `main` and daily. It compares the public homepage, lesson downloads and media with the current branch, allowing time for deployment to propagate. [Pages verification runs](https://github.com/HenriqueCSJ/chemboard/actions/workflows/verify-pages.yml)
 
