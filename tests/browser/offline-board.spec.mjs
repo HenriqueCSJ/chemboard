@@ -913,9 +913,12 @@ function combustionFixture(expanded) {
   const objects = [];
   const add = (kind, x, y, key) => {
     const atoms = [], bonds = [];
+    // Compact drawings may intentionally use very different sizes for each species.
+    const largeBenzene = expanded === false && kind === 'benzene';
+    const scale = largeBenzene ? 1.5 : 1;
     const atom = (el, x0, y0) => {
       const id = key+'-a'+atoms.length;
-      atoms.push({t:'atom',id,el,x:x+x0,y:y+y0,q:0,e:[],fs:19});
+      atoms.push({t:'atom',id,el,x:x+scale*x0,y:y+scale*y0,q:0,e:[],fs:largeBenzene ? 28 : 19});
       return id;
     };
     const bond = (a,b,o=1) => bonds.push({t:'bond',id:key+'-b'+bonds.length,a,b,k:'cov',o});
@@ -940,7 +943,19 @@ function combustionFixture(expanded) {
     }
     objects.push(...atoms,...bonds);
   };
-  if (expanded) {
+  if (expanded === 'screenshot') {
+    // The user's compounds form four columns of different heights around a short arrow.
+    add('benzene',167,304,'r-benzene-0');
+    add('benzene',167,555,'r-benzene-1');
+    for (let i=0; i<15; i++) add('oxygen',386.5,85+55.7*i,'r-oxygen-'+i);
+    for (let i=0; i<12; i++) add('carbon dioxide',861.5,250+45*i,'p-co2-'+i);
+    for (let i=0; i<6; i++) add('water',1093.3,344+51.3*i,'p-water-'+i);
+  } else if (expanded === 'partial') {
+    add('benzene',240,350,'r-benzene');
+    for (let i=0; i<3; i++) add('oxygen',430,270+i*78,'r-oxygen-'+i);
+    for (let i=0; i<5; i++) add('carbon dioxide',750+(i%2)*118,270+Math.floor(i/2)*70,'p-co2-'+i);
+    for (let i=0; i<4; i++) add('water',985+(i%2)*102,310+Math.floor(i/2)*72,'p-water-'+i);
+  } else if (expanded) {
     for (let i=0; i<2; i++) add('benzene',260+i*155,130,'r-benzene-'+i);
     for (let i=0; i<15; i++) add('oxygen',190+(i%4)*112,245+Math.floor(i/4)*109,'r-oxygen-'+i);
     for (let i=0; i<12; i++) add('carbon dioxide',750+(i%4)*118,136+Math.floor(i/4)*109,'p-co2-'+i);
@@ -950,11 +965,12 @@ function combustionFixture(expanded) {
     add('oxygen',430,350,'r-oxygen');
     add('carbon dioxide',785,350,'p-co2');
     add('water',940,350,'p-water');
-    for (const [i,x,n] of [[0,153,'2'],[1,370,'15'],[2,700,'12'],[3,893,'6']])
-      objects.push({t:'text',id:'coef-'+i,x,y:335,s:n,fs:20,c:'p0',font:'sans'});
   }
-  objects.push({t:'shape',id:'reaction-arrow',s:'arrow',x1:560,x2:670,y1:350,y2:350,c:'p1',w:4,fill:'none'});
-  return manualFixture(objects);
+  const [x1,x2,y] = expanded === 'screenshot' ? [555,672,467] : [560,670,350];
+  objects.push({t:'shape',id:'reaction-arrow',s:'arrow',x1,x2,y1:y,y2:y,c:'p1',w:4,fill:'none'});
+  const fixture = manualFixture(objects);
+  if (expanded === 'screenshot') fixture.doc.pages[0].view = {s:.72,ox:60,oy:30};
+  return fixture;
 }
 
 function checkCombustionMapping(objects) {
@@ -998,11 +1014,8 @@ test('includes all selected rows and maps all 54 combustion atoms in staggered w
   await importBoard(page,fixture);
   await expect.poll(async () => (await docState(page)).pages[0].objects.length).toBe(fixture.doc.pages[0].objects.length);
   const panel = await openVisualSteps(page);
-  await page.mouse.click(615,350);
-  await expect(panel.getByText('Átomos selecionados', {exact:false})).toBeVisible();
-  await expect(panel.getByText('Átomos selecionados: 54 → 54', {exact:false})).toHaveCount(0);
   await page.keyboard.press('Control+a');
-  await expect(panel.getByText('Átomos selecionados: 54 → 54 · C₁₂H₁₂O₃₀ → C₁₂H₁₂O₃₀')).toBeVisible();
+  await expect(panel.getByText('54 → 54 · C₁₂H₁₂O₃₀ → C₁₂H₁₂O₃₀',{exact:false})).toBeVisible();
   await panel.getByRole('button',{name:'Transformar reação',exact:true}).click();
   const {reactants,products} = checkCombustionMapping((await docState(page)).pages[0].objects);
   await panel.getByRole('button',{name:'Ensaiar com PgDn / PgUp'}).click();
@@ -1021,33 +1034,109 @@ test('includes all selected rows and maps all 54 combustion atoms in staggered w
   await expect.poll(visibleIds,{timeout:10000}).toEqual(ids(reactants));
 });
 
-test('expands benzene-combustion coefficients from the dialog into a separate editable page', async ({ page }) => {
+async function expectCombustionCoefficients(dialog) {
+  await expect(dialog.getByRole('spinbutton')).toHaveCount(4);
+  for (const [name,count] of [['Reagentes C₆H₆','2'],['Reagentes O₂','15'],['Produtos CO₂','12'],['Produtos H₂O','6']])
+    await expect(dialog.getByRole('spinbutton',{name})).toHaveValue(count);
+  await expect(dialog.getByText('54 = 54 · C₁₂H₁₂O₃₀',{exact:false})).toBeVisible();
+}
+
+function moleculeCoordinates(objects, center) {
+  const bonds = objects.filter(o => o.t === 'bond');
+  const ids = new Set([center.id]);
+  for (const id of ids) {
+    for (const {a,b} of bonds) {
+      if (a === id) ids.add(b);
+      if (b === id) ids.add(a);
+    }
+  }
+  const atoms = objects.filter(o => o.t === 'atom' && ids.has(o.id));
+  const left = Math.min(...atoms.map(o => o.x)), top = Math.min(...atoms.map(o => o.y));
+  return atoms.map(({el,x,y,fs}) => [el,(x-left).toFixed(6),(y-top).toFixed(6),fs]).sort();
+}
+
+test('calculates compact combustion coefficients and preserves each species scale on the expanded page', async ({ page }) => {
   const fixture = combustionFixture(false);
   await importBoard(page,fixture);
   await expect.poll(async () => (await docState(page)).pages[0].objects.length).toBe(fixture.doc.pages[0].objects.length);
   const before = (await docState(page)).pages[0];
   const panel = await openVisualSteps(page);
   await page.mouse.click(615,350);
-  await expect(panel.getByText('Átomos selecionados: 14 → 6', {exact:false})).toBeVisible();
+  await expect(panel.getByText('14 → 6',{exact:false})).toBeVisible();
   await panel.getByRole('button',{name:'Transformar reação',exact:true}).click();
   const dialog = page.getByRole('dialog',{name:'Coeficientes da reação'});
   const create = dialog.getByRole('button',{name:'Criar página da reação'});
-  await expect(create).toBeDisabled();
-  for (const [name,count] of [['Reagentes C₆H₆','2'],['Reagentes O₂','15'],['Produtos CO₂','12'],['Produtos H₂O','6']])
-    await dialog.getByRole('spinbutton',{name,exact:true}).fill(count);
-  await expect(dialog.getByRole('status')).toHaveText('Átomos: 54 = 54 · C₁₂H₁₂O₃₀');
+  await expectCombustionCoefficients(dialog);
   await expect(create).toBeEnabled();
   await create.click();
   await expect(page.locator('#pgLabel')).toHaveText('2 / 2');
   const [original,expanded] = (await docState(page)).pages;
   expect(original).toEqual(before);
   expect(expanded.stops).toHaveLength(1);
-  checkCombustionMapping(expanded.objects);
+  const {reactants,products} = checkCombustionMapping(expanded.objects);
+  const benzene = original.objects.find(o => o.id === 'r-benzene-a0');
+  const co2 = original.objects.find(o => o.id === 'p-co2-a0');
+  expect(moleculeCoordinates(expanded.objects,reactants.find(o => o.el === 'C')))
+    .toEqual(moleculeCoordinates(original.objects,benzene));
+  expect(moleculeCoordinates(expanded.objects,products.find(o => o.el === 'C')))
+    .toEqual(moleculeCoordinates(original.objects,co2));
   await panel.getByRole('button',{name:'Ensaiar com PgDn / PgUp'}).click();
   await expect(page.locator('#stepBar .sblab')).toHaveText('0 / 1');
   await page.keyboard.press('Escape');
   const saved = await saveBoard(page);
   checkCombustionMapping(saved.doc.pages[1].objects);
+});
+
+test('groups detected duplicate species before calculating reaction coefficients', async ({ page }) => {
+  const fixture = combustionFixture('partial');
+  await importBoard(page,fixture);
+  await expect.poll(async () => (await docState(page)).pages[0].objects.length).toBe(fixture.doc.pages[0].objects.length);
+  const before = (await docState(page)).pages[0];
+  const panel = await openVisualSteps(page);
+  await page.mouse.click(615,350);
+  await expect(panel.getByText('18 → 27',{exact:false})).toBeVisible();
+  await panel.getByRole('button',{name:'Transformar reação',exact:true}).click();
+  const dialog = page.getByRole('dialog',{name:'Coeficientes da reação'});
+  await expectCombustionCoefficients(dialog);
+  await dialog.getByRole('button',{name:'Criar página da reação'}).click();
+  await expect(page.locator('#pgLabel')).toHaveText('2 / 2');
+  const [original,expanded] = (await docState(page)).pages;
+  expect(original).toEqual(before);
+  checkCombustionMapping(expanded.objects);
+});
+
+test('automatically includes all molecules in the photographed combustion layout from the arrow alone', async ({ page }) => {
+  const fixture = combustionFixture('screenshot');
+  await importBoard(page,fixture);
+  await expect.poll(async () => (await docState(page)).pages[0].objects.length).toBe(fixture.doc.pages[0].objects.length);
+  const panel = await openVisualSteps(page);
+  const {view:{s,ox,oy},objects} = (await docState(page)).pages[0];
+  const arrow = objects.find(o => o.id === 'reaction-arrow');
+  await page.mouse.click((arrow.x1+arrow.x2)/2*s+ox,arrow.y1*s+oy);
+  await expect(panel.getByText('54 → 54 · C₁₂H₁₂O₃₀ → C₁₂H₁₂O₃₀',{exact:false})).toBeVisible();
+  await expect(panel.getByText('2 C₆H₆ + 15 O₂ → 12 CO₂ + 6 H₂O',{exact:true})).toBeVisible();
+  await panel.getByRole('button',{name:'Transformar reação',exact:true}).click();
+  await expect(page.getByRole('dialog',{name:'Coeficientes da reação'})).toHaveCount(0);
+  await expect(page.locator('#pgLabel')).toHaveText('1 / 1');
+  checkCombustionMapping((await docState(page)).pages[0].objects);
+});
+
+test('keeps atom detection local when two reaction arrows share a page', async ({ page }) => {
+  const atom = (id,el,x,y) => ({id,t:'atom',el,x,y,q:0,e:[],fs:20});
+  const arrow = (id,y) => ({id,t:'shape',s:'arrow',x1:560,x2:670,y1:y,y2:y,c:'p1',w:4,fill:'none'});
+  const objects = [
+    atom('first-before','H',320,350), arrow('first-arrow',350), atom('first-after','H',810,350),
+    atom('second-before','N',320,475), arrow('second-arrow',475), atom('second-after','N',810,475),
+  ];
+  await importBoard(page,manualFixture(objects));
+  await expect.poll(async () => (await docState(page)).pages[0].objects.length).toBe(objects.length);
+  const panel = await openVisualSteps(page);
+  await page.mouse.click(615,350);
+  await expect(panel.getByText('1 → 1 · H → H',{exact:false})).toBeVisible();
+  await panel.getByRole('button',{name:'Transformar reação',exact:true}).click();
+  const authored = (await docState(page)).pages[0].objects;
+  expect(authored.find(o => o.id === 'first-after').mf).toBe('first-before');
+  expect(authored.slice(3)).toEqual(objects.slice(3));
 });
 
 test('includes off-axis reaction rows inside a frame containing one arrow', async ({ page }) => {
@@ -1059,7 +1148,7 @@ test('includes off-axis reaction rows inside a frame containing one arrow', asyn
   await expect.poll(async () => (await docState(page)).pages[0].objects.length).toBe(objects.length);
   const panel = await openVisualSteps(page);
   await page.mouse.click(615,350);
-  await expect(panel.getByText('Átomos selecionados: 54 → 54 · C₁₂H₁₂O₃₀ → C₁₂H₁₂O₃₀')).toBeVisible();
+  await expect(panel.getByText('54 → 54 · C₁₂H₁₂O₃₀ → C₁₂H₁₂O₃₀',{exact:false})).toBeVisible();
 });
 
 function snappingRect(id, x1, y1, x2, y2) {
@@ -1326,4 +1415,32 @@ test('quick align spaces a column and aligns its bottom edges', async ({ page })
   expect((await docState(page)).pages[0].objects).toEqual([
     {...top,y1:605,y2:655}, {...middle,y1:555,y2:655}, bottom
   ]);
+});
+
+test('keeps different molecular graphs with the same formula in separate coefficient rows', async ({ page }) => {
+  const fixture = combustionFixture(false);
+  const pg = fixture.doc.pages[0];
+  pg.objects = pg.objects.filter(o => !o.id.startsWith('r-benzene'));
+  const add = (id,y,elements,bonds) => {
+    const atoms = elements.map((el,i) => ({
+      t:'atom',id:id+'-a'+i,el,x:210+(i%3)*26,y:y+Math.floor(i/3)*19,q:0,e:[],fs:16
+    }));
+    pg.objects.push(...atoms,...bonds.map(([a,b],i) => ({
+      t:'bond',id:id+'-b'+i,a:atoms[a].id,b:atoms[b].id,k:'cov',o:1
+    })));
+  };
+  const atoms = ['C','C','O','H','H','H','H','H','H'];
+  add('ethanol',235,atoms,[[0,1],[1,2],[0,3],[0,4],[0,5],[1,6],[1,7],[2,8]]);
+  add('ether',415,atoms,[[0,2],[2,1],[0,3],[0,4],[0,5],[1,6],[1,7],[1,8]]);
+  await importBoard(page,fixture);
+  await expect.poll(async () => (await docState(page)).pages[0].objects.length).toBe(pg.objects.length);
+  const panel = await openVisualSteps(page);
+  await page.mouse.click(615,350);
+  await page.keyboard.press('Control+a');
+  await panel.getByRole('button',{name:'Transformar reação',exact:true}).click();
+
+  const dialog = page.getByRole('dialog',{name:'Coeficientes da reação'});
+  await expect(dialog.getByRole('spinbutton',{name:/Reagentes C₂H₆O/})).toHaveCount(2);
+  await expect(dialog.getByText('As estruturas não determinam uma única proporção.',{exact:false})).toBeVisible();
+  await expect(dialog.getByRole('button',{name:'Criar página da reação'})).toBeDisabled();
 });

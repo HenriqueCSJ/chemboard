@@ -4,7 +4,7 @@
   "scripts": {
     "build": "node scripts/build-offline.mjs",
     "check:offline": "node scripts/build-offline.mjs --check",
-    "test": "node --test tests/board-file.test.mjs",
+    "test": "node --test tests/board-file.test.mjs tests/reaction-balance.test.mjs",
     "test:browser": "playwright test"
   },
   "devDependencies": {
