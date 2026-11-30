@@ -22824,7 +22824,7 @@ function interactionPhase(o,t = now()){
   return (config.phase+Math.max(0,t-INTERACTION_CLOCKS.get(o.interaction))/INTERACTION_CYCLE)%1;
 }
 function drawInteractionParticle(c,x,y,displacement,colors){
-  const {fg,negative,positive} = colors, radius = 68;
+  const {fg,cloud,negative,depleted,positive} = colors, radius = 68;
   const motion = Math.tanh(displacement*1.6), magnitude = Math.abs(motion);
   const center = x+34*motion;
   const rx = radius*(1+.24*magnitude), ry = radius*(.84-.15*magnitude);
@@ -22837,7 +22837,7 @@ function drawInteractionParticle(c,x,y,displacement,colors){
     c.setLineDash([]);
   }
 
-  // Keep the positive core fixed. Both the contour and the negative-density wash move.
+  // Keep the positive core fixed while the cloud contour and its density peak move.
   c.beginPath();
   for (let i=0;i<=72;i++){
     const angle = i*TAU/72, cos = Math.cos(angle);
@@ -22847,11 +22847,21 @@ function drawInteractionParticle(c,x,y,displacement,colors){
   }
   c.closePath();
   const gradient = c.createRadialGradient(center,y,3,center,y,rx*1.18);
-  gradient.addColorStop(0,withAlpha(negative,.43+.23*magnitude));
-  gradient.addColorStop(.62,withAlpha(negative,.19));
-  gradient.addColorStop(1,withAlpha(negative,.06));
+  gradient.addColorStop(0,withAlpha(cloud,.43+.15*magnitude));
+  gradient.addColorStop(.62,withAlpha(cloud,.19));
+  gradient.addColorStop(1,withAlpha(cloud,.06));
   c.fillStyle = gradient; c.fill();
-  c.strokeStyle = withAlpha(negative,.89); c.lineWidth = 2; c.stroke();
+
+  // Tint each side relative to the fixed core. The tint fades as the dipole crosses zero.
+  if (magnitude > 0){
+    const tint = c.createLinearGradient(x-radius*.64,y,x+radius*.64,y);
+    const strength = .88*Math.sqrt(magnitude);
+    tint.addColorStop(0,withAlpha(motion < 0 ? negative : depleted,strength));
+    tint.addColorStop(.5,withAlpha(cloud,0));
+    tint.addColorStop(1,withAlpha(motion > 0 ? negative : depleted,strength));
+    c.fillStyle = tint; c.fill();
+  }
+  c.strokeStyle = withAlpha(fg,.52); c.lineWidth = 2; c.stroke();
 
   c.beginPath(); c.arc(x,y,11,0,TAU);
   c.fillStyle = positive; c.fill();
@@ -22862,16 +22872,17 @@ function drawInteractionParticle(c,x,y,displacement,colors){
   if (magnitude > .028){
     c.font = '700 17px '+FONT_STACKS.sans;
     c.fillStyle = negative;
-    c.fillText('δ−',x+Math.sign(motion)*54,y+43);
-    c.fillStyle = positive;
-    c.fillText('δ+',x-Math.sign(motion)*48,y+43);
+    c.fillText('δ−',x+Math.sign(motion)*54,y+60);
+    c.fillStyle = depleted;
+    c.fillText('δ+',x-Math.sign(motion)*48,y+60);
   }
   c.restore();
 }
 function drawInteractionDiagram(c,left,top,width,height,config,phase,preview = false){
   if (!(width > 0 && height > 0)) return;
-  const colors = fam() === 'dark' ? {fg:'#f2f4fb',negative:'#8ac5ff',positive:'#cf4e41',energy:'#ffc266',bg:'#1d2632'} :
-    {fg:'#172431',negative:'#225ca7',positive:'#af3d34',energy:'#a85815',bg:'#f0f5fc'};
+  const colors = fam() === 'dark' ?
+    {fg:'#f2f4fb',cloud:'#adbfd4',negative:'#8ac5ff',depleted:'#f58aa4',positive:'#cf4e41',energy:'#ffc266',bg:'#1d2632'} :
+    {fg:'#172431',cloud:'#909fba',negative:'#225ca7',depleted:'#c34563',positive:'#af3d34',energy:'#a85815',bg:'#f0f5fc'};
   const {fg,energy,bg} = colors;
   const data = IntermolecularModel.sampleIntermolecularInteraction(config,phase);
   const separation = 208+96*(config.distance-1);
@@ -22931,7 +22942,9 @@ function openInteractionDialog(existing){
   if (existing) config.phase = interactionPhase(existing);
   const location = centerWorld();
   const canvasPreview = h('canvas',{class:'interaction-preview',width:INTERACTION_W,height:INTERACTION_H,
-    role:'img','aria-label':pt('Nuvens eletrônicas e centros positivos','Electron clouds and positive centers')});
+    role:'img','aria-label':pt('Nuvens eletrônicas e centros positivos','Electron clouds and positive centers'),
+    'aria-description':pt('Azul indica acúmulo relativo de elétrons. Rosa indica depleção relativa de elétrons.',
+      'Blue indicates relative electron enrichment. Rose indicates relative electron depletion.')});
   const ctx = canvasPreview.getContext('2d');
   let playing = config.animated && !reducedMotion(), last = now(), frame = 0;
   const play = h('button',{type:'button',class:'btn ghost',onclick:() => {

@@ -75,7 +75,7 @@ Press **W** to open **Atomic orbitals**. Change the quantum numbers and compare 
 
 Choose **Insert → Intermolecular interactions…** to explore London dispersion or a permanent dipole inducing a dipole in its neighbor. Adjust relative distance and polarizability to see a cloud change shape and shift around its positive center. In London mode, play the fluctuation or pause and scrub its phase. In induced-dipole mode, reverse the permanent dipole.
 
-Amber shows the magnitude of the relative attraction energy. The clouds and the London cycle form a qualitative teaching model. Use **Insert on board** to save the settings in the board and double-click the model to edit them during class.
+The cloud gradient shifts with the dipole. Blue marks relative electron enrichment (δ−) and rose marks depletion (δ+). Amber shows the magnitude of the relative attraction energy. The clouds and the London cycle form a qualitative teaching model. Use **Insert on board** to save the settings in the board and double-click the model to edit them during class.
 
 ## Build a molecular orbital diagram
 

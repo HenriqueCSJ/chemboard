@@ -1735,6 +1735,16 @@ async function setInteractionSlider(slider,value) {
 const interactionImage = preview => preview.evaluate(cv =>
   cv.toDataURL());
 
+const cloudHue = (preview,coreX) => preview.evaluate((cv,x) => {
+  const ctx = cv.getContext('2d');
+  return [-29,29].map(offset => {
+    const data = ctx.getImageData(x+offset-2,119,5,5).data;
+    let redMinusBlue = 0;
+    for (let i=0;i<data.length;i+=4) redMinusBlue += data[i]-data[i+2];
+    return redMinusBlue/25;
+  });
+},coreX);
+
 test('intermolecular panel previews continuous cloud displacement and preserves its settings in JSON', async ({ page }) => {
   const dialog = await openInteractionPreview(page);
   const mode = dialog.getByRole('combobox',{name:'Tipo de interação'});
@@ -1744,10 +1754,20 @@ test('intermolecular panel previews continuous cloud displacement and preserves 
   const preview = dialog.getByRole('img',{name:'Nuvens eletrônicas e centros positivos'});
   const status = dialog.locator('.interaction-caption');
 
+  await setInteractionSlider(distance,1);
   await setInteractionSlider(phase,.25);
   const first = await interactionImage(preview);
+  const [londonWarm,londonCool] = await cloudHue(preview,216);
+  expect(londonWarm).toBeGreaterThan(6);
+  expect(londonCool).toBeLessThan(-6);
+  await setInteractionSlider(phase,0);
+  const [londonNeutralLeft,londonNeutralRight] = await cloudHue(preview,216);
+  expect(Math.abs(londonNeutralLeft-londonNeutralRight)).toBeLessThan(3);
   await setInteractionSlider(phase,.75);
   expect(await interactionImage(preview)).not.toEqual(first);
+  const [londonReversedCool,londonReversedWarm] = await cloudHue(preview,216);
+  expect(londonReversedCool).toBeLessThan(-6);
+  expect(londonReversedWarm).toBeGreaterThan(6);
   await expect(dialog.getByRole('button',{name:'Reproduzir',exact:true})).toBeVisible();
 
   await mode.selectOption('induction');
@@ -1756,12 +1776,20 @@ test('intermolecular panel previews continuous cloud displacement and preserves 
   await setInteractionSlider(alpha,0);
   await expect(status).toContainText('|U| = 0,000');
   const unpolarized = await interactionImage(preview);
+  const [neutralLeft,neutralRight] = await cloudHue(preview,424);
+  expect(Math.abs(neutralLeft-neutralRight)).toBeLessThan(3);
   await setInteractionSlider(alpha,2);
   await expect(status).toContainText('|U| = 2,000');
   expect(await interactionImage(preview)).not.toEqual(unpolarized);
   const polarized = await interactionImage(preview);
+  const [inducedCool,inducedWarm] = await cloudHue(preview,424);
+  expect(inducedCool).toBeLessThan(-6);
+  expect(inducedWarm).toBeGreaterThan(6);
   await dialog.getByRole('button',{name:'Inverter dipolo',exact:true}).click();
   expect(await interactionImage(preview)).not.toEqual(polarized);
+  const [inducedReversedWarm,inducedReversedCool] = await cloudHue(preview,424);
+  expect(inducedReversedWarm).toBeGreaterThan(6);
+  expect(inducedReversedCool).toBeLessThan(-6);
   await setInteractionSlider(distance,2);
   await expect(status).toContainText('|U| = 0,031');
 

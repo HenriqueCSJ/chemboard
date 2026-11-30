@@ -65,7 +65,7 @@ Na lousa, clique com o botão direito sobre um elemento para destacá-lo ou sepa
 
 Escolha **Inserir → Interações intermoleculares…** para explorar dispersão de London ou a resposta a um dipolo permanente. Ajuste a distância e a polarizabilidade relativas para ver a nuvem eletrônica deslocar-se e deformar-se ao redor do centro positivo. No modo London, reproduza a flutuação ou pause e avance a fase manualmente. No outro modo, inverta o dipolo permanente.
 
-A cor âmbar indica o módulo da energia de atração relativa. As nuvens e a animação de London formam um modelo didático qualitativo. Use **Inserir no quadro** para salvar os ajustes com a lousa e dê um duplo clique no modelo para editá-los durante a aula.
+O degradê da nuvem acompanha o dipolo. O azul indica acúmulo relativo de elétrons (δ−) e o rosa indica depleção (δ+). A cor âmbar indica o módulo da energia de atração relativa. As nuvens e a animação de London formam um modelo didático qualitativo. Use **Inserir no quadro** para salvar os ajustes com a lousa e dê um duplo clique no modelo para editá-los durante a aula.
 
 ## Monte um diagrama de orbitais moleculares
 
