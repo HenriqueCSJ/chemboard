@@ -1444,3 +1444,52 @@ test('keeps different molecular graphs with the same formula in separate coeffic
   await expect(dialog.getByText('As estruturas não determinam uma única proporção.',{exact:false})).toBeVisible();
   await expect(dialog.getByRole('button',{name:'Criar página da reação'})).toBeDisabled();
 });
+
+async function openCalculator(page) {
+  await page.getByRole('button', { name: 'Calculadora (C)', exact: true }).click();
+  const calculator = page.getByRole('dialog', { name: 'Calculadora científica' });
+  await expect(calculator).toBeVisible();
+  return calculator;
+}
+
+test('calculator sends a picked constant as a single number', async ({ page }) => {
+  const calculator = await openCalculator(page);
+  await calculator.getByRole('button', { name: 'Constantes', exact: true }).click();
+  await calculator.getByTitle('Constante de Planck', { exact: true }).click();
+  await calculator.getByRole('button', { name: 'Levar para o quadro', exact: true }).click();
+
+  const objects = (await docState(page)).pages[0].objects;
+  expect(objects).toHaveLength(1);
+  expect(objects[0]).toMatchObject({ t: 'text', s: '6,62607015 × 10⁻³⁴' });
+});
+
+test('calculator sends scientific arithmetic with the input exponent intact', async ({ page }) => {
+  const calculator = await openCalculator(page);
+  await calculator.focus();
+  await page.keyboard.type('2e-3*4');
+  await calculator.getByRole('button', { name: 'Levar para o quadro', exact: true }).click();
+
+  const objects = (await docState(page)).pages[0].objects;
+  expect(objects).toHaveLength(1);
+  expect(objects[0]).toMatchObject({ t: 'text', s: '2×10⁻³×4 = 8 × 10⁻³' });
+});
+
+test('calculator never sends a previous result from cleared or invalid input', async ({ page }) => {
+  const calculator = await openCalculator(page);
+  const send = calculator.getByRole('button', { name: 'Levar para o quadro', exact: true });
+  await calculator.focus();
+  await page.keyboard.type('2+3');
+  await send.click();
+  const objects = (await docState(page)).pages[0].objects;
+  expect(objects).toHaveLength(1);
+  expect(objects[0]).toMatchObject({ t: 'text', s: '2+3 = 5' });
+
+  await calculator.getByRole('button', { name: 'AC', exact: true }).click();
+  await send.click();
+  expect((await docState(page)).pages[0].objects).toEqual(objects);
+
+  await calculator.focus();
+  await page.keyboard.type('8/');
+  await send.click();
+  expect((await docState(page)).pages[0].objects).toEqual(objects);
+});

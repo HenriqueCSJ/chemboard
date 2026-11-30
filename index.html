@@ -13203,27 +13203,33 @@ function formatCalc(x, plain){
   if (plain) return ex == null ? mant : mant + 'e' + ex;
   return ex == null ? mant.replace('-', '−') : `${mant.replace('-', '−')}<span class="x10">×10<sup>${String(ex).replace('-', '−')}</sup></span>`;
 }
+function calcDisplayFraction(x){
+  if (!CALC.showFrac || CALC.showEng) return null;
+  const f = toFraction(x);
+  return f && (String(Math.abs(f[0])) + String(f[1])).length + 1 <= 10 ? f : null;
+}
 function resultHTML(x){
   const C = CALC;
   if (C.polMsg){ const p = C.polMsg; return p.kind === 'Pol' ? `r=${formatCalc(p.r)}, θ=${formatCalc(p.t)}` : `X=${formatCalc(p.r)}, Y=${formatCalc(p.t)}`; }
-  if (C.showFrac && !C.showEng){
-    const f = toFraction(x);
-    if (f && (String(Math.abs(f[0])) + String(f[1])).length + 1 <= 10){
-      const [n, dd] = f;
-      return `${n < 0 ? '−' : ''}<span class="frac"><span>${Math.abs(n)}</span><span>${dd}</span></span>`;
-    }
-  }
-  return formatCalc(x);
+  const f = calcDisplayFraction(x);
+  if (!f) return formatCalc(x);
+  const [n,d] = f;
+  return `${n < 0 ? '−' : ''}<span class="frac"><span>${Math.abs(n)}</span><span>${d}</span></span>`;
 }
 function exprHTML(toks, cur, showCaret){
-  let out = '', inExp = false;
+  let out = '', exponent = null;
   for (let k = 0; k <= toks.length; k++){
     if (showCaret && k === cur) out += '<span class="caret"></span>';
     if (k === toks.length) break;
     const t = toks[k];
-    if (t === 'E'){ out += '<span class="x10">×10</span>'; inExp = true; continue; }
-    if (inExp && (/^[0-9]$/.test(t) || t === 'neg')){ out += `<sup>${t === 'neg' ? '−' : t}</sup>`; continue; }
-    inExp = false;
+    if (t === 'E'){ out += '<span class="x10">×10</span>'; exponent = 'start'; continue; }
+    const signedExponent = exponent === 'start' && ['neg','-','+'].includes(t);
+    if (exponent && (/^[0-9]$/.test(t) || signedExponent)){
+      out += `<sup>${TOKDISP[t] ?? t}</sup>`;
+      exponent = 'digits';
+      continue;
+    }
+    exponent = null;
     let d = TOKDISP[t] ?? (/^v[A-FXYM]$/.test(t) ? t[1] : t);
     out += d.replace(/&/g, '&amp;').replace(/</g, '&lt;');
   }
@@ -13266,22 +13272,25 @@ function calcRender(){
 }
 function calcToBoard(){
   const C = CALC;
+  if (!C.on || C.menu || C.error || !C.toks.length){ toast('Faça uma conta primeiro'); return; }
   if (!C.justEvaluated || C.resultRaw == null){ calcEvaluate(); calcRender(); }
-  if (C.resultRaw == null || C.error){ toast('Faça uma conta primeiro'); return; }
-  const tmp = document.createElement('div');
-  tmp.innerHTML = exprHTML(C.toks, -1, false).replace(/<sup>([^<]*)<\/sup>/g, (m, d) => toSup(d.replace('−', '-')));
-  const exprTxt = tmp.textContent;
-  const resTxt = (() => {
-    const f = C.showFrac ? toFraction(C.resultRaw) : null;
-    if (f) return f[0] + '/' + f[1];
-    const p = formatCalc(C.resultRaw, true);
-    const [m, e] = p.split('e');
-    return (e != null ? decSep(m) + ' × 10' + toSup(e) : decSep(m)).replace('-', '−');
-  })();
+  if (!C.justEvaluated || C.resultRaw == null || C.error){ toast('Faça uma conta primeiro'); return; }
+  const fraction = calcDisplayFraction(C.resultRaw);
+  const [mantissa,exponent] = formatCalc(C.resultRaw,true).split('e');
+  const value = fraction ? fraction.join('/').replace('-','−') :
+    (decSep(mantissa)+(exponent == null ? '' : ' × 10'+toSup(exponent))).replace('-','−');
+  const tokens = C.toks.map(t => t === 'neg' ? '-' : t).join('');
+  const literal = /^[+-]?(?:(?:\d+(?:\.\d*)?|\.\d+)(?:E[+-]?\d+)?|E[+-]?\d+)$/.test(tokens);
+  let text = value;
+  if (!literal){
+    const tmp = document.createElement('div');
+    tmp.innerHTML = exprHTML(C.toks,-1,false).replace(/<sup>([^<]*)<\/sup>/g,(_,part) => toSup(part.replace('−','-')));
+    text = tmp.textContent+' = '+value;
+  }
   const T = S.settings.tools.text;
-  const [cx, cy] = centerWorld();
+  const [cx,cy] = centerWorld();
   pushUndo();
-  addObj({t: 'text', x: cx - 120, y: cy, s: `${exprTxt} = ${resTxt}`, fs: T.fs, c: T.c, font: 'sans', chem: false, bold: false});
+  addObj({t:'text',x:cx-120,y:cy,s:text,fs:T.fs,c:T.c,font:'sans',chem:false,bold:false});
   afterChange();
   toast('Resultado escrito no quadro', 'ok');
 }
