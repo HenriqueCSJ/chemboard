@@ -8827,42 +8827,172 @@ function flushRotation(p){
 }
 
 /* ---------- alinhamento magnético ---------- */
-function computeSnap(ids, dx, dy, startBoxes){
+const SNAP_AXES = [
+  {lo:'x1',hi:'x2',crossLo:'y1',crossHi:'y2',horizontal:true},
+  {lo:'y1',hi:'y2',crossLo:'x1',crossHi:'x2',horizontal:false},
+];
+const snapPoint = a => ({x1:a.x,x2:a.x,y1:a.y,y2:a.y});
+function snapObjectBox(o){
+  // The usual shape bounds include extra padding for hit testing.
+  if (o.t !== 'shape' || !['rect','rrect','ellipse','tri','diamond','poly','line','brackets'].includes(o.s)) return objBBox(o);
+  const b = shapeBBox(o), w = o.w || 3;
+  const stroke = o.ns && ['rect','rrect','ellipse'].includes(o.s) ? 0 : w/2;
+  const inset = o.s === 'poly' ? -stroke : (o.w || 2)+6-stroke;
+  return turnedBox({x1:b.x1+inset,x2:b.x2-inset,y1:b.y1+inset,y2:b.y2-inset},o.turn);
+}
+function snapTextBaseline(o){
+  if (o?.t !== 'text' || o.turn) return null;
+  if (o.math || usesInlineMath(o.s)) return o.y+mathTextLayout(o).lines[0].base;
+  MEAS.save();
+  MEAS.font = textFont(o);
+  MEAS.textBaseline = 'alphabetic';
+  const alphabetic = MEAS.measureText('M').fontBoundingBoxAscent;
+  MEAS.textBaseline = 'top';
+  const top = MEAS.measureText('M').fontBoundingBoxAscent;
+  MEAS.restore();
+  return o.y+o.fs*.08+(Number.isFinite(alphabetic-top) ? alphabetic-top : o.fs*.92);
+}
+function snapDragPlan(ids){
+  const objects = objs(), moving = new Set(ids), hidden = S._skel?.h;
+  const moved = ids.map(getObj).filter(o => o && !(o.t === 'atom' && hidden?.has(o.id)));
+  const point = moved.length === 1 && moved[0].t === 'atom';
+  const origin = point ? snapPoint(moved[0]) : moved.reduce((b,o) => bboxUnion(b,snapObjectBox(o)),null);
+  const targets = [];
+  if (!origin) return {origin,targets,locks:[]};
+  for (const o of moved) if (o.t === 'sea') for (const id of o.ids) if (!isLocked(getObj(id))) moving.add(id);
+  const put = (id,box,baseline = null) => {
+    if (box && Object.values(box).every(Number.isFinite)) targets.push({id,box,baseline});
+  };
+  const g = buildGraph(objects);
+  for (const component of components(g,['cov','dat','ion'])){
+    const atoms = [...component].filter(id => !hidden?.has(id)).map(id => g.atoms.get(id));
+    const available = atoms.filter(a => !moving.has(a.id));
+    if (point || atoms.length < 2 || available.length !== atoms.length){
+      for (const a of available) put(a.id,snapPoint(a));
+    } else if (available.length){
+      put(available[0].id,available.reduce((b,a) => bboxUnion(b,objBBox(a)),null));
+    }
+  }
+  const followsMoving = a => {
+    if (!a) return false;
+    const anchor = getObj(a.id);
+    return anchor?.t === 'bond' ? moving.has(anchor.a) || moving.has(anchor.b) : moving.has(a.id);
+  };
+  for (const o of objects){
+    if (moving.has(o.id) || o.t === 'atom' || o.t === 'bond') continue;
+    if (o.t === 'orb' && moving.has(o.at) ||
+        o.t === 'brk' && o.atoms.some(id => moving.has(id)) ||
+        o.t === 'sea' && o.ids.some(id => moving.has(id)) ||
+        o.t === 'shape' && (followsMoving(o.a1) || followsMoving(o.a2))) continue;
+    put(o.id,snapObjectBox(o),snapTextBaseline(o));
+  }
+  return {origin,targets,baseline:moved.length === 1 ? snapTextBaseline(moved[0]) : null,locks:[]};
+}
+function snapGap(axis,box,targets,offer){
+  const {lo,hi,crossLo,crossHi} = axis;
+  if (box[hi] <= box[lo] || box[crossHi] <= box[crossLo]) return;
+  const lane = targets.filter(t => t.box[hi] > t.box[lo] &&
+    Math.min(box[crossHi],t.box[crossHi]) > Math.max(box[crossLo],t.box[crossLo]));
+  const neighbor = (from,side) => {
+    const a = from?.box || box;
+    let nearest = null;
+    for (const t of lane){
+      const b = t.box;
+      if (Math.min(a[crossHi],b[crossHi],box[crossHi]) <= Math.max(a[crossLo],b[crossLo],box[crossLo])) continue;
+      if (side < 0 && b[hi] <= a[lo] && (!nearest || b[hi] > nearest.box[hi]) ||
+          side > 0 && b[lo] >= a[hi] && (!nearest || b[lo] < nearest.box[lo])) nearest = t;
+    }
+    return nearest;
+  };
+  const left = neighbor(null,-1), right = neighbor(null,1);
+  const match = (a,b,side) => {
+    if (!a || !b) return;
+    const A = a.box, B = b.box;
+    const lower = Math.max(box[crossLo],A[crossLo],B[crossLo]);
+    const upper = Math.min(box[crossHi],A[crossHi],B[crossHi]);
+    if (upper <= lower) return;
+    const space = B[lo]-A[hi];
+    const gap = side ? space : (space-(box[hi]-box[lo]))/2;
+    if (gap < tolW(4)) return;
+    const at = side < 0 ? A[lo]-gap-(box[hi]-box[lo]) : side > 0 ? B[hi]+gap : A[hi]+gap;
+    offer({kind:'gap',key:JSON.stringify([a.id,b.id,side]),d:at-box[lo],A,B,side},-tolW(1));
+  };
+  match(left,right,0);
+  if (left) match(neighbor(left,-1),left,1);
+  if (right) match(right,neighbor(right,1),-1);
+}
+function snapAxis(plan,axis,raw,targets,lock,dy){
+  const {lo,hi,crossLo,crossHi,horizontal} = axis;
+  const acquire = tolW(7), release = tolW(10), nearby = tolW(420);
+  let best = null, retained = null;
+  const offer = (candidate,penalty = 0) => {
+    const distance = Math.abs(candidate.d);
+    if (candidate.key === lock && distance <= release) retained = candidate;
+    const score = distance+penalty;
+    if (distance <= acquire && (!best || score < best.score)) best = {...candidate,score};
+  };
+  const anchors = b => b[lo] === b[hi] ? [[b[lo],1]] : [[b[lo],0],[(b[lo]+b[hi])/2,1],[b[hi],2]];
+  const source = anchors(raw);
+  for (const {id,box,baseline} of targets){
+    const separation = Math.max(0,box[crossLo]-raw[crossHi],raw[crossLo]-box[crossHi]);
+    if (separation > nearby) continue;
+    const distanceCost = separation*.012;
+    const destination = anchors(box);
+    for (const [from,i] of source) for (const [at,j] of destination){
+      const d = at-from;
+      if (Math.abs(d) > release) continue;
+      const matchCost = i === j ? 0 : tolW(1.75);
+      offer({kind:'align',key:JSON.stringify([id,i,j]),at,d,box},distanceCost+matchCost);
+    }
+    if (!horizontal && baseline != null && plan.baseline != null){
+      offer({kind:'baseline',key:JSON.stringify([id,'baseline']),at:baseline,d:baseline-(plan.baseline+dy),box},
+        distanceCost-tolW(2));
+    }
+  }
+  snapGap(axis,raw,targets,offer);
+  return retained || best;
+}
+function snapGuideLines(axis,match,box){
+  const {lo,hi,crossLo,crossHi,horizontal} = axis;
+  const line = (kind,alongX,constant,start,end) => alongX
+    ? {kind,x1:start,x2:end,y1:constant,y2:constant}
+    : {kind,x1:constant,x2:constant,y1:start,y2:end};
+  if (match.kind !== 'gap'){
+    const p = tolW(8);
+    return [line(match.kind,!horizontal,match.at,Math.min(box[crossLo],match.box[crossLo])-p,
+      Math.max(box[crossHi],match.box[crossHi])+p)];
+  }
+  const {A,B,side} = match;
+  const cross = (Math.max(box[crossLo],A[crossLo],B[crossLo])+Math.min(box[crossHi],A[crossHi],B[crossHi]))/2;
+  const pairs = side < 0 ? [[box[hi],A[lo]],[A[hi],B[lo]]]
+    : side > 0 ? [[A[hi],B[lo]],[B[hi],box[lo]]] : [[A[hi],box[lo]],[box[hi],B[lo]]];
+  return pairs.map(([start,end]) => line('gap',horizontal,cross,start,end));
+}
+function computeSnap(drag,dx,dy){
   S.guides = [];
-  if (!magnetOn()) return [dx, dy];
-  const thr = tolW(7);
-  const moving = new Set(ids);
-  // pontos-alvo: centros e bordas de outros objetos, posições de átomos
-  const tx = [], ty = [];
-  for (const o of objs()){
-    if (moving.has(o.id) || o.t === 'bond') continue;
-    if (o.t === 'atom'){ tx.push(o.x); ty.push(o.y); continue; }
-    const b = objBBox(o); if (!b) continue;
-    tx.push(b.x1, (b.x1 + b.x2) / 2, b.x2); ty.push(b.y1, (b.y1 + b.y2) / 2, b.y2);
+  const plan = drag.snap;
+  if (!magnetOn()){
+    plan.locks = [];
+    return [dx,dy];
   }
-  // pontos da seleção
-  const sx = [], sy = [];
-  for (const sb of startBoxes){
-    if (sb.atom){ sx.push(sb.x + dx); sy.push(sb.y + dy); }
-    else { sx.push(sb.x1 + dx, (sb.x1 + sb.x2) / 2 + dx, sb.x2 + dx); sy.push(sb.y1 + dy, (sb.y1 + sb.y2) / 2 + dy, sb.y2 + dy); }
-  }
-  let bestX = null, bestY = null;
-  for (const a of sx) for (const b of tx){ const d = b - a; if (Math.abs(d) < thr && (!bestX || Math.abs(d) < Math.abs(bestX.d))) bestX = {d, at: b}; }
-  for (const a of sy) for (const b of ty){ const d = b - a; if (Math.abs(d) < thr && (!bestY || Math.abs(d) < Math.abs(bestY.d))) bestY = {d, at: b}; }
-  if (bestX) dx += bestX.d;
-  if (bestY) dy += bestY.d;
-  // grade
-  if (S.settings.grid !== 'none' && startBoxes.length && !bestX && !bestY){
-    const sb = startBoxes[0];
-    const ax = sb.atom ? sb.x : sb.x1, ay = sb.atom ? sb.y : sb.y1;
-    const gx = Math.round((ax + dx) / (GRID / 2)) * (GRID / 2), gy = Math.round((ay + dy) / (GRID / 2)) * (GRID / 2);
-    if (Math.abs(gx - (ax + dx)) < thr) dx = gx - ax;
-    if (Math.abs(gy - (ay + dy)) < thr) dy = gy - ay;
-  }
-  const [wx0, wy0] = toWorld(0, 0), [wx1, wy1] = toWorld(innerWidth, innerHeight);
-  if (bestX) S.guides.push({x1: bestX.at, y1: wy0, x2: bestX.at, y2: wy1});
-  if (bestY) S.guides.push({x1: wx0, y1: bestY.at, x2: wx1, y2: bestY.at});
-  return [dx, dy];
+  if (!plan.origin) return [dx,dy];
+  const {origin} = plan;
+  const offset = (x,y) => ({x1:origin.x1+x,x2:origin.x2+x,y1:origin.y1+y,y2:origin.y2+y});
+  const raw = offset(dx,dy);
+  const viewport = visibleWorld(view(),innerWidth,innerHeight,0);
+  const targets = plan.targets.filter(t => rectsIntersect(t.box,viewport));
+  const matches = SNAP_AXES.map((axis,i) => snapAxis(plan,axis,raw,targets,plan.locks[i],dy));
+  plan.locks = matches.map(match => match?.key);
+  const gridDelta = p => {
+    if (S.settings.grid === 'none') return 0;
+    const pad = GRID/2, delta = Math.round(p/pad)*pad-p;
+    return Math.abs(delta) < tolW(7) ? delta : 0;
+  };
+  dx += matches[0]?.d ?? gridDelta(raw.x1);
+  dy += matches[1]?.d ?? gridDelta(raw.y1);
+  const final = offset(dx,dy);
+  S.guides = matches.flatMap((match,i) => match ? snapGuideLines(SNAP_AXES[i],match,final) : []);
+  return [dx,dy];
 }
 function snapBondEnd(a, x, y){
   let ang = Math.atan2(y - a.y, x - a.x), len = Math.hypot(x - a.x, y - a.y);
@@ -9020,7 +9150,7 @@ function onMove(e){
     case 'spot': if (P.moved) S.spotRect = {x1: P.sx, y1: P.sy, x2: q.sx, y2: q.sy}; break;
     case 'marquee': S.preview = {kind: 'marquee', x1: P.x0, y1: P.y0, x2: q.x, y2: q.y}; break;
     case 'rotate': dragRotation(P, q, e.shiftKey); break;
-    case 'move': if (P.moved) dragMove(q, e); break;
+    case 'move': if (P.moved) dragMove(q); break;
     case 'handle': dragHandle(q, e); break;
     default:
       if (S.tool === 'lewis') moveLewis(q, e);
@@ -9066,7 +9196,13 @@ function onUp(e){
         dragRotation(p, q, e.shiftKey); flushRotation(p);
         if (p.turnApplied){ pushUndo(p.turnBefore); afterChange(); }
         break;
-      case 'move': if (p.moved){ S.guides = []; afterChange(); } else if (p.clickSelect) clickSelectAfter(p); break;
+      case 'move':
+        if (p.moved || Math.hypot(q.sx-p.sx,q.sy-p.sy) > (p.type === 'touch' ? 8 : 4)){
+          dragMove(q);
+          S.guides = [];
+          if (p.undoPushed) afterChange();
+        } else if (p.clickSelect) clickSelectAfter(p);
+        break;
       case 'handle': { S.guides = []; const ho = getObj(p.handle.id); if (ho && ho.t === 'shape' && isArrowKind(ho.s)){ if (p.handle.k === 'p1' || p.handle.k === 'p2') arrowTryAnchor(ho); else arrowStoreRel(ho); } afterChange(); break; }
       case 'laser': case 'mseek': break;
       case 'aslide': animSlideEnd(p); break;
@@ -9115,7 +9251,6 @@ function holdFire(){
     }
   } else if (P.mode === 'lewis-atom' && !P.moved){
     P.mode = 'move'; P.moveIds = movableIds(S.sel.has(P.atom.id) ? Array.from(S.sel) : [P.atom.id]);
-    P.startBoxes = P.moveIds.map(id => { const o = getObj(id); return o.t === 'atom' ? {atom: true, x: o.x, y: o.y} : objBBox(o); });
     P.lift = true; canvas.style.cursor = 'grabbing';
     S.dirty = true;
   }
@@ -9308,11 +9443,11 @@ function downSelect(q, e){
   }
   P.mode = 'move';
   P.moveIds = movableIds(ids);
-  P.startBoxes = P.moveIds.map(i => { const o = getObj(i); return o.t === 'atom' ? {atom: true, x: o.x, y: o.y} : objBBox(o); });
   updateSelectionUI();
 }
 function clickSelectAfter(p){ S.sel = new Set([p.clickSelect]); updateSelectionUI(); }
-function dragMove(q, e){
+function dragMove(q){
+  if (!P.moveIds.length) return;
   if (!P.undoPushed){
     pushUndo(); P.undoPushed = true; P.applied = [0, 0];
     // seta presa a átomos que não se movem junto: solta
@@ -9326,12 +9461,17 @@ function dragMove(q, e){
         if (!ok){ delete o[k]; delete o.cr; delete o.pr; }
       }
     }
+    P.snap = snapDragPlan(P.moveIds);
   }
-  let dx = q.x - P.x0, dy = q.y - P.y0;
-  [dx, dy] = computeSnap(P.moveIds, dx, dy, P.startBoxes);
+  const [dx,dy] = computeSnap(P,q.x-P.x0,q.y-P.y0);
   const ddx = dx - P.applied[0], ddy = dy - P.applied[1];
   for (const id of P.moveIds){ const o = getObj(id); if (o) moveObj(o, ddx, ddy); }
   P.applied = [dx, dy];
+}
+function refreshMoveSnap(){
+  if (P?.mode !== 'move' || !P.moved) return;
+  dragMove({x:P.x,y:P.y});
+  S.dirty = true;
 }
 function finishMarquee(p, q){
   const r = {x1: Math.min(p.x0, q.x), y1: Math.min(p.y0, q.y), x2: Math.max(p.x0, q.x), y2: Math.max(p.y0, q.y)};
@@ -9725,7 +9865,7 @@ function downLewis(q, e){
   }
   if (hit && hit.type === 'atom'){
     P.atom = hit.atom;
-    if (e.shiftKey){ P.mode = 'move'; P.moveIds = [hit.atom.id]; P.startBoxes = [{atom: true, x: hit.atom.x, y: hit.atom.y}]; return; }
+    if (e.shiftKey){ P.mode = 'move'; P.moveIds = [hit.atom.id]; return; }
     P.mode = 'lewis-atom';
     P.holdTimer = setTimeout(holdFire, 380);
     return;
@@ -10362,17 +10502,46 @@ function drawOverlaysWorld(c, g){
     c.restore();
   }
   // guias de alinhamento
-  if (S.guides.length){
-    c.save(); c.strokeStyle = '#ff2d95'; c.lineWidth = 1 / s; c.setLineDash([4 / s, 4 / s]);
-    for (const gd of S.guides){ c.beginPath(); c.moveTo(gd.x1, gd.y1); c.lineTo(gd.x2, gd.y2); c.stroke(); }
-    c.restore();
-  }
+  if (S.guides.length) drawSnapGuides(c,s);
   // átomo "levantado" ao mover
   if (P && P.lift){
     const a = P.atom;
     if (a){ const G = atomGeom(a); c.save(); c.strokeStyle = acc; c.lineWidth = 2 / s; c.setLineDash([3 / s, 3 / s]);
       c.beginPath(); c.ellipse(a.x, a.y, G.rxE + 4 / s, G.ryE + 4 / s, 0, 0, TAU); c.stroke(); c.restore(); }
   }
+}
+function drawSnapGuides(c,s){
+  const light = fam() === 'light';
+  c.save();
+  c.lineWidth = 1.25/s;
+  c.textAlign = 'center';
+  c.textBaseline = 'middle';
+  c.font = '600 '+11/s+'px '+FONT_STACKS.sans;
+  for (const {kind,x1,y1,x2,y2} of S.guides){
+    const gap = kind === 'gap', horizontal = y1 === y2;
+    c.strokeStyle = gap ? (light ? '#08766d' : '#63e2d2') : (light ? '#bc216d' : '#ff77bb');
+    c.setLineDash(gap ? [] : [4/s,3/s]);
+    c.beginPath(); c.moveTo(x1,y1); c.lineTo(x2,y2);
+    if (gap){
+      const tx = horizontal ? 0 : 3/s, ty = horizontal ? 3/s : 0;
+      for (const [x,y] of [[x1,y1],[x2,y2]]){
+        c.moveTo(x-tx,y-ty); c.lineTo(x+tx,y+ty);
+      }
+    }
+    c.stroke();
+    if (!gap) continue;
+    const distance = Math.hypot(x2-x1,y2-y1);
+    const text = fmtNum(distance,Math.abs(distance-Math.round(distance)) < .05 ? 0 : 1);
+    const x = (x1+x2)/2+(horizontal ? 0 : (9/s+c.measureText(text).width/2));
+    const y = (y1+y2)/2-(horizontal ? 10/s : 0);
+    c.fillStyle = c.strokeStyle;
+    c.strokeStyle = light ? '#fff' : '#202124';
+    c.lineWidth = 3/s;
+    c.strokeText(text,x,y);
+    c.fillText(text,x,y);
+    c.lineWidth = 1.25/s;
+  }
+  c.restore();
 }
 function drawOverlaysScreen(c){
   const m = S.mouse;
@@ -11046,7 +11215,12 @@ function applyThemeUI(){
   document.documentElement.dataset.board = S.settings.theme;
   const meta = $('meta[name="theme-color"]'); if (meta) meta.content = theme().bg;
 }
-function toggleMagnet(){ S.settings.magnet = !S.settings.magnet; saveSettings(); syncTopButtons(); flashHint(S.settings.magnet ? 'Alinhamento magnético ligado' : 'Alinhamento magnético desligado'); }
+function toggleMagnet(){
+  S.settings.magnet = !S.settings.magnet;
+  refreshMoveSnap();
+  saveSettings(); syncTopButtons();
+  flashHint(S.settings.magnet ? 'Alinhamento magnético ligado' : 'Alinhamento magnético desligado');
+}
 function setShapeRecognitionMode(mode){
   S.settings.autoShape = mode === 'auto'; S.settings.shapeDetection = mode;
   saveSettings(); syncTopButtons(); renderOptBar();
@@ -11666,7 +11840,10 @@ function commitTextEdit(cancel = false){
 /* ---------- teclado ---------- */
 function initKeyboard(){
   addEventListener('keydown', e => {
-    if (e.key === 'Alt'){ S.altDown = true; e.preventDefault(); }
+    if (e.key === 'Alt'){
+      if (!S.altDown){ S.altDown = true; refreshMoveSnap(); }
+      e.preventDefault();
+    }
     if (e.key === 'Shift'){ S.shiftDown = true; refreshDragConstraint(true); S.ovDirty = true; }
     const tgt = e.target;
     if (tgt && (tgt.tagName === 'INPUT' || tgt.tagName === 'TEXTAREA' || tgt.isContentEditable)) return;
@@ -11761,7 +11938,7 @@ function initKeyboard(){
   });
   addEventListener('keyup', e => {
     if (e.key === ' '){ S.spaceDown = false; canvas.style.cursor = ''; }
-    if (e.key === 'Alt') S.altDown = false;
+    if (e.key === 'Alt'){ S.altDown = false; refreshMoveSnap(); }
     if (e.key === 'Shift'){ S.shiftDown = false; refreshDragConstraint(false); S.ovDirty = true; }
   });
   addEventListener('blur', () => { S.spaceDown = false; S.altDown = false; });

@@ -1061,3 +1061,168 @@ test('includes off-axis reaction rows inside a frame containing one arrow', asyn
   await page.mouse.click(615,350);
   await expect(panel.getByText('Átomos selecionados: 54 → 54 · C₁₂H₁₂O₃₀ → C₁₂H₁₂O₃₀')).toBeVisible();
 });
+
+function snappingRect(id, x1, y1, x2, y2) {
+  return { id, t: 'shape', s: 'rect', x1, y1, x2, y2, c: 'p1', w: 3, fill: 'solid' };
+}
+
+async function openSnappingFixture(page, objects) {
+  await importBoard(page, manualFixture(objects));
+  await expect.poll(async () => (await docState(page)).pages[0].objects.length).toBe(objects.length);
+  await page.locator('[data-tool="select"]').click();
+}
+
+const liveGuides = page => page.evaluate(() => window.lousaAnim.S.guides);
+const authoredRect = async (page, id) => (await docState(page)).pages[0].objects.find(o => o.id === id);
+
+async function startBoardDrag(page, from, to) {
+  await page.mouse.move(...from);
+  await page.mouse.down();
+  await page.mouse.move(to[0], to[1], { steps: 8 });
+}
+
+function expectEqualGapGuides(guides) {
+  const gaps = guides.filter(g => g.kind === 'gap');
+  expect(gaps).toHaveLength(2);
+  const length = g => Math.hypot(g.x2 - g.x1, g.y2 - g.y1);
+  expect(length(gaps[0])).toBeGreaterThan(0);
+  expect(length(gaps[0])).toBeCloseTo(length(gaps[1]), 5);
+}
+
+test('smart snapping aligns to a nearby center, ignores offscreen targets and releases with Alt', async ({ page }) => {
+  const moving = snappingRect('moving', 230, 420, 280, 480);
+  const nearby = snappingRect('nearby', 525, 235, 615, 315);
+  const offscreen = snappingRect('offscreen', 535, 1000, 597, 1060);
+  await openSnappingFixture(page, [moving, nearby, offscreen]);
+  await startBoardDrag(page, [255, 450], [566, 375]);
+
+  expect(await authoredRect(page, 'moving')).toMatchObject({ x1: 545, x2: 595, y1: 345 });
+  const guides = await liveGuides(page);
+  const center = guides.find(g => g.x1 === 570 && g.x2 === 570);
+  expect(center).toBeDefined();
+  expect(Math.min(center.y1, center.y2)).toBeGreaterThan(0);
+  expect(Math.max(center.y1, center.y2)).toBeLessThan(800);
+
+  // Retain the target just past the acquisition radius, then release immediately on Alt.
+  await page.mouse.move(562, 375);
+  expect(await authoredRect(page, 'moving')).toMatchObject({ x1: 545, x2: 595 });
+  await page.keyboard.down('Alt');
+  expect(await authoredRect(page, 'moving')).toMatchObject({ x1: 537, x2: 587 });
+  await page.mouse.move(567, 375);
+  expect(await authoredRect(page, 'moving')).toMatchObject({ x1: 542, x2: 592, y1: 345 });
+  expect(await liveGuides(page)).toEqual([]);
+  await page.keyboard.up('Alt');
+  await page.mouse.move(566, 375);
+  expect(await authoredRect(page, 'moving')).toMatchObject({ x1: 545, x2: 595 });
+  await page.mouse.up();
+  expect(await liveGuides(page)).toEqual([]);
+  await page.keyboard.press('Control+z');
+  expect(await authoredRect(page, 'moving')).toEqual(moving);
+
+  await page.keyboard.down('Alt');
+  await startBoardDrag(page, [255, 450], [566, 375]);
+  expect(await authoredRect(page, 'moving')).toMatchObject({ x1: 541, x2: 591 });
+  expect(await liveGuides(page)).toEqual([]);
+  await page.keyboard.up('Alt');
+  expect(await authoredRect(page, 'moving')).toMatchObject({ x1: 545, x2: 595 });
+  await page.mouse.up();
+});
+
+test('smart snapping centers an object between two others and shows the two equal gaps', async ({ page }) => {
+  await openSnappingFixture(page, [
+    snappingRect('left', 280, 300, 340, 360),
+    snappingRect('right', 640, 300, 700, 360),
+    snappingRect('moving', 440, 500, 500, 560),
+  ]);
+  await startBoardDrag(page, [470, 530], [494, 333]);
+  expect(await authoredRect(page, 'moving')).toMatchObject({ x1: 460, x2: 520, y1: 300, y2: 360 });
+  const guides = await liveGuides(page);
+  expectEqualGapGuides(guides);
+  const gap = guides.find(g => g.kind === 'gap');
+  await expect.poll(() => page.evaluate(({x1,x2,y1}) => {
+    const canvas = document.querySelector('#board'), scale = canvas.width/innerWidth;
+    const data = canvas.getContext('2d').getImageData(
+      Math.round((x1+x2)/2*scale),Math.floor(y1*scale)-2,1,5).data;
+    return data.some((red,i) => i%4 === 0 && data[i+1] > red+30 && data[i+1] > data[i+2]);
+  },gap)).toBe(true);
+  await page.mouse.up();
+  expect(await liveGuides(page)).toEqual([]);
+});
+
+test('smart snapping extends a column by the same vertical gap', async ({ page }) => {
+  await openSnappingFixture(page, [
+    snappingRect('upper', 580, 240, 640, 290),
+    snappingRect('lower', 580, 367, 640, 417),
+    snappingRect('moving', 330, 520, 390, 570),
+  ]);
+  await startBoardDrag(page, [360, 545], [613, 523]);
+  expect(await authoredRect(page, 'moving')).toMatchObject({ x1: 580, y1: 494, x2: 640, y2: 544 });
+  expectEqualGapGuides(await liveGuides(page));
+  await page.mouse.up();
+});
+
+test('smart snapping uses the bounds of an entire multi-selection', async ({ page }) => {
+  await openSnappingFixture(page, [
+    snappingRect('moving-left', 220, 360, 280, 420),
+    snappingRect('moving-right', 370, 360, 430, 420),
+    snappingRect('anchor', 615, 265, 695, 325),
+  ]);
+  await page.mouse.click(250, 390);
+  await page.keyboard.down('Shift');
+  await page.mouse.click(400, 390);
+  await page.keyboard.up('Shift');
+  await startBoardDrag(page, [250, 390], [576, 390]);
+  expect(await authoredRect(page, 'moving-left')).toMatchObject({ x1: 550, y1: 360 });
+  expect(await authoredRect(page, 'moving-right')).toMatchObject({ x1: 700, y1: 360 });
+  expect((await liveGuides(page)).some(g => g.x1 === 655 && g.x2 === 655)).toBe(true);
+  await page.mouse.up();
+});
+
+test('smart snapping aligns differently sized text by its first baseline', async ({ page }) => {
+  const text = (id, x, y, fs) => ({id,t:'text',s:'Chemistry',x,y,fs,c:'p0',font:'sans'});
+  const small = text('small',240,480,20), large = text('large',630,300,42);
+  await openSnappingFixture(page,[small,large]);
+  const offset = fs => page.evaluate(size => {
+    const context = document.createElement('canvas').getContext('2d');
+    context.font = '500 '+size+'px "IBM Plex Sans", "Segoe UI", system-ui, -apple-system, Roboto, Arial, sans-serif';
+    context.textBaseline = 'alphabetic';
+    const ascent = context.measureText('M').fontBoundingBoxAscent;
+    context.textBaseline = 'top';
+    return size*.08+ascent-context.measureText('M').fontBoundingBoxAscent;
+  },fs);
+  const [smallOffset,largeOffset] = await Promise.all([offset(small.fs),offset(large.fs)]);
+  const baseline = large.y+largeOffset;
+  await startBoardDrag(page,[250,490],[444,Math.round(baseline-smallOffset+13)]);
+  expect((await authoredRect(page,'small')).y+smallOffset).toBeCloseTo(baseline,6);
+  expect((await liveGuides(page)).some(g => g.kind === 'baseline' && g.y1 === baseline)).toBe(true);
+  await page.mouse.up();
+});
+
+test('smart snapping lines up connected molecules as whole structures', async ({ page }) => {
+  const atom = (id,x,y) => ({id,t:'atom',el:'O',x,y,q:0,e:[],fs:26});
+  const pair = (id,x,y,span = 70) => [
+    atom(id+'-a',x,y), atom(id+'-b',x+span,y), {id,t:'bond',a:id+'-a',b:id+'-b',k:'cov',o:2}
+  ];
+  await openSnappingFixture(page,[...pair('moving',255,500),...pair('reference',595,250,90)]);
+  await page.mouse.dblclick(255,500);
+  await startBoardDrag(page,[255,500],[601,395]);
+  expect(await authoredRect(page,'moving-a')).toMatchObject({x:605,y:395});
+  expect(await authoredRect(page,'moving-b')).toMatchObject({x:675,y:395});
+  expect(await authoredRect(page,'moving')).toMatchObject({a:'moving-a',b:'moving-b',o:2});
+  expect((await liveGuides(page)).some(g => g.x1 === 640 && g.x2 === 640)).toBe(true);
+  await page.mouse.up();
+});
+
+test('smart snapping keeps grid snapping active on an axis without an object match', async ({ page }) => {
+  await openSnappingFixture(page,[
+    snappingRect('moving',230,420,280,480),
+    snappingRect('reference',525,235,615,315)
+  ]);
+  await page.keyboard.press('g');
+  await startBoardDrag(page,[255,450],[566,372]);
+  expect(await authoredRect(page,'moving')).toMatchObject({x1:545,y1:337.5});
+  const guides = await liveGuides(page);
+  expect(guides).toHaveLength(1);
+  expect(guides[0]).toMatchObject({x1:570,x2:570});
+  await page.mouse.up();
+});
