@@ -594,6 +594,10 @@ body.steps-on #hint{ display: none; }
 #visualStepsPanel .vs-help{ margin: 0; color: var(--ui-muted); font-size: 13px; line-height: 1.4; }
 #visualStepsPanel .vs-actions, #visualStepsPanel .vs-order{ display: flex; flex-wrap: wrap; gap: 6px; }
 #visualStepsPanel .vs-order{ flex: none; flex-wrap: nowrap; }
+.reaction-copies .reaction-side{ margin:12px 0; }
+.reaction-copies .reaction-side h3{ margin:0 0 6px; font-size:14px; }
+.reaction-copies .reaction-molecule{ display:flex; align-items:center; justify-content:space-between; gap:12px; padding:4px 0; }
+.reaction-copies .reaction-molecule input{ width:76px; }
 #visualStepsPanel .vs-list{ display: grid; gap: 5px; list-style: none; margin: 0; padding: 0; }
 #visualStepsPanel li{ border-top: 1px solid var(--ui-line); padding-top: 5px; font-size: 13px; }
 #board.steps-placement{ cursor: crosshair !important; }
@@ -24120,14 +24124,14 @@ function stepTransDur(pg, T, a, b){
       d = Math.max(d, timing ? timing.at + timing.ms : anDur(AN_FADE));
     }
     if (Array.isArray(o.stDim) && (T.P(o.stDim) <= a) !== (T.P(o.stDim) <= b)) d = Math.max(d, anDur(AN_FADE));
-    // transformação: os átomos dos produtos viajam a partir dos reagentes
-    if (o.t === 'atom' && o.mf && Array.isArray(o.stIn) && T.P(o.stIn) === b && a === b - 1) d = Math.max(d, anDur(AN_MORPH));
     if (o.stPlay){
       const n = anStages(o), q = T.P(o.stPlay), c0 = clamp(a - q + 1, 0, n), c1 = clamp(b - q + 1, 0, n);
       if (c1 > c0) d = Math.max(d, anStageDur(o, c0));
     }
   }
   if (a === b - 1){
+    const reaction = reactionMorphAtoms(pg.objects,T,b);
+    if (reaction.length) d = Math.max(d,reactionMorphDuration(reaction.length));
     // mecanismo: antes de os elétrons andarem, as setas que ainda não estavam na cena são desenhadas
     const grp = pg.objects.filter(o => isMechArrow(o) && Array.isArray(o.stPlay) && T.P(o.stPlay) === b);
     if (grp.length) d = Math.max(d, mechIntroDur(mechFresh(grp, T, b).length) + anDur(AN_MECH));
@@ -26686,7 +26690,7 @@ function morphMap(RA, PA, RB, PB){
 /* o caminho de cada átomo: os pedaços que continuam ligados viajam juntos, como corpo rígido (andam e giram);
    cada pedaço faz um arco, os de cima por cima e os de baixo por baixo, e sai um pouco depois do anterior.
    Antes de se romper, a ligação vibra cada vez mais forte; a ligação recém-formada vibra e se acalma. */
-function morphMotion(items, rigid, tm, breaks, forms){
+function morphMotion(items, rigid, tm, breaks, forms, productBonds){
   const byId = new Map(items.map(i => [i.id, i]));
   const par = new Map(items.map(i => [i.id, i.id]));
   const find = x => { while (par.get(x) !== x) x = par.get(x); return x; };
@@ -26712,9 +26716,25 @@ function morphMotion(items, rigid, tm, breaks, forms){
     f.h = sg * Math.min(0.1 * f.d, 64);
   }
   // quem está mais perto dos produtos sai primeiro
-  const order = frags.slice().sort((a, b) => b.along - a.along), dmax = frags.length > 1 ? 0.1 : 0;
-  order.forEach((f, i) => { f.delay = frags.length > 1 ? dmax * i / (frags.length - 1) : 0; });
-  const span = tm.mv1 - tm.mv0 - dmax;
+  const order = frags.slice().sort((a, b) => b.along - a.along);
+  const travel = tm.mv1-tm.mv0;
+  let span = travel - (frags.length > 1 ? .1 : 0);
+  order.forEach((f,i) => { f.delay = frags.length > 1 ? .1*i/(frags.length-1) : 0; });
+  if (isLargeReaction(items.length)){
+    const g = buildGraph([...items.map(it => it.a1),...productBonds]);
+    const products = [...components(g,['cov','dat','ion'])].map(ids => [...ids].map(id => byId.get(id)));
+    products.sort((a,b) => {
+      const A = cen(a,'a1'), B = cen(b,'a1');
+      return (A.x-B.x)*gx+(A.y-B.y)*gy || (A.y-B.y)*gx-(A.x-B.x)*gy;
+    });
+    const waves = Math.min(6,Math.ceil(products.length/4));
+    if (waves > 1){
+      const waveByAtom = new Map();
+      products.forEach((list,i) => list.forEach(it => waveByAtom.set(it.id,Math.floor(i*waves/products.length))));
+      span = travel*Math.min(.52,1.5/waves);
+      for (const f of frags) f.delay = (travel-span)*waveByAtom.get(f.list[0].id)/(waves-1);
+    }
+  }
   // vibrações: para cada átomo, a direção (e o tamanho) do estiramento das ligações que vão se romper e das que se formam
   const pull = (list, key) => {
     const m = new Map();
@@ -26764,12 +26784,14 @@ function morphTransition(L, prods){
     if (pid.has(o.a) && pid.has(o.b)) b1.set(mechPairKey(o.a, o.b), o);
     else if (inv.has(o.a) && inv.has(o.b)){ b0.set(mechPairKey(inv.get(o.a), inv.get(o.b)), {...o, id: 'mf:' + o.id, a: inv.get(o.a), b: inv.get(o.b)}); sources.add(o.id); }
   }
-  const tm = MOL_TM_MORPH;
+  const large = isLargeReaction(items.length);
+  const tm = large ? {...MOL_TM_MORPH,fm0:.16,fm1:.65,fd0:.23,ft0:.24} : MOL_TM_MORPH;
   const rigid = [];
   for (const [key, b] of b1){ const q = b0.get(key); if (q && isCovLike(q) && isCovLike(b)) rigid.push({u: b.a, v: b.b}); }
-  const tr = molTransition({tm, atoms: items, b0, b1, auto: true, pos: () => new Map()});
+  const tr = molTransition({tm, atoms: items, b0, b1, auto: !large, pos: () => new Map()});
   // as vibrações: ligações que se rompem (antes de sair) e que se formam (depois de chegar)
-  tr.pos = morphMotion(items, rigid, tm, tr.bonds.filter(b => b.kind === 'break'), tr.bonds.filter(b => b.kind === 'form'));
+  tr.pos = morphMotion(items, rigid, tm, tr.bonds.filter(b => b.kind === 'break'),
+    tr.bonds.filter(b => b.kind === 'form'), b1.values());
   tr.sources = sources;
   return tr;
 }
@@ -26813,7 +26835,7 @@ function morphSides(arrow, pool, loose){
   const L = Math.hypot(arrow.x2 - arrow.x1, arrow.y2 - arrow.y1) || 1, ux = (arrow.x2 - arrow.x1) / L, uy = (arrow.y2 - arrow.y1) / L;
   const mx = (arrow.x1 + arrow.x2) / 2, my = (arrow.y1 + arrow.y2) / 2;
   const along = (x, y) => (x - mx) * ux + (y - my) * uy, across = (x, y) => -(x - mx) * uy + (y - my) * ux;
-  let cand = pool;
+  let cand = pool, framed = false;
   if (!loose){
     // o menor retângulo (painel) que contém a seta inteira
     let frame = null, fa = Infinity;
@@ -26825,6 +26847,7 @@ function morphSides(arrow, pool, loose){
       frame = {x1, y1, x2, y2}; fa = (x2 - x1) * (y2 - y1);
     }
     if (frame){
+      framed = true;
       const inF = (x, y) => x >= frame.x1 && x <= frame.x2 && y >= frame.y1 && y <= frame.y2;
       const atomsIn = new Set(pool.filter(o => o.t === 'atom' && inF(o.x, o.y)).map(o => o.id));
       cand = pool.filter(o => {
@@ -26838,10 +26861,13 @@ function morphSides(arrow, pool, loose){
   const g = buildGraph(cand);
   if (!g.atoms.size) return null;
   let fs = 0; for (const a of g.atoms.values()) fs += atomFS(a); fs /= g.atoms.size;
-  const L0 = 2.2 * fs, band = loose ? Infinity : Math.max(0.8 * L, 5.5 * fs);
+  const L0 = 2.2*fs;
+  // A selection or a frame with one arrow defines the whole reaction, including other rows.
+  const fullScope = loose || framed && !cand.some(o => o !== arrow && isRxnArrow(o));
+  const band = fullScope ? Infinity : Math.max(.8*L,5.5*fs);
   // as outras setas de reação paralelas a esta
   const others = [];
-  for (const o of cand) if (o !== arrow && isRxnArrow(o)){
+  for (const o of cand) if (!loose && o !== arrow && isRxnArrow(o)){
     const len = Math.hypot(o.x2 - o.x1, o.y2 - o.y1) || 1;
     if (Math.abs((o.x2 - o.x1) * ux + (o.y2 - o.y1) * uy) / len < 0.8) continue;
     const cx = (o.x1 + o.x2) / 2, cy = (o.y1 + o.y2) / 2;
@@ -26897,6 +26923,32 @@ function morphSplit(pool){
   }
   return null;
 }
+function reactionAtomCounts(atoms){
+  const counts = new Map();
+  for (const atom of atoms) counts.set(atom.el,(counts.get(atom.el) || 0)+1);
+  return counts;
+}
+function reactionFormula(counts){
+  const elements = [...counts.keys()].sort((a,b) => {
+    if (counts.has('C')){
+      const rank = s => s === 'C' ? 0 : s === 'H' ? 1 : 2;
+      const order = rank(a)-rank(b);
+      if (order) return order;
+    }
+    return a.localeCompare(b);
+  });
+  const subscripts = '₀₁₂₃₄₅₆₇₈₉';
+  return elements.map(el => el+(counts.get(el)>1 ? String(counts.get(el)).replace(/\d/g,n => subscripts[+n]) : '')).join('');
+}
+function reactionBalance(left,right){
+  return [...new Set([...left.keys(),...right.keys()])].flatMap(el => {
+    const a = left.get(el) || 0, b = right.get(el) || 0;
+    return a === b ? [] : [`${el}: ${a} → ${b}`];
+  });
+}
+const isLargeReaction = atoms => atoms > 18;
+const reactionMorphDuration = atoms => anDur(AN_MORPH + clamp((atoms-18)*85,0,3500));
+const reactionMorphAtoms = (list,T,p) => list.filter(o => o.t === 'atom' && o.mf && Array.isArray(o.stIn) && T.P(o.stIn) === p);
 /* marca a transformação: os produtos entram no passo (cada átomo com a sua origem, o.mf) e os reagentes ficam
    esmaecidos (mode 'dim': o.stDim) ou somem (mode 'out': o.stOut). Devolve quantos átomos viajam e o que não fecha no balanço. */
 function morphAssign(sd, step, mode){
@@ -26906,17 +26958,15 @@ function morphAssign(sd, step, mode){
   for (const o of [...Pr.bonds, ...Pr.other]){ o.stIn = step.slice(); delete o.stDim; }
   const key = mode === 'out' ? 'stOut' : 'stDim';
   for (const o of [...R.atoms, ...R.bonds, ...R.other]){ o[key] = step.slice(); delete o[key === 'stOut' ? 'stDim' : 'stOut']; }
-  const cnt = arr => { const m = new Map(); for (const a of arr) m.set(a.el, (m.get(a.el) || 0) + 1); return m; };
-  const cr = cnt(R.atoms), cp = cnt(Pr.atoms), diff = [];
-  for (const el of new Set([...cr.keys(), ...cp.keys()])) if ((cr.get(el) || 0) !== (cp.get(el) || 0)) diff.push(`${el}: ${cr.get(el) || 0} → ${cp.get(el) || 0}`);
-  return {n: map.size, diff};
+  return {n:map.size,diff:reactionBalance(reactionAtomCounts(R.atoms),reactionAtomCounts(Pr.atoms))};
 }
 const morphSameStep = (t, s) => Array.isArray(t) && t[0] === s[0] && t[1] === s[1];
 // fora do passo a passo: mostra a transformação agora (não muda nada no quadro)
 function morphRunNow(step){
   if (stepActive()) stepExit();
-  if (!objs().some(o => o.t === 'atom' && o.mf && morphSameStep(o.stIn, step))) return;
-  animRun({kind: 'morph', id: 'morph:' + step.join('.'), step: step.slice(), dur: anDur(AN_MORPH)});
+  const atoms = objs().filter(o => o.t === 'atom' && o.mf && morphSameStep(o.stIn,step));
+  if (!atoms.length) return;
+  animRun({kind:'morph',id:'morph:'+step.join('.'),step:step.slice(),dur:reactionMorphDuration(atoms.length)});
 }
 
 /* colchetes de íons poliatômicos depois de um mecanismo: se o íon se ligou a algo de fora (ou se partiu), o colchete
@@ -27049,12 +27099,14 @@ function molDisplay(L, T, p, pf, el, runs, post){
   }
   // 2) transformações: os átomos viajam dos reagentes para os produtos
   const morphs = [];
-  if (T && pf != null && pf === p - 1){
-    const prods = L.filter(o => o.t === 'atom' && o.mf && Array.isArray(o.stIn) && T.P(o.stIn) === p);
+  if (T && pf != null && Math.abs(pf-p) === 1){
+    const forward = pf === p-1, cue = forward ? p : pf;
+    const prods = reactionMorphAtoms(L,T,cue);
     if (prods.length){
-      morphs.push({key: 'f' + p, prods, k: clamp(el / anDur(AN_MORPH), 0, 1), popped: STEP.popped,
-        isDim: o => Array.isArray(o.stDim) && T.P(o.stDim) === p, isOut: o => Array.isArray(o.stOut) && T.P(o.stOut) === p});
-      M.lateIn = true;
+      const elapsed = forward ? el : Math.max(0,STEP.dur-el);
+      morphs.push({key:'f'+cue,prods,k:clamp(elapsed/reactionMorphDuration(prods.length),0,1),popped:forward ? STEP.popped : null,
+        isDim:o => Array.isArray(o.stDim) && T.P(o.stDim) === cue,isOut:o => Array.isArray(o.stOut) && T.P(o.stOut) === cue});
+      M.lateIn = forward;
     }
   }
   for (const r of runs) if (r.kind === 'morph'){
@@ -27316,6 +27368,134 @@ function presentationMotionDialog(a, b, s, next){
   step.focus();
 }
 /* transformação (reagentes → produtos): marca o passo e diz o que encontrou */
+function reactionTemplates(side){
+  const g = buildGraph([...side.atoms,...side.bonds]);
+  return [...components(g,['cov','dat','ion'])].map(ids => {
+    const atoms = [...ids].map(id => g.atoms.get(id));
+    const bonds = g.bonds.filter(b => ids.has(b.a) && ids.has(b.b));
+    const attached = side.other.filter(o => o.t === 'brk' && o.atoms.length && o.atoms.every(id => ids.has(id)) ||
+      o.t === 'orb' && ids.has(o.at));
+    return {atoms,bonds,attached,counts:reactionAtomCounts(atoms),box:motionGroupBounds(atoms)};
+  }).sort((a,b) => a.box.x1-b.box.x1 || a.box.y1-b.box.y1);
+}
+function reactionCopyCounts(rows){
+  const counts = new Map();
+  for (const row of rows) for (const [el,n] of row.template.counts) counts.set(el,(counts.get(el) || 0)+n*row.count);
+  return counts;
+}
+function cloneReactionMolecule(template,cx,cy,maxWidth,maxHeight){
+  const {atoms,bonds,attached,box} = template;
+  const [px,py] = boxCenter(box), scale = Math.min(1,maxWidth/Math.max(1,box.x2-box.x1),maxHeight/Math.max(1,box.y2-box.y1));
+  const ids = new Map(atoms.map(a => [a.id,uid()]));
+  const clone = o => {
+    const copy = deep(o);
+    for (const key of ['stIn','stOut','stDim','stPlay','stTrace','stMorph','mf','nm','sc','scAuthored','lock']) delete copy[key];
+    fxClearTags(copy);
+    copy.id = ids.get(o.id) || uid();
+    return copy;
+  };
+  const newAtoms = atoms.map(a => {
+    const cp = {...clone(a),x:cx+(a.x-px)*scale,y:cy+(a.y-py)*scale,fs:atomFS(a)*scale};
+    if (cp.chargeOffsets) for (const [key,delta] of Object.entries(cp.chargeOffsets)){
+      if (Array.isArray(delta)) cp.chargeOffsets[key] = delta.map(v => v*scale);
+    }
+    return cp;
+  });
+  const newBonds = bonds.map(b => ({...clone(b),a:ids.get(b.a),b:ids.get(b.b)}));
+  const newAttached = attached.map(o => {
+    const copy = clone(o);
+    if (o.t === 'brk') copy.atoms = o.atoms.map(id => ids.get(id));
+    else {
+      copy.at = ids.get(o.at);
+      for (const key of ['dx','dy','sz']) if (Number.isFinite(copy[key])) copy[key] *= scale;
+    }
+    return copy;
+  });
+  return {atoms:newAtoms,bonds:newBonds,other:newAttached};
+}
+function createReactionCopiesPage(left,right){
+  const size = {w:174,h:132};
+  const columns = rows => Math.max(1,Math.min(4,Math.max(...rows.map(row => row.count))));
+  const leftWidth = columns(left)*size.w, rightStart = leftWidth+198;
+  const pg = newPage(stepsText('Transformação da reação','Reaction transformation'));
+  const fill = (rows,start) => {
+    const side = {atoms:[],bonds:[],other:[]}, cols = columns(rows);
+    let rowOffset = 0;
+    for (const item of rows){
+      for (let i = 0; i < item.count; i++){
+        const x = start+(i%cols+.5)*size.w, y = 88+(rowOffset+Math.floor(i/cols)+.5)*size.h;
+        const copy = cloneReactionMolecule(item.template,x,y,size.w-16,size.h-14);
+        for (const key of ['atoms','bonds','other']) side[key].push(...copy[key]);
+      }
+      rowOffset += Math.ceil(item.count/cols);
+    }
+    return {side,height:88+rowOffset*size.h};
+  };
+  const A = fill(left,12), B = fill(right,rightStart);
+  const hgt = Math.max(A.height,B.height), axis = 88+(hgt-88)/2;
+  const label = (name,x) => ({t:'text',id:uid(),x,y:22,s:name,fs:32,c:'p0',font:'sans',bold:true});
+  pg.objects = [
+    label(stepsText('Reagentes','Reactants'),22), label(stepsText('Produtos','Products'),rightStart+6),
+    ...A.side.atoms,...A.side.bonds,...A.side.other,...B.side.atoms,...B.side.bonds,...B.side.other,
+    {t:'shape',s:'arrow',id:uid(),x1:leftWidth+37,y1:axis,x2:rightStart-23,y2:axis,c:'p1',w:4,fill:'none'}
+  ];
+  const result = morphAssign({R:A.side,P:B.side},[0,1],'out');
+  if (result.diff.length || result.n !== B.side.atoms.length) return false;
+  pg.stops = [[0,0,rightStart+columns(right)*size.w+20,hgt+24]];
+  pg.view = viewForRect(...pg.stops[0]);
+  closeModal();
+  stepExit();
+  const at = S.doc.cur+1;
+  S.doc.pages.splice(at,0,pg);
+  gotoPage(at,{land:false});
+  afterChange();
+  updateStepBar(true);
+  return true;
+}
+function openReactionCopies(reaction){
+  const source = page(), atRevision = S.rev;
+  const left = reactionTemplates(reaction.R).map(template => ({template,count:1}));
+  const right = reactionTemplates(reaction.P).map(template => ({template,count:1}));
+  const summary = h('p',{class:'mtext',role:'status'});
+  const create = h('button',{type:'button',class:'btn',disabled:true},
+    stepsText('Criar página da reação','Create reaction page'));
+  const sides = (rows,title) => h('section',{class:'reaction-side'},h('h3',{},title),
+    rows.map(row => {
+      const formula = reactionFormula(row.template.counts);
+      const input = h('input',{type:'number',class:'tinput',min:1,max:99,step:1,value:1,
+        'aria-label':title+' '+formula,oninput:e => { row.count = e.target.valueAsNumber; update(); }});
+      return h('label',{class:'reaction-molecule'},h('span',{},formula),input);
+    }));
+  const renderCounts = (a,b) => a+(a === b ? ' = ' : ' → ')+b;
+  function update(){
+    const valid = [...left,...right].every(row => Number.isSafeInteger(row.count) && row.count >= 1 && row.count <= 99);
+    if (!valid){
+      summary.textContent = stepsText('Use números inteiros entre 1 e 99.','Use whole numbers from 1 to 99.');
+      create.disabled = true;
+      return;
+    }
+    const a = reactionCopyCounts(left), b = reactionCopyCounts(right);
+    const total = counts => [...counts.values()].reduce((sum,n) => sum+n,0);
+    const countA = total(a), countB = total(b), diff = reactionBalance(a,b);
+    summary.textContent = stepsText('Átomos: ','Atoms: ')+renderCounts(countA,countB)+' · '+(diff.length ?
+      diff.join(', ') : reactionFormula(a));
+    create.disabled = !!diff.length;
+  }
+  create.onclick = () => {
+    if (create.disabled || source !== page() || atRevision !== S.rev) return;
+    if (!createReactionCopiesPage(left,right)){
+      summary.textContent = stepsText('A transformação exige um par para cada átomo.','The transformation needs a match for each atom.');
+    }
+  };
+  const pt = stepsText;
+  modal(pt('Coeficientes da reação','Reaction coefficients'),h('div',{class:'reaction-copies'},
+    h('p',{class:'mtext'},pt('Se o quadro tiver todas as moléculas desenhadas, selecione a seta e todas as estruturas para incluir as outras linhas. Para expandir um esquema compacto, indique a quantidade de cópias de cada estrutura e gere uma nova página.',
+      'If the board already has every molecule, select the arrow and all structures to include the other rows. To expand a compact equation, enter the number of copies of each structure and create a new page.')),
+    sides(left,pt('Reagentes','Reactants')),sides(right,pt('Produtos','Products')),summary),[
+      h('button',{type:'button',class:'btn ghost',onclick:closeModal},pt('Cancelar','Cancel')),create
+  ]);
+  update();
+}
 function morphMenuAssign(sd, step, mode){
   pushUndo();
   const r = morphAssign(sd, step, mode);
@@ -27331,11 +27511,17 @@ function morphMenuAssign(sd, step, mode){
 function morphSidesFor(hit){
   const o = hit.type === 'obj' ? hit.obj : null;
   const sel = S.sel.size > 1 ? Array.from(S.sel).map(getObj).filter(Boolean) : null;
-  if (sel && sel.filter(x => x.t === 'atom').length >= 2){
-    // seleção: com os átomos vão as ligações entre eles
-    const idset = new Set(sel.map(x => x.id)), pool = sel.concat(objs().filter(x => x.t === 'bond' && !idset.has(x.id) && idset.has(x.a) && idset.has(x.b)));
-    const ar = isRxnArrow(o) ? o : sel.find(isRxnArrow);
-    return ar ? morphSides(ar, pool, true) : morphSplit(pool);
+  if (sel){
+    const arrow = isRxnArrow(o) ? o : sel.find(isRxnArrow);
+    if (arrow && sel.some(x => x.t === 'atom' || x.t === 'bond')){
+      const ids = new Set(visualStepTargets(sel));
+      ids.add(arrow.id);
+      return morphSides(arrow,objs().filter(x => ids.has(x.id)),true);
+    }
+    if (sel.filter(x => x.t === 'atom').length >= 2){
+      const ids = new Set(sel.map(x => x.id));
+      return morphSplit(sel.concat(objs().filter(x => x.t === 'bond' && !ids.has(x.id) && ids.has(x.a) && ids.has(x.b))));
+    }
   }
   return isRxnArrow(o) ? morphSides(o, objs(), false) : null;
 }
@@ -27498,7 +27684,8 @@ function renderVisualSteps(){
     targets.every(o => !isLocked(o) && !complexStepObject(o) && !o.stOut) &&
     motionPoseGroup(selected[1]).every(o => !o.stIn) &&
     !pg.objects.some(o => motionReferenceIds(o).some(id => ids.includes(id)));
-  const reaction = canEdit && selected.length === 1 && isRxnArrow(first) ? morphSidesFor({type: 'obj', obj: first}) : null;
+  const arrows = selected.filter(isRxnArrow);
+  const reaction = canEdit && arrows.length === 1 ? morphSidesFor({type:'obj',obj:arrows[0]}) : null;
   const reactionObjects = side => [...side.atoms, ...side.bonds, ...side.other];
   const canReact = reaction && reactionObjects(reaction.R).every(o =>
     !isLocked(o) && !complexStepObject(o) && !o.stOut && (!o.stIn || compareVisualCues(o.stIn, cue) < 0)) &&
@@ -27541,7 +27728,17 @@ function renderVisualSteps(){
       button(stepsText('Sumir', 'Hide'), 'hide', canHide, () => animAssign(ids, 'stOut', cue)),
       button(stepsText('Mover seleção…', 'Move selection…'), 'shift', canShift, () => chooseStepDestination(movers, cue)),
       button(stepsText('Mover entre passos…', 'Move between steps…'), 'move', canMove, () => presentationMotionDialog(...selected, ...cue)),
-      button(stepsText('Transformar reação', 'Transform reaction'), 'reaction', canReact, () => morphMenuAssign(reaction, cue, 'dim'))),
+      button(stepsText('Transformar reação', 'Transform reaction'), 'reaction', canReact, () => {
+        const left = reactionAtomCounts(reaction.R.atoms), right = reactionAtomCounts(reaction.P.atoms);
+        if (reactionBalance(left,right).length) openReactionCopies(reaction);
+        else morphMenuAssign(reaction,cue,isLargeReaction(reaction.P.atoms.length) ? 'out' : 'dim');
+      })),
+    reaction && h('p',{class:'vs-help',role:'status'},stepsText('Átomos selecionados: ','Selected atoms: ') +
+      reaction.R.atoms.length + ' → ' + reaction.P.atoms.length + ' · ' +
+      reactionFormula(reactionAtomCounts(reaction.R.atoms)) + ' → ' + reactionFormula(reactionAtomCounts(reaction.P.atoms))),
+    !scripted && !reaction && arrows.length === 1 && h('p',{class:'vs-help'},
+      stepsText('Selecione estruturas moleculares editáveis dos dois lados da seta.',
+        'Select editable molecular structures on both sides of the arrow.')),
     rows.length
       ? h('ol', {class: 'vs-list'}, rows.map((row, i) => h('li', {},
         h('span', {}, stepLabel(timeline, ...row.cue) + ' · ' + [...row.labels].join(', ')),
@@ -31108,7 +31305,8 @@ function spScenePose(o,m){
     ...(o.fs ? {fs:o.fs*w} : {}), ...(o.unit ? {unit:o.unit*w} : {})};
 }
 function stepNativeBackMs(pg,T,p){
-  let total = 0;
+  const reaction = reactionMorphAtoms(pg.objects,T,p);
+  let total = reaction.length ? reactionMorphDuration(reaction.length)/1000 : 0;
   for (const o of pg.objects) for (const a of Array.isArray(o.fxDo) ? o.fxDo : []){
     const reversible = (a?.k === 'spboard' && SP_TYPES.has(o.t)) || isBoardMove(a);
     if (!reversible || !Array.isArray(a.at) || T.P(a.at) !== p) continue;

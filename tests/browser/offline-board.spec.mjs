@@ -908,3 +908,156 @@ test('uses the dissolve when the elements match but the bond order differs', asy
   await page.getByRole('button',{name:'Aplicar ao passo'}).click();
   expect((await docState(page)).pages[0].objects.at(-1).stMorph.atomPairs).toBeUndefined();
 });
+
+function combustionFixture(expanded) {
+  const objects = [];
+  const add = (kind, x, y, key) => {
+    const atoms = [], bonds = [];
+    const atom = (el, x0, y0) => {
+      const id = key+'-a'+atoms.length;
+      atoms.push({t:'atom',id,el,x:x+x0,y:y+y0,q:0,e:[],fs:19});
+      return id;
+    };
+    const bond = (a,b,o=1) => bonds.push({t:'bond',id:key+'-b'+bonds.length,a,b,k:'cov',o});
+    if (kind === 'benzene') {
+      const carbons = [], hydrogens = [];
+      for (let i=0; i<6; i++) {
+        const a = i*Math.PI/3;
+        carbons.push(atom('C',28*Math.cos(a),28*Math.sin(a)));
+        hydrogens.push(atom('H',56*Math.cos(a),56*Math.sin(a)));
+      }
+      carbons.forEach((id,i) => { bond(id,carbons[(i+1)%6],i%2+1); bond(id,hydrogens[i]); });
+    } else if (kind === 'oxygen') {
+      bond(atom('O',-23,0),atom('O',23,0),2);
+    } else if (kind === 'carbon dioxide') {
+      const c = atom('C',0,0);
+      bond(c,atom('O',-37,0),2);
+      bond(c,atom('O',37,0),2);
+    } else {
+      const o = atom('O',0,-10);
+      bond(o,atom('H',-28,18));
+      bond(o,atom('H',28,18));
+    }
+    objects.push(...atoms,...bonds);
+  };
+  if (expanded) {
+    for (let i=0; i<2; i++) add('benzene',260+i*155,130,'r-benzene-'+i);
+    for (let i=0; i<15; i++) add('oxygen',190+(i%4)*112,245+Math.floor(i/4)*109,'r-oxygen-'+i);
+    for (let i=0; i<12; i++) add('carbon dioxide',750+(i%4)*118,136+Math.floor(i/4)*109,'p-co2-'+i);
+    for (let i=0; i<6; i++) add('water',750+(i%4)*118,463+Math.floor(i/4)*109,'p-water-'+i);
+  } else {
+    add('benzene',240,350,'r-benzene');
+    add('oxygen',430,350,'r-oxygen');
+    add('carbon dioxide',785,350,'p-co2');
+    add('water',940,350,'p-water');
+    for (const [i,x,n] of [[0,153,'2'],[1,370,'15'],[2,700,'12'],[3,893,'6']])
+      objects.push({t:'text',id:'coef-'+i,x,y:335,s:n,fs:20,c:'p0',font:'sans'});
+  }
+  objects.push({t:'shape',id:'reaction-arrow',s:'arrow',x1:560,x2:670,y1:350,y2:350,c:'p1',w:4,fill:'none'});
+  return manualFixture(objects);
+}
+
+function checkCombustionMapping(objects) {
+  const atoms = new Map(objects.filter(o => o.t === 'atom').map(o => [o.id,o]));
+  const reactants = [...atoms.values()].filter(o => o.stOut);
+  const products = [...atoms.values()].filter(o => o.stIn);
+  expect(reactants).toHaveLength(54);
+  expect(products).toHaveLength(54);
+  expect(new Set(products.map(o => o.mf))).toEqual(new Set(reactants.map(o => o.id)));
+  expect(products.every(o => atoms.get(o.mf)?.el === o.el)).toBe(true);
+  expect(objects.filter(o => o.t === 'bond' && o.stOut)).toHaveLength(39);
+  expect(objects.filter(o => o.t === 'bond' && o.stIn)).toHaveLength(36);
+  return {reactants,products};
+}
+
+async function observeReaction(page,key) {
+  await page.evaluate(() => {
+    window.reactionFrames = new Promise(resolve => {
+      const frames = [];
+      const start = performance.now();
+      const read = () => {
+        const { STEP, animDisplay } = window.lousaAnim;
+        const visible = animDisplay()?.list || [];
+        const mapped = visible.filter(o => o.t === 'atom' && Number.isFinite(o._f));
+        if (mapped.length && STEP.dur) {
+          frames.push({mapped:mapped.length,moving:mapped.filter(o => o._f>.08 && o._f<.92).length,
+            visible:visible.filter(o => o.t === 'atom').length});
+        }
+        if (performance.now()-start > 1650) return resolve(frames);
+        requestAnimationFrame(read);
+      };
+      requestAnimationFrame(read);
+    });
+  });
+  await page.keyboard.press(key);
+  return page.evaluate(() => window.reactionFrames);
+}
+
+test('includes all selected rows and maps all 54 combustion atoms in staggered waves', async ({ page }) => {
+  const fixture = combustionFixture(true);
+  await importBoard(page,fixture);
+  await expect.poll(async () => (await docState(page)).pages[0].objects.length).toBe(fixture.doc.pages[0].objects.length);
+  const panel = await openVisualSteps(page);
+  await page.mouse.click(615,350);
+  await expect(panel.getByText('Átomos selecionados', {exact:false})).toBeVisible();
+  await expect(panel.getByText('Átomos selecionados: 54 → 54', {exact:false})).toHaveCount(0);
+  await page.keyboard.press('Control+a');
+  await expect(panel.getByText('Átomos selecionados: 54 → 54 · C₁₂H₁₂O₃₀ → C₁₂H₁₂O₃₀')).toBeVisible();
+  await panel.getByRole('button',{name:'Transformar reação',exact:true}).click();
+  const {reactants,products} = checkCombustionMapping((await docState(page)).pages[0].objects);
+  await panel.getByRole('button',{name:'Ensaiar com PgDn / PgUp'}).click();
+  const visibleIds = async () => (await renderedObjects(page)).filter(o => o.t === 'atom').map(o => o.id).sort();
+  const ids = atoms => atoms.map(o => o.id).sort();
+  await expect.poll(visibleIds).toEqual(ids(reactants));
+  // The speed control changes rehearsal speed without changing wave membership.
+  await page.evaluate(() => { window.lousaAnim.ACLK.speed = 3; });
+  const forward = await observeReaction(page,'PageDown');
+  expect(forward.some(f => f.mapped===54 && f.moving>=8)).toBe(true);
+  expect(Math.max(...forward.map(f => f.moving))).toBeLessThanOrEqual(24);
+  expect(forward.every(f => f.visible===54)).toBe(true);
+  await expect.poll(visibleIds,{timeout:10000}).toEqual(ids(products));
+  const backward = await observeReaction(page,'PageUp');
+  expect(backward.some(f => f.mapped===54 && f.moving>0)).toBe(true);
+  await expect.poll(visibleIds,{timeout:10000}).toEqual(ids(reactants));
+});
+
+test('expands benzene-combustion coefficients from the dialog into a separate editable page', async ({ page }) => {
+  const fixture = combustionFixture(false);
+  await importBoard(page,fixture);
+  await expect.poll(async () => (await docState(page)).pages[0].objects.length).toBe(fixture.doc.pages[0].objects.length);
+  const before = (await docState(page)).pages[0];
+  const panel = await openVisualSteps(page);
+  await page.mouse.click(615,350);
+  await expect(panel.getByText('Átomos selecionados: 14 → 6', {exact:false})).toBeVisible();
+  await panel.getByRole('button',{name:'Transformar reação',exact:true}).click();
+  const dialog = page.getByRole('dialog',{name:'Coeficientes da reação'});
+  const create = dialog.getByRole('button',{name:'Criar página da reação'});
+  await expect(create).toBeDisabled();
+  for (const [name,count] of [['Reagentes C₆H₆','2'],['Reagentes O₂','15'],['Produtos CO₂','12'],['Produtos H₂O','6']])
+    await dialog.getByRole('spinbutton',{name,exact:true}).fill(count);
+  await expect(dialog.getByRole('status')).toHaveText('Átomos: 54 = 54 · C₁₂H₁₂O₃₀');
+  await expect(create).toBeEnabled();
+  await create.click();
+  await expect(page.locator('#pgLabel')).toHaveText('2 / 2');
+  const [original,expanded] = (await docState(page)).pages;
+  expect(original).toEqual(before);
+  expect(expanded.stops).toHaveLength(1);
+  checkCombustionMapping(expanded.objects);
+  await panel.getByRole('button',{name:'Ensaiar com PgDn / PgUp'}).click();
+  await expect(page.locator('#stepBar .sblab')).toHaveText('0 / 1');
+  await page.keyboard.press('Escape');
+  const saved = await saveBoard(page);
+  checkCombustionMapping(saved.doc.pages[1].objects);
+});
+
+test('includes off-axis reaction rows inside a frame containing one arrow', async ({ page }) => {
+  const fixture = combustionFixture(true);
+  const objects = fixture.doc.pages[0].objects;
+  objects.unshift({t:'shape',s:'rect',id:'reaction-frame',x1:115,y1:65,x2:1235,y2:720,
+    c:'p0',w:2,fill:'none'});
+  await importBoard(page,fixture);
+  await expect.poll(async () => (await docState(page)).pages[0].objects.length).toBe(objects.length);
+  const panel = await openVisualSteps(page);
+  await page.mouse.click(615,350);
+  await expect(panel.getByText('Átomos selecionados: 54 → 54 · C₁₂H₁₂O₃₀ → C₁₂H₁₂O₃₀')).toBeVisible();
+});
