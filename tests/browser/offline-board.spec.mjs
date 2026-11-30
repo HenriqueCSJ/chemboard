@@ -763,3 +763,148 @@ test('replaces the entire connected 2D structure with a live 3D model and reopen
   await page.keyboard.press('PageUp');
   await expect.poll(async () => (await renderedObjects(page)).map(o => o.id).sort()).toEqual(['bond','left','right']);
 });
+
+function objectPositions(group) {
+  return group.map(o => ({ id:o.id, t:o.t, x:o.x, y:o.y }));
+}
+
+async function observeMoleculeFrames(page,key) {
+  await page.evaluate(() => {
+    const read = () => {
+      const { STEP, animDisplay } = window.lousaAnim;
+      const list = animDisplay()?.list || [];
+      const frame = list.find(o => o.t === 'fxg' && o.geometry?.dots);
+      if (!frame) return null;
+      const plan = [...STEP.motion.targets.values()].find(move => move.molecule)?.molecule;
+      const a = frame.geometry.dots.map(dot => frame.view.point(dot.p).slice(0,3));
+      if (a.length !== plan.atoms.length || !frame.geometry.rods.length) return null;
+      const x0 = plan.atoms[0].source.x, x1 = plan.atoms[0].target[0];
+      const k = (a[0][0]-x0)/(x1-x0);
+      const error = a.reduce((max,p,i) => {
+        const {source,target} = plan.atoms[i], start = [source.x,source.y,0];
+        return Math.max(max,...p.map((v,j) => Math.abs(v-(start[j]+(target[j]-start[j])*k))));
+      },0);
+      const rodError = frame.geometry.rods.length === plan.rods.length ? Math.max(...frame.geometry.rods.map((rod,i) => {
+        const ref = plan.rods[i], p = frame.view.point(rod.p), q = frame.view.point(rod.q);
+        return Math.max(...ref.from.map((v,j) => Math.abs(p[j]-(v+(ref.a[j]-v)*k))),
+          ...ref.to.map((v,j) => Math.abs(q[j]-(v+(ref.b[j]-v)*k))));
+      })) : Infinity;
+      const canvas = document.querySelector('#board'), scale = canvas.width / innerWidth;
+      const [x,y] = a[0];
+      const sample = canvas.getContext('2d').getImageData(x*scale,y*scale,1,1).data;
+      const corner = canvas.getContext('2d').getImageData(1140*scale,450*scale,1,1).data;
+      return {k,error,rodError,atoms:a.length,rods:frame.geometry.rods.length,items:list.length,
+        painted:Math.hypot(sample[0]-corner[0],sample[1]-corner[1],sample[2]-corner[2])>25};
+    };
+    window.moleculeFrames = new Promise(resolve => {
+      const frames = [];
+      const start = performance.now();
+      const sample = () => {
+        const frame = read();
+        if (frame) frames.push(frame);
+        if (performance.now()-start > 2200) return resolve(frames);
+        requestAnimationFrame(sample);
+      };
+      requestAnimationFrame(sample);
+    });
+  });
+  await page.keyboard.press(key);
+  return page.evaluate(() => window.moleculeFrames);
+}
+
+test('tracks all atoms and bonds from Lewis to a model inserted with the actual 3D tool', async ({ page }) => {
+  const oxygen = {...atomGlyph('oxygen',285,290),el:'O'};
+  const h1 = {...atomGlyph('first-h',222,351),el:'H'};
+  const h2 = {...atomGlyph('second-h',372,332),el:'H'};
+  const objects = [oxygen,h1,h2,
+    {id:'bond-1',t:'bond',a:oxygen.id,b:h1.id,k:'cov',o:1},
+    {id:'bond-2',t:'bond',a:oxygen.id,b:h2.id,k:'cov',o:1}];
+  await importBoard(page,manualFixture(objects));
+  await expect.poll(async () => (await docState(page)).pages[0].objects.length).toBe(5);
+  await page.locator('[data-tool="select"]').click();
+  await page.mouse.click(oxygen.x,oxygen.y);
+  await page.locator('#rb-cube').click();
+  await page.getByRole('button',{name:'Inserir modelo 3D',exact:true}).click();
+  const model = (await docState(page)).pages[0].objects.find(o => o.t === 'spatial');
+  expect(new Set(model.sites.map(s => s.sourceAtomId))).toEqual(new Set([oxygen.id,h1.id,h2.id]));
+  const panel = await createVisualMorph(page,[oxygen.x,oxygen.y],[model.x+model.w*.2,model.y+model.h*.5]);
+  await expect(page.getByText('Cada átomo e ligação se move', {exact:false})).toBeVisible();
+  await page.getByRole('button',{name:'Aplicar ao passo'}).click();
+  const plan = (await docState(page)).pages[0].objects.find(o => o.id === model.id).stMorph;
+  expect(new Map(plan.atomPairs)).toEqual(new Map(model.sites.map(site => [site.sourceAtomId,site.id])));
+  await panel.getByRole('button',{name:'Ensaiar com PgDn / PgUp'}).click();
+  const forward = await observeMoleculeFrames(page,'PageDown');
+  expect(forward.some(frame => frame.k>.27 && frame.k<.85 && frame.items===1 && frame.atoms===3 &&
+    frame.rods===4 && frame.error<1e-6 && frame.rodError<1e-6 && frame.painted)).toBe(true);
+  await expect.poll(async () => (await renderedObjects(page)).map(o => o.t)).toEqual(['spatial']);
+  const [landed] = await renderedObjects(page);
+  expect({x:landed.x,y:landed.y,camera:landed.camera,sites:landed.sites,edges:landed.edges}).toEqual(
+    {x:model.x,y:model.y,camera:model.camera,sites:model.sites,edges:model.edges});
+  const targetProjection = () => page.evaluate(() =>
+    [...window.lousaAnim.STEP.motion.targets.values()][0].molecule.atoms.map(a => a.target));
+  const beforeOrbit = await targetProjection();
+  await page.locator('[data-tool="hand"]').click();
+  await page.mouse.move(model.x+model.w*.4,model.y+model.h*.5);
+  await page.mouse.down();
+  await page.mouse.move(model.x+model.w*.4+55,model.y+model.h*.5+16,{steps:6});
+  await page.mouse.up();
+  const backward = await observeMoleculeFrames(page,'PageUp');
+  const afterOrbit = await targetProjection();
+  expect(Math.max(...afterOrbit.map((p,i) => Math.hypot(p[0]-beforeOrbit[i][0],p[1]-beforeOrbit[i][1])))).toBeGreaterThan(5);
+  expect(backward.some(frame => frame.k>.1 && frame.k<.9 && frame.items===1)).toBe(true);
+  await expect.poll(async () => objectPositions(await renderedObjects(page))).toEqual(objectPositions(objects));
+  await page.keyboard.press('Escape');
+  const saved = await saveBoard(page);
+  await importBoard(page,saved);
+  await page.getByRole('button',{name:'Substituir o quadro atual'}).click();
+  const reopened = await openVisualSteps(page);
+  await reopened.getByRole('button',{name:'Ensaiar com PgDn / PgUp'}).click();
+  const replay = await observeMoleculeFrames(page,'PageDown');
+  expect(replay.some(frame => frame.atoms===3 && frame.rods===4)).toBe(true);
+});
+
+function legacyDoubleBondModel() {
+  return {...liveModel('legacy',650,235,[37,24]),unit:45,
+    sites:[
+      {id:'O1',el:'O',p:[1.2,0,0],c:'#ff2929',r3:.42},
+      {id:'C1',el:'C',p:[-1.2,0,0],c:'#36324a',r3:.52}
+    ],
+    edges:[['C1','O1',{kind:'cov',order:2,side:[0,1,0]}]]
+  };
+}
+const doubleBondSource = order => [
+  atomGlyph('carbon',245,290), {...atomGlyph('oxygen',390,301),el:'O'},
+  {id:'bond',t:'bond',a:'carbon',b:'oxygen',k:'cov',o:order}
+];
+
+test('matches an older model and keeps both tracks of its double bond in Canvas fallback', async ({ page }) => {
+  await page.addInitScript(() => {
+    const original = HTMLCanvasElement.prototype.getContext;
+    HTMLCanvasElement.prototype.getContext = function (kind,...args) {
+      return /^webgl/.test(kind) ? null : original.call(this,kind,...args);
+    };
+  });
+  await page.reload();
+  await page.waitForFunction(() => !!window.lousaAnim?.S.doc);
+  const model=legacyDoubleBondModel();
+  await importBoard(page,manualFixture([...doubleBondSource(2),model]));
+  await expect.poll(async () => (await docState(page)).pages[0].objects.length).toBe(4);
+  const panel = await createVisualMorph(page,[245,290],[720,305]);
+  await expect(page.getByText('Cada átomo e ligação se move',{exact:false})).toBeVisible();
+  await page.getByRole('button',{name:'Aplicar ao passo'}).click();
+  const target = (await docState(page)).pages[0].objects.at(-1);
+  expect(new Map(target.stMorph.atomPairs)).toEqual(new Map([['carbon','C1'],['oxygen','O1']]));
+  await panel.getByRole('button',{name:'Ensaiar com PgDn / PgUp'}).click();
+  const frames = await observeMoleculeFrames(page,'PageDown');
+  expect(frames.some(frame => frame.atoms===2 && frame.rods===4 && frame.k>.27 && frame.k<.86 &&
+    frame.rodError<1e-6 && frame.painted)).toBe(true);
+});
+
+test('uses the dissolve when the elements match but the bond order differs', async ({ page }) => {
+  await importBoard(page,manualFixture([...doubleBondSource(1),legacyDoubleBondModel()]));
+  await expect.poll(async () => (await docState(page)).pages[0].objects.length).toBe(4);
+  await createVisualMorph(page,[245,290],[720,305]);
+  await expect(page.getByText('Os objetos se alinham e o destino',{exact:false})).toBeVisible();
+  await page.getByRole('button',{name:'Aplicar ao passo'}).click();
+  expect((await docState(page)).pages[0].objects.at(-1).stMorph.atomPairs).toBeUndefined();
+});

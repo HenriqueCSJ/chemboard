@@ -11807,7 +11807,13 @@ function pasteObjects(data, dx, dy, at){
       else {
         m.from = map[m.from];
         for (const key of groups) if (Array.isArray(m[key])) m[key] = m[key].map(id => map[id]);
+        if (Array.isArray(m.atomPairs)) m.atomPairs = m.atomPairs.filter(pair => Array.isArray(pair) && map[pair[0]])
+          .map(([atom,site]) => [map[atom],site]);
       }
+    }
+    if (o.t === 'spatial' && Array.isArray(o.sites)) for (const site of o.sites){
+      if (map[site.sourceAtomId]) site.sourceAtomId = map[site.sourceAtomId];
+      else delete site.sourceAtomId;
     }
     if (o.t === 'sea'){ o.ids = o.ids.map(a => map[a]).filter(Boolean); if (!o.ids.length) continue; addObj(o, {silent: true}); fresh.push(o.id); continue; }
     if (o.t === 'shape'){ for (const k of ['a1', 'a2']) if (o[k]){ if (map[o[k].id]) o[k].id = map[o[k].id]; else delete o[k]; } }
@@ -13649,7 +13655,7 @@ function insert3DModel(){
     const ordinal = (counts.get(a.el) || 0) + 1;
     counts.set(a.el, ordinal);
     const id = a.el + ordinal;
-    return {id, el:a.el, p:a.p.slice(), c:gl3Color(a.el), r3:atomRadius3D(a.el), s:V3.showLabels ? id : ''};
+    return {id, sourceAtomId:a.id, el:a.el, q:a.q, p:a.p.slice(), c:gl3Color(a.el), r3:atomRadius3D(a.el), s:V3.showLabels ? id : ''};
   });
   const edges = model.bonds.map(b => {
     const style = {kind:b.k, order:b.o};
@@ -23738,6 +23744,61 @@ function motionGroupBounds(group){
     return bounds && [bounds.x1,bounds.y1,bounds.x2,bounds.y2].every(Number.isFinite) ? bboxUnion(box,bounds) : box;
   },null);
 }
+const isFlatMoleculeAnchor = o => o.t === 'atom' || o.t === 'bond';
+const isNativeMoleculeModel = o => o.t === 'spatial' && !o.center && !o.v2 &&
+  ['bs','st','sf'].includes(o.style3d) && Array.isArray(o.sites) && Array.isArray(o.edges);
+function moleculeModelRoles(from,to){
+  if (isFlatMoleculeAnchor(from) && isNativeMoleculeModel(to)) return {model:to,reverse:false};
+  if (isNativeMoleculeModel(from) && isFlatMoleculeAnchor(to)) return {model:from,reverse:true};
+  return null;
+}
+function moleculeMorphEdgeKey(a,b,kind,order){
+  const ends = kind === 'dat' ? [a,b] : [a,b].sort();
+  return JSON.stringify([...ends,kind,order]);
+}
+function matchMoleculeModel(group,model,savedPairs){
+  const atoms = group.filter(o => o.t === 'atom');
+  const bonds = group.filter(o => o.t === 'bond');
+  const sites = model.sites, edges = model.edges;
+  if (!atoms.length || atoms.length !== sites.length || bonds.length !== edges.length) return null;
+  if (!sites.every(site => site && typeof site.id === 'string' && typeof site.el === 'string' &&
+      Array.isArray(site.p) && site.p.length === 3 && site.p.every(Number.isFinite))) return null;
+  const byAtom = new Map(atoms.map(a => [a.id,a]));
+  const bySite = new Map(sites.map(site => [site.id,site]));
+  if (bySite.size !== sites.length) return null;
+  const sourceBonds = new Map(bonds.map(bond => [moleculeMorphEdgeKey(bond.a,bond.b,bond.k,
+    bond.k === 'cov' ? bond.o || 1 : 1),bond]));
+  if (sourceBonds.size !== bonds.length || !edges.every(edge => Array.isArray(edge) && bySite.has(edge[0]) &&
+      bySite.has(edge[1]) && ['cov','dat','ion','hb'].includes(edge[2]?.kind) &&
+      [1,2,3].includes(edge[2].order) && (edge[2].order === 1 ||
+        Array.isArray(edge[2].side) && edge[2].side.length === 3 && edge[2].side.every(Number.isFinite)))) return null;
+
+  const validate = (pairs) => {
+    if (!Array.isArray(pairs) || pairs.length !== atoms.length || pairs.some(pair => !Array.isArray(pair) || pair.length !== 2)) return null;
+    const assignment = new Map(pairs.map(([atom,site]) => [site,atom]));
+    if (assignment.size !== sites.length || new Set(assignment.values()).size !== atoms.length) return null;
+    const matchedAtoms = sites.map(site => byAtom.get(assignment.get(site.id)));
+    if (matchedAtoms.some((a,i) => !a || a.el !== sites[i].el || (sites[i].q != null && (a.q || 0) !== sites[i].q))) return null;
+    const matchedBonds = edges.map(([a,b,style]) =>
+      sourceBonds.get(moleculeMorphEdgeKey(assignment.get(a),assignment.get(b),style.kind,style.order)));
+    if (matchedBonds.some(bond => !bond) || new Set(matchedBonds).size !== bonds.length) return null;
+    return {atoms:matchedAtoms,bonds:matchedBonds,pairs};
+  };
+  const known = validate(savedPairs) || validate(sites.map(site => [site.sourceAtomId,site.id]));
+  if (known) return known;
+
+  // Older boards may lack source IDs. Use the reaction matcher to propose a
+  // correspondence, then require all elements and bonds to agree.
+  const projection = spDepthView(model,null);
+  if (!projection) return null;
+  const projected = sites.map(site => {
+    const [x,y] = projection.point(site.p);
+    return {id:site.id,el:site.el,x,y};
+  });
+  const modelBonds = edges.map(([a,b,{kind,order}]) => ({a,b,k:kind,o:order}));
+  const guess = morphMap(atoms,projected,bonds,modelBonds);
+  return validate([...guess].map(([site,atom]) => [atom,site]));
+}
 function presentationMotionKind(a,b){
   if (!a || !b || a.id === b.id) return null;
   const native = nativeMotionKind(a,b);
@@ -24008,6 +24069,12 @@ function presentationMotion(pg, T, from, to){
         fromGroup.some(o => !Array.isArray(o.stOut) || T.P(o.stOut) !== to || !anVisAt(o,T,from)) ||
         toGroup.some(o => !Array.isArray(o.stIn) || T.P(o.stIn) !== to || !anVisAt(o,T,to))) continue;
     const timing = motionTiming(end.stMorph), move = {start,end,kind,pairs:end.stMorph.pairs,timing};
+    if (kind === 'handoff'){
+      const roles = moleculeModelRoles(start,end);
+      const group = roles?.reverse ? toGroup : fromGroup;
+      const match = roles ? matchMoleculeModel(group,roles.model,end.stMorph.atomPairs) : null;
+      if (match) move.molecule = planMoleculeModelMorph(group,roles,match);
+    }
     if (kind === 'ink') move.ink = planInkMorph(start,end);
     if (kind === 'contour') move.contour = planVisualContour(start,end);
     if (kind === 'handoff' || kind === 'glyphs'){
@@ -24274,7 +24341,7 @@ function animDisplay(){
       else if (move.kind === 'image') out.push(presentImageFrame(move.start, o, k));
       else if (move.kind === 'spatial') out.push(spCarry(move.start, o, k, pg.presentationBg));
       else if (move.kind === 'contour') out.push(...visualContourFrame(move,k));
-      else if (move.kind === 'handoff') out.push(...handoffFrame(move,k));
+      else if (move.kind === 'handoff') out.push(...(move.molecule ? moleculeModelMorphFrame(move.molecule,k) : handoffFrame(move,k)));
       else if (move.kind === 'glyphs') post.push(c => drawGlyphTransition(c,move,k));
       else post.push(c => drawFormulaTransition(c, move.start, o, k, move.pairs));
       continue;
@@ -27164,6 +27231,9 @@ function presentationMotionDialog(a, b, s, next){
   const pairsBox = h('div', {class: 'motion-pairs'});
   const note = h('p', {class: 'mtext', role: 'status'});
   const kind = presentationMotionKind(from,to), formula = kind === 'formula';
+  const moleculeRoles = moleculeModelRoles(from,to);
+  const moleculeMatch = moleculeRoles && matchMoleculeModel(motionPoseGroup(moleculeRoles.reverse ? to : from),moleculeRoles.model,
+    existing ? to.stMorph.atomPairs : null);
   let pending = null, pairs = existing && Array.isArray(to.stMorph.pairs) ? deep(to.stMorph.pairs) : [];
   const render = () => {
     picks.replaceChildren();
@@ -27193,6 +27263,9 @@ function presentationMotionDialog(a, b, s, next){
         ? text('Os termos em comum são associados automaticamente. Clique em dois termos para ajustar uma associação.',
           'Shared terms are matched automatically. Click two terms to adjust a match.')
         : text('Agora clique no termo de destino.', 'Now click its match in the target formula.');
+    } else if (moleculeMatch){
+      note.textContent = text('Cada átomo e ligação se move até a posição correspondente no modelo.',
+        'Each atom and bond moves to its matching position in the model.');
     } else if (kind === 'handoff'){
       note.textContent = text('Os objetos se alinham e o destino substitui a origem por dissolução.',
         'The objects move into alignment and dissolve from one to the other.');
@@ -27228,6 +27301,7 @@ function presentationMotionDialog(a, b, s, next){
     for (const o of toGroup) o.stIn = cue.slice();
     to.stMorph = {from:from.id,
       ...(formula && pairs.length ? {pairs} : {}),
+      ...(moleculeMatch ? {atomPairs:moleculeMatch.pairs} : {}),
       ...(fromGroup.length > 1 ? {fromGroup:fromGroup.map(o => o.id)} : {}),
       ...(toGroup.length > 1 ? {toGroup:toGroup.map(o => o.id)} : {})};
     closeModal(); stepExit(); S.sel.clear(); afterChange(); updateSelectionUI();
@@ -30257,12 +30331,12 @@ function spNativeRods(o,points,draw){
   const op = spTrack(o,'op'), rotation = spPoseMatrix(op.from,op.to,op.k);
   const index = new Map(o.sites.map((a,i) => [a.id,i]));
   const base = o.style3d === 'st' ? 0.17 : 0.11;
-  for (const [a,b,style] of o.edges){
+  for (const [edge,[a,b,style]] of o.edges.entries()){
     const i = index.get(a), j = index.get(b);
     if (i == null || j == null) continue;
     const p = points[i], q = points[j];
     if (style.kind === 'ion' || style.kind === 'hb'){
-      draw(p,q,0.045,style.kind === 'ion' ? '#ffcf5c' : '#6ec8ff',true);
+      draw(p,q,0.045,style.kind === 'ion' ? '#ffcf5c' : '#6ec8ff',true,edge,0,0,1);
       continue;
     }
     const offsets = style.order === 1 ? [0] : style.order === 2 ? [-0.13,0.13] : [-0.19,0,0.19];
@@ -30272,8 +30346,8 @@ function spNativeRods(o,points,draw){
       const from = k ? v3add(p,v3mul(side,k)) : p;
       const to = k ? v3add(q,v3mul(side,k)) : q;
       const mid = v3mul(v3add(from,to),0.5);
-      draw(from,mid,radius,o.sites[i].c);
-      draw(mid,to,radius,o.sites[j].c);
+      draw(from,mid,radius,o.sites[i].c,false,edge,k,0,.5);
+      draw(mid,to,radius,o.sites[j].c,false,edge,k,.5,1);
     }
   }
 }
@@ -30547,6 +30621,14 @@ function spLayerShape(axis,at,center,half){
     return p;
   });
 }
+function spTraceParts(p,q,draw){
+  const delta = v3sub(q,p);
+  const pieces = Math.ceil(clamp(v3len(delta)/.13,2,24));
+  for (let i=0; i<pieces; i++){
+    const from = i/pieces, to = (i+.58)/pieces;
+    draw(v3add(p,v3mul(delta,from)),v3add(p,v3mul(delta,to)),from,to);
+  }
+}
 function spDepthGroups(o,model,view){
   const dots = [], rods = [], planes = [], labels = [], circles = [], glows = [];
   const d = Math.min(o.w,o.h), ink = spColor(o), bg = spBackdrop(o);
@@ -30558,13 +30640,7 @@ function spDepthGroups(o,model,view){
   const addRod = (p,q,r,color,a=1) => {
     if (a > 0.003 && r > 0 && v3len(v3sub(p,q)) > 0.0001) rods.push({p,q,r:r*Math.sqrt(a),color});
   };
-  const trace = (p,q,color,alpha,r) => {
-    const delta = v3sub(q,p), len = v3len(delta);
-    const pieces = Math.ceil(clamp(len/0.13,2,24));
-    for (let i=0; i<pieces; i++){
-      addRod(v3add(p,v3mul(delta,i/pieces)),v3add(p,v3mul(delta,(i+0.58)/pieces)),r,muted(color,alpha));
-    }
-  };
+  const trace = (p,q,color,alpha,r) => spTraceParts(p,q,(a,b) => addRod(a,b,r,muted(color,alpha)));
   const addPlane = (corners,color,alpha,edgeR) => {
     if (alpha < 0.004) return;
     planes.push({corners,color,opacity:0.15*alpha});
@@ -30826,12 +30902,12 @@ function spDepthLabels(c,o,view,labels,circles){
     c.restore();
   }
 }
-function spDrawDepth(c,o,model){
-  const view = spDepthView(o,model);
+function spDrawDepth(c,o,model,motionFrame = null){
+  const view = motionFrame?.view || spDepthView(o,model);
   if (!view) return false;
   if (!SP_GL.tried && !spDepthInit()) return false;
   if (!SP_GL.renderer || SP_GL.lost) return false;
-  const {dots,rods,planes,labels,circles,glows} = spDepthGroups(o,model,view);
+  const {dots,rods,planes,labels,circles,glows} = motionFrame?.geometry || spDepthGroups(o,model,view);
   const {renderer:r,camera,delta,y,start,end} = SP_GL;
   try {
     const transform = c.getTransform(), px = Math.hypot(transform.a,transform.b), py = Math.hypot(transform.c,transform.d);
@@ -30868,10 +30944,11 @@ function spDrawDepth(c,o,model){
 
 // Keep the same textbook geometry and perspective when a browser denies WebGL.
 // The vector recorder still uses its ordinary vector primitives for effects.
-function spPaintDepthFallback(c,o,model){
-  const view = spDepthView(o,model);
+function spPaintDepthFallback(c,o,model,motionFrame = null){
+  const view = motionFrame?.view || spDepthView(o,model);
   if (!view) return false;
-  const {dots,rods,planes,labels,circles,glows} = spDepthGroups(o,model,view), layers = [];
+  const {dots,rods,planes,labels,circles,glows} = motionFrame?.geometry || spDepthGroups(o,model,view);
+  const layers = [];
   for (const plane of planes){
     const p = plane.corners.map(view.point);
     layers.push({depth:p.reduce((sum,x)=>sum+x[2],0)/p.length,draw:()=>{
@@ -30913,6 +30990,95 @@ function drawScriptSpatial(c,o,opts = {}){
     else spRenderModel(c,o,view);
   }
   if (!opts.export && (o._alpha ?? 1) > 0.30) spDrawHandle(c,o);
+  c.restore();
+}
+function planMoleculeModelMorph(group,roles,match){
+  const {model,reverse} = roles, view = spDepthView(model,null), bounds = motionGroupBounds(group);
+  if (!view || !bounds) return null;
+  const op = spTrack(model,'op'), points = spPosePoints(model,op.from,op.to,op.k);
+  const siteIndex = new Map(model.sites.map((site,i) => [site.id,i]));
+  const skeleton = skelState(buildGraph(group));
+  const atoms = model.sites.map((site,i) => {
+    const source = match.atoms[i];
+    return {source,target:view.point(points[i]).slice(0,3),r:spSiteRadius(model,site)/view.scale,
+      c:spColor(model,site.c),label:site.s,showSource:!skeleton.h.has(source.id) && !skeleton.c.has(source.id)};
+  });
+  const flatBonds = model.edges.map(([siteA,siteB,style],i) => {
+    const a = match.atoms[siteIndex.get(siteA)], b = match.atoms[siteIndex.get(siteB)], bond = match.bonds[i];
+    const fs = (atomFS(a) + atomFS(b))/2, width = bondStrokeWidth(fs);
+    const E = bondEnds(a,b,skeleton), targetA = atoms[siteIndex.get(siteA)].target, targetB = atoms[siteIndex.get(siteB)].target;
+    return {E,width,offset:style.order === 2 ? .12*fs : .19*fs,targetA,targetB,
+      c:bond.c ? resolveColor(bond.c) : resolveColor(S.settings.tools.lewis.c)};
+  });
+  const rods = [];
+  const spaceFill = model.style3d === 'sf';
+  spNativeRods(spaceFill ? {...model,style3d:'bs'} : model,points,(p,q,r,c,dash,edge,offset,t0,t1) => {
+    const {E,width,offset:flatOffset,targetA,targetB,c:color} = flatBonds[edge];
+    const nx = -(targetB[1]-targetA[1]), ny = targetB[0]-targetA[0];
+    const base = view.point(points[siteIndex.get(model.edges[edge][0])]);
+    const projected = view.point(p);
+    const side = offset ? Math.sign((projected[0]-base[0])*nx+(projected[1]-base[1])*ny) || Math.sign(offset) : 0;
+    const ox = -Math.sin(E.ang)*flatOffset*side, oy = Math.cos(E.ang)*flatOffset*side;
+    const flatAt = t => [lerp(E.x1,E.x2,t)+ox,lerp(E.y1,E.y2,t)+oy,0];
+    const add = (a,b,from,to) => rods.push({from:flatAt(from),to:flatAt(to),a:view.point(a).slice(0,3),b:view.point(b).slice(0,3),
+      r0:width/(2*view.scale),r,c0:color,c:spColor(model,c)});
+    if (dash) spTraceParts(p,q,add);
+    else add(p,q,t0,t1);
+  });
+  return {group,model,reverse,view,atoms,rods,spaceFill,
+    flatBox:{x:bounds.x1-12,y:bounds.y1-12,w:bounds.x2-bounds.x1+24,h:bounds.y2-bounds.y1+24}};
+}
+function moleculeModelMorphFrame(plan,progress){
+  const k = plan.reverse ? 1-progress : progress;
+  if (k <= 0) return plan.group;
+  if (k >= 1) return [plan.model];
+  const {model,flatBox,view:endView} = plan;
+  const x = lerp(flatBox.x,model.x,k), y = lerp(flatBox.y,model.y,k);
+  const w = lerp(flatBox.w,model.w,k), h = lerp(flatBox.h,model.h,k);
+  const cx = x+w/2, cy = y+h/2, focal = endView.distance*endView.scale;
+  const factor = z => focal/Math.max(endView.distance-z,.01);
+  // Convert the interpolated board position back into the shared perspective
+  // camera. Its projection remains exact as the model viewport moves.
+  const project = (p,q) => {
+    const depth = lerp(p[2],q[2],k), f = factor(depth);
+    return [(lerp(p[0],q[0],k)-cx)/f,(cy-lerp(p[1],q[1],k))/f,depth];
+  };
+  const view = {aspect:w/h,extent:endView.extent,distance:endView.distance,transform:p => p,
+    point:([a,b,z]) => [cx+a*factor(z),cy-b*factor(z),z,factor(z)],fov:2*Math.atan(h/(2*focal))/DEG2};
+  const sphere = fxSmooth(clamp((k-.04)/.66,0,1));
+  const note = 1-fxSmooth(clamp((k-.27)/.46,0,1));
+  const label = fxSmooth(clamp((k-.65)/.35,0,1));
+  const rodSize = plan.spaceFill ? 1-fxSmooth(clamp((k-.52)/.48,0,1)) : 1;
+  const geometry = {dots:[],rods:[],planes:[],labels:[],circles:[],glows:[]}, sourceLabels = [];
+  for (const atom of plan.atoms){
+    const a = atom.source, p = project([a.x,a.y,0],atom.target), r = atom.r*sphere;
+    if (r > .0001) geometry.dots.push({p,r,color:atom.c});
+    if (atom.label && label > .003) geometry.labels.push({p,r,s:atom.label,color:spColor(model),alpha:label});
+    if (atom.showSource && note > .003) sourceLabels.push({a,p,alpha:note,scale:lerp(1,.68,sphere)});
+  }
+  for (const rod of plan.rods){
+    const p = project(rod.from,rod.a), q = project(rod.to,rod.b), r = lerp(rod.r0,rod.r,k)*rodSize;
+    if (r > .0001 && v3len(v3sub(p,q)) > .0001) geometry.rods.push({p,q,r,color:blendSceneColor(rod.c0,rod.c,k)});
+  }
+  const frame = {t:'fxg',id:model.id,x,y,w,h,view,geometry,sourceLabels,_spBackdrop:spBackdrop(model),
+    draw(c){ drawMoleculeModelMorph(c,this); }};
+  return [frame];
+}
+function drawMoleculeModelMorph(c,frame){
+  c.save();
+  c.beginPath(); c.rect(frame.x,frame.y,frame.w,frame.h); c.clip();
+  c.lineCap = 'round'; c.lineJoin = 'round';
+  if (!spDrawDepth(c,frame,null,frame)) spPaintDepthFallback(c,frame,null,frame);
+  for (const {a,p,alpha,scale} of frame.sourceLabels){
+    const [x,y] = frame.view.point(p), fs = atomFS(a)*scale;
+    c.save();
+    c.globalAlpha *= alpha; c.font = atomFont(fs); c.fillStyle = atomColor(a);
+    c.textAlign = 'center'; c.textBaseline = 'middle';
+    c.fillText(a.el,x,y+fs*.04);
+    const atom = {...a,x,y,fs}, G = atomGeom(atom);
+    lonePairMarks(atom,G,(px,py) => drawMark(c,px,py,0,G.dot,electronColor(a)));
+    c.restore();
+  }
   c.restore();
 }
 function spCanCarry(a,b){
