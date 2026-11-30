@@ -22,6 +22,12 @@ const sections = [
     globalName: 'CalculatorTools',
     marker: /(\/\* BEGIN GENERATED CALCULATOR TOOLS \*\/)(\r?\n)[\s\S]*?(\/\* END GENERATED CALCULATOR TOOLS \*\/)/,
   },
+  {
+    name: 'intermolecular model',
+    source: new URL('../src/intermolecular.mjs', import.meta.url),
+    globalName: 'IntermolecularModel',
+    marker: /(\/\* BEGIN GENERATED INTERMOLECULAR MODEL \*\/)(\r?\n)[\s\S]*?(\/\* END GENERATED INTERMOLECULAR MODEL \*\/)/,
+  },
 ];
 
 const html = await readFile(index, 'utf8');

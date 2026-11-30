@@ -330,6 +330,17 @@ body.dropping #dropHint{ display: grid; }
 .trend{ font-size: 12px; margin-left: 8px; }
 .ptactions{ display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
 
+.interaction-dialog{ width:min(690px,calc(100vw / var(--uiz,1) - 30px)); }
+.interaction-preview{ width:100%; height:auto; display:block; border-radius:12px; }
+.interaction-controls{ display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:12px 16px; margin-top:14px; }
+.interaction-controls label{ display:grid; gap:4px; font-size:13px; color:var(--ui-fg); }
+.interaction-controls [hidden]{ display:none; }
+.interaction-controls select, .interaction-controls input{ width:100%; min-width:0; }
+.interaction-control-label{ display:flex; justify-content:space-between; gap:6px; align-items:baseline; }
+.interaction-value{ font-variant-numeric:tabular-nums; color:var(--ui-muted); }
+.interaction-actions{ display:flex; flex-wrap:wrap; align-items:end; gap:8px; }
+.interaction-caption{ position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%); white-space:nowrap; }
+@media(max-width:520px){ .interaction-controls{ grid-template-columns:1fr; } }
 /* calculadora: corpo escuro, visor de cristal líquido, teclas como as da prova */
 .calc{ right: 22px; top: 70px; width: 312px; border: 0; border-radius: 26px; padding: 12px 14px 14px; color: #fff;
   background: linear-gradient(170deg, #3a3f48 0%, #262a31 55%, #1d2026 100%); box-shadow: 0 22px 50px rgba(0,0,0,.35), inset 0 1px 0 rgba(255,255,255,.12); outline: none; }
@@ -5134,6 +5145,10 @@ const EN = {
   'Equação (frações e índices, como no LaTeX)': 'Equation (fractions and indices, as in LaTeX)',
   'Equação: frações, índices e letras gregas como no LaTeX. Ex.: E_p \\propto -\\frac{\\mu_1 \\mu_2}{r^3}': 'Equation: fractions, indices and Greek letters as in LaTeX. E.g. E_p \\propto -\\frac{\\mu_1 \\mu_2}{r^3}',
   'Carga parcial δ+': 'Partial charge δ+', 'Carga parcial δ−': 'Partial charge δ−',
+  'Remover H': 'Remove H', 'H removidos': 'H removed', 'Nenhum H explícito na seleção.': 'No explicit H in the selection.',
+  'Remover H explícitos ligados à seleção, preservando as outras ligações': 'Remove explicit H attached to the selection and preserve the other bonds',
+  'Interações intermoleculares…': 'Intermolecular interactions…', 'Outros modelos…': 'Other models…',
+  'Editar interação…': 'Edit interaction…',
   'Nuvem eletrônica (botão direito: polarizar, rótulo)': 'Electron cloud (right-click: polarize, label)',
   'Momento de dipolo: do δ+ (cruz) para o δ−': 'Dipole moment: from δ+ (cross) to δ−',
   'Animação pausada': 'Animation paused', 'Animação ligada': 'Animation on',
@@ -7115,7 +7130,8 @@ function drawInk(c, o){
   c.restore();
 }
 
-function drawShape(c, o){
+function drawShape(c, o, opts = {}){
+  if (isInteractionPanel(o) && interactionLive(o) && !opts.export && !opts.live) return;
   const col = resolveColor(o.c), w = o.w || 3;
   c.save();
   c.strokeStyle = col; c.fillStyle = col; c.lineWidth = w; c.lineCap = 'round'; c.lineJoin = 'round';
@@ -7134,6 +7150,7 @@ function drawShape(c, o){
     case 'rect': c.beginPath(); c.rect(L, T, W, H); doFill(); stroke(); break;
     case 'rrect': { const r = Math.min(o.rad ?? 18, W / 2, H / 2); c.beginPath(); c.roundRect ? c.roundRect(L, T, W, H, r) : c.rect(L, T, W, H); doFill(); stroke(); break; }
     case 'cloud': drawCloud(c, o, L, T, W, H, col); break;
+    case 'intermolecular': drawInteractionDiagram(c,L,T,W,H,interactionConfig(o.interaction),opts.phase ?? interactionPhase(o)); break;
     case 'ellipse': c.beginPath(); c.ellipse(L + W / 2, T + H / 2, W / 2, H / 2, 0, 0, TAU); doFill(); stroke(); break;
     case 'tri': c.beginPath(); c.moveTo(L + W / 2, T); c.lineTo(L + W, T + H); c.lineTo(L, T + H); c.closePath(); doFill(); c.stroke(); break;
     case 'diamond': c.beginPath(); c.moveTo(L + W / 2, T); c.lineTo(L + W, T + H / 2); c.lineTo(L + W / 2, T + H); c.lineTo(L, T + H / 2); c.closePath(); doFill(); c.stroke(); break;
@@ -7909,7 +7926,7 @@ function drawScene(c, opts = {}){
     if (o._alpha != null) c.globalAlpha = o._alpha;
     if (o.glow) applyGlow(c, o.glow);
     if (o.t === 'ink') drawInk(c, o);
-    else if (o.t === 'shape') drawShape(c, o);
+    else if (o.t === 'shape') drawShape(c, o, opts);
     else if (o.t === 'text'){
       if (o._sceneFormula){
         const {from, to, k} = o._sceneFormula;
@@ -8602,6 +8619,7 @@ function shapeHit(o, x, y, t){
   const filled = o.fill && o.fill !== 'none';
   if (isArrowKind(o.s)) return arrowHit(o, x, y, t);
   switch (o.s){
+    case 'intermolecular': return x >= L-t && x <= R+t && y >= T-t && y <= B+t;
     case 'cloud': return Math.hypot((x - (L + R) / 2) / ((R - L) / 2 + w || 1), (y - (T + B) / 2) / ((B - T) / 2 + w || 1)) <= 1;
     case 'ellipse': {
       const cx = (L + R) / 2, cy = (T + B) / 2, rx = (R - L) / 2 || 1, ry = (B - T) / 2 || 1;
@@ -9523,6 +9541,7 @@ function onDblClick(e){
   if (hit.type === 'obj' && hit.obj.t === 'lcao'){ lcaoDialog(hit.obj); return; }
   if (hit.type === 'obj' && hit.obj.t === 'pbox'){ const pb = hit.obj; pushUndo(); if (pb.anim === false) delete pb.anim; else pb.anim = false; afterChange(); flashHint(tt(pb.anim === false ? 'Animação pausada' : 'Animação ligada')); return; }
   if (hit.type === 'obj' && hit.obj.t === 'shape' && hit.obj.s === 'cloud'){ cloudLabelDialog(hit.obj); return; }
+  if (hit.type === 'obj' && isInteractionPanel(hit.obj)){ openInteractionDialog(hit.obj); return; }
   if (hit.type === 'atom' || hit.type === 'bond'){
     const id = hit.type === 'atom' ? hit.atom.id : hit.bond.a;
     selectMolecule(id);
@@ -11091,7 +11110,7 @@ function renderOptBar(){
         els.appendChild(b);
       }
       els.appendChild(h('button', {class: 'elc more', title: 'Tabela periódica (Tab)', 'aria-label': 'Tabela periódica', html: icon('table', 16), onclick: () => togglePTable(true)}));
-      const [completeH, saturate] = hydrogenChips();
+      const [completeH, removeH] = hydrogenChips();
       add(els, sep(),
         seg([[1, '<span class="edot">•</span>', 'Cada toque = 1 elétron'], [2, '<span class="edot">••</span>', 'Cada toque = 1 par']], L.eMode, v => { L.eMode = v; saveSettings(); renderOptBar(); }),
         chip('Pares', 'Completar pares isolados pela contagem de elétrons (nos selecionados ou em todos)', fillPairs, false, 'zap'),
@@ -11099,7 +11118,7 @@ function renderOptBar(){
         chip('Estilo', 'Estilo das estruturas de Lewis', e => openLewisStyle(e.currentTarget), false, 'style'),
         chip('Cargas', 'Calcular as cargas formais a partir dos elétrons desenhados', computeFormalCharges, false, 'pm'),
         chip('Verificar', 'Mostrar contagem de elétrons e octetos', () => { L.check = !L.check; saveSettings(); renderOptBar(); S.dirty = true; }, L.check, 'check'),
-        saturate,
+        removeH,
       );
       break;
     }
@@ -11249,26 +11268,45 @@ function applyHydrogenEdit(ids, saturate){
   }
   return result;
 }
-function hydrogenAction(saturate, ids = [...S.sel]){
+function completeHydrogens(ids = [...S.sel]){
   const targets = ids.filter(id => ['atom', 'bond'].includes(getObj(id)?.t));
-  if (!targets.length){ flashHint('Selecione átomos ou ligações no quadro.', 2500); return; }
-  const result = applyHydrogenEdit(targets, saturate);
-  if (!result.changed){
-    flashHint(saturate ? 'Nenhuma ligação não aromática C=C ou C≡C elegível na seleção.' :
-      'Nenhum hidrogênio a acrescentar aos átomos elegíveis.', 3500);
-    return;
-  }
+  if (!targets.length){ flashHint('Selecione átomos ou ligações no quadro.',2500); return; }
+  const result = applyHydrogenEdit(targets,false);
+  if (!result.changed){ flashHint('Nenhum hidrogênio a acrescentar aos átomos elegíveis.',3500); return; }
   if (targets.some(id => S.sel.has(id))){
-    for (const id of [...result.hydrogenIds, ...result.bondIds]) S.sel.add(id);
+    for (const id of [...result.hydrogenIds,...result.bondIds]) S.sel.add(id);
     updateSelectionUI();
   }
-  const added = tt('H adicionados') + ' · ' + result.added;
-  flashHint(saturate ? tt('Ligações saturadas') + ' · ' + result.bondsChanged + '  |  ' + added : added, 2500);
+  flashHint(tt('H adicionados')+' · '+result.added,2500);
+}
+function removeHydrogens(ids = [...S.sel]){
+  const graph = buildGraph(), anchors = new Set(), hydrogens = new Set();
+  for (const id of ids){
+    const o = getObj(id);
+    if (!o || isLocked(o)) continue;
+    if (o.t === 'atom') anchors.add(id);
+    else if (o.t === 'bond'){ anchors.add(o.a); anchors.add(o.b); }
+  }
+  if (!anchors.size){ flashHint('Selecione átomos ou ligações no quadro.',2500); return; }
+  for (const id of anchors){
+    const atom = graph.atoms.get(id);
+    if (!atom || isLocked(atom)) continue;
+    if (atom.el === 'H'){ hydrogens.add(id); continue; }
+    for (const {other,bond} of graph.adj.get(id)){
+      if (other.el === 'H' && bond.k === 'cov' && bond.o === 1 &&
+          graph.adj.get(other.id).filter(n => isCovLike(n.bond)).length === 1) hydrogens.add(other.id);
+    }
+  }
+  if (!hydrogens.size){ flashHint('Nenhum H explícito na seleção.',2500); return; }
+  const count = removeIds([...hydrogens],pushUndo);
+  if (!count) return;
+  updateSelectionUI();
+  flashHint(tt('H removidos')+' · '+count,2500);
 }
 function hydrogenChips(){
   return [
-    chip('Completar H', 'Adicionar os H que faltam aos átomos selecionados, preservando as ligações', () => hydrogenAction(false)),
-    chip('Hidrogenar C=C/C≡C', 'Converter C=C e C≡C selecionadas em ligações simples e completar os H', () => hydrogenAction(true))
+    chip('Completar H','Adicionar os H que faltam aos átomos selecionados, preservando as ligações',() => completeHydrogens()),
+    chip('Remover H','Remover H explícitos ligados à seleção, preservando as outras ligações',() => removeHydrogens())
   ];
 }
 function targetAtoms(){
@@ -11489,20 +11527,25 @@ function openMainMenu(anchor){
 function openInsertMenu(anchor){
   const r = anchor.getBoundingClientRect(), at = () => centerWorld();
   menu([
-    {label: 'Imagem, vídeo ou arquivo…', icon: 'image', key: 'I', fn: () => $('#fileInput').click()},
+    {label:'Imagem, vídeo ou arquivo…',icon:'image',key:'I',fn:() => $('#fileInput').click()},
     '-',
-    {label: 'Tabela', icon: 'tbl', fn: () => insertTable(at())},
-    {label: 'Gráfico…', icon: 'chart', fn: () => insertChart(at())},
-    {label: 'Equação', icon: 'sigma', fn: () => insertEquation(at())},
+    {label:'Tabela',icon:'tbl',fn:() => insertTable(at())},
+    {label:'Gráfico…',icon:'chart',fn:() => insertChart(at())},
+    {label:'Equação',icon:'sigma',fn:() => insertEquation(at())},
     '-',
-    {label: 'Modelo de partículas: sólido', icon: 'dots', fn: () => insertPbox(at(), 's')},
-    {label: 'Modelo de partículas: líquido', icon: 'dots', fn: () => insertPbox(at(), 'l')},
-    {label: 'Modelo de partículas: gás', icon: 'dots', fn: () => insertPbox(at(), 'g')},
-    {label: 'Nuvem eletrônica', icon: 'cloud', fn: () => insertCloud(at())},
-    {label: 'Orbitais interagindo (LCAO)…', icon: 'orbital', fn: () => lcaoInsertMenu(at())},
-    '-',
-    {label: 'Aulas prontas…', icon: 'book', fn: openLectures},
-  ], r.right + 8, Math.max(8, r.top - 240));
+    {label:'Interações intermoleculares…',icon:'orbital',fn:() => openInteractionDialog()},
+    {label:'Outros modelos…',icon:'dots',fn:() => openOtherModels(anchor)}
+  ],r.right+8,Math.max(8,r.top-240));
+}
+function openOtherModels(anchor){
+  const r = anchor.getBoundingClientRect(), at = () => centerWorld();
+  menu([
+    {label:'Modelo de partículas: sólido',icon:'dots',fn:() => insertPbox(at(),'s')},
+    {label:'Modelo de partículas: líquido',icon:'dots',fn:() => insertPbox(at(),'l')},
+    {label:'Modelo de partículas: gás',icon:'dots',fn:() => insertPbox(at(),'g')},
+    {label:'Nuvem eletrônica',icon:'cloud',fn:() => insertCloud(at())},
+    {label:'Orbitais interagindo (LCAO)…',icon:'orbital',fn:() => lcaoInsertMenu(at())}
+  ],r.right+8,Math.max(8,r.top-240));
 }
 function openPageMenu(anchor){
   const r = anchor.getBoundingClientRect();
@@ -11545,7 +11588,8 @@ function showContextMenu(x, y, hit, wx, wy){
         .filter(([kind]) => chargeOffset(a, kind))
         .map(([kind, label]) => ({label, fn: () => setChargeOffset(a, kind, null)})),
       '-',
-      {label: 'Completar H', fn: () => hydrogenAction(false, [a.id])},
+      {label: 'Completar H', fn: () => completeHydrogens([a.id])},
+      {label: 'Remover H', fn: () => removeHydrogens([a.id])},
       {label: 'Completar pares deste átomo', icon: 'zap', fn: () => { pushUndo(); autoElectrons(a, buildGraph()); afterChange(); }},
       {label: 'Reorganizar elétrons', fn: () => { pushUndo(); relayoutElectrons(a, buildGraph()); afterChange(); }},
       {label: 'Remover elétrons', fn: () => { pushUndo(); a.e = []; afterChange(); }},
@@ -11576,9 +11620,8 @@ function showContextMenu(x, y, hit, wx, wy){
     const b = hit.bond;
     const setK = (k, o) => () => { pushUndo(); b.k = k; if (o) b.o = o; delete b.wd; afterChange(); };
     items.push({label: 'Ligação', header: true},
-      {label: 'Completar H', fn: () => hydrogenAction(false, [b.id])},
-      ...(b.k === 'cov' && b.o > 1 && [b.a, b.b].every(id => getObj(id)?.el === 'C') ?
-        [{label: 'Hidrogenar C=C/C≡C', fn: () => hydrogenAction(true, [b.id])}] : []),
+      {label: 'Completar H', fn: () => completeHydrogens([b.id])},
+      {label: 'Remover H', fn: () => removeHydrogens([b.id])},
       '-',
       {label: 'Simples', on: b.k === 'cov' && b.o === 1, fn: setK('cov', 1)}, {label: 'Dupla', on: b.k === 'cov' && b.o === 2, fn: setK('cov', 2)},
       {label: 'Tripla', on: b.k === 'cov' && b.o === 3, fn: setK('cov', 3)},
@@ -11632,6 +11675,7 @@ function showContextMenu(x, y, hit, wx, wy){
     if (o.t === 'chart') items.push(...chartContextItems(o));
     if (o.t === 'pbox') items.push(...pboxContextItems(o));
     if (o.t === 'shape' && o.s === 'cloud') items.push(...cloudContextItems(o));
+    if (isInteractionPanel(o)) items.push(...interactionContextItems(o));
     if (isMedia(o)) items.push(...mediaContextItems(o));
     if (o.t === 'link') items.push({label: 'Abrir o link', icon: 'link', fn: () => openURL(o.url)}, {label: 'Copiar o endereço', icon: 'copy', fn: () => { try { navigator.clipboard.writeText(o.url); flashHint('Endereço copiado'); } catch (e) {} }}, '-');
     if (o.t === 'lcao') items.push(...lcaoContextItems(o));
@@ -22601,9 +22645,14 @@ function pboxOnScreen(o){
   const v = view();
   return (o.x + o.w) * v.s + v.ox > 0 && o.x * v.s + v.ox < innerWidth && (o.y + o.h) * v.s + v.oy > 0 && o.y * v.s + v.oy < innerHeight;
 }
+function interactionOnScreen(o){
+  const {x1,y1,x2,y2} = objBBox(o), {s,ox,oy} = view();
+  return x2*s+ox > 0 && x1*s+ox < innerWidth && y2*s+oy > 0 && y1*s+oy < innerHeight;
+}
 function liveAnimating(){
   if (document.hidden) return false;
-  for (const o of sceneObjects()) if (o.t === 'pbox' && pboxLive(o) && pboxOnScreen(o)) return true;
+  for (const o of sceneObjects()) if ((o.t === 'pbox' && pboxLive(o) && pboxOnScreen(o)) ||
+    (isInteractionPanel(o) && interactionLive(o) && interactionOnScreen(o))) return true;
   return false;
 }
 // Quadros em que só as partículas mudam: recorta a pintura às caixas animadas (em pixels do canvas).
@@ -22613,10 +22662,11 @@ function liveClip(c){
   const v = view(), W = innerWidth, H = innerHeight, rs = [];
   let area = 0;
   for (const o of sceneObjects()){
-    if (o.t !== 'pbox' || !pboxLive(o) || !pboxOnScreen(o)) continue;
-    const m = 6 + pboxR(o) * v.s;              // folga: contorno da caixa e partículas encostadas na parede
-    const x1 = Math.max(0, o.x * v.s + v.ox - m), y1 = Math.max(0, o.y * v.s + v.oy - m);
-    const x2 = Math.min(W, (o.x + o.w) * v.s + v.ox + m), y2 = Math.min(H, (o.y + o.h) * v.s + v.oy + m);
+    const particles = o.t === 'pbox' && pboxLive(o) && pboxOnScreen(o);
+    if (!particles && !(isInteractionPanel(o) && interactionLive(o) && interactionOnScreen(o))) continue;
+    const b = objBBox(o), m = 6+(particles ? pboxR(o)*v.s : 0);
+    const x1 = Math.max(0,b.x1*v.s+v.ox-m), y1 = Math.max(0,b.y1*v.s+v.oy-m);
+    const x2 = Math.min(W,b.x2*v.s+v.ox+m), y2 = Math.min(H,b.y2*v.s+v.oy+m);
     if (x2 > x1 && y2 > y1){ rs.push([x1, y1, x2, y2]); area += (x2 - x1) * (y2 - y1); }
   }
   if (!rs.length || area > 0.6 * W * H) return false;
@@ -22632,6 +22682,12 @@ function liveClip(c){
 function drawLive(c){
   const t = now();
   for (const o of sceneObjects()){
+    if (isInteractionPanel(o) && interactionLive(o) && interactionOnScreen(o)){
+      c.save(); c.globalAlpha = o._alpha ?? 1;
+      drawShape(c,o,{live:true,phase:interactionPhase(o,t)});
+      c.restore();
+      continue;
+    }
     if (o.t !== 'pbox' || !pboxLive(o) || !pboxOnScreen(o)) continue;
     const sim = pboxSim(o);
     pboxAdvance(o, sim, t);
@@ -22742,6 +22798,218 @@ function insertCloud(at){
   return o;
 }
 
+/* ---------- interações intermoleculares ---------- */
+/* BEGIN GENERATED INTERMOLECULAR MODEL */
+var IntermolecularModel=(()=>{var s=Object.defineProperty;var M=Object.getOwnPropertyDescriptor;var p=Object.getOwnPropertyNames;var E=Object.prototype.hasOwnProperty;var U=(t,n)=>{for(var e in n)s(t,e,{get:n[e],enumerable:!0})},d=(t,n,e,c)=>{if(n&&typeof n=="object"||typeof n=="function")for(let i of p(n))!E.call(t,i)&&i!==e&&s(t,i,{get:()=>n[i],enumerable:!(c=M(n,i))||c.enumerable});return t};var h=t=>d(s({},"__esModule",{value:!0}),t);var A={};U(A,{sampleIntermolecularInteraction:()=>f});var D=2*Math.PI;function u(t,n,e,c){return Number.isFinite(t)?Math.max(e,Math.min(c,t)):n}function f({mode:t="induction",distance:n=1,polarizability:e=1,orientation:c=1}={},i=0){let a=u(n,1,1,2.5),o=u(e,1,0,2),l=Number.isFinite(i)?i%1:0,r=.56*(t==="london"?Math.sin(D*l):c===-1?-1:1),m=o===0?0:o*r/a**3,I=o/a**6;return{sourceDisplacement:r,inducedDisplacement:m,relativeEnergy:I}}return h(A);})();
+/* END GENERATED INTERMOLECULAR MODEL */
+const INTERACTION_W = 640, INTERACTION_H = 340, INTERACTION_CYCLE = 3400;
+const INTERACTION_CLOCKS = new WeakMap();
+const isInteractionPanel = o => o?.t === 'shape' && o.s === 'intermolecular';
+function interactionConfig(data){
+  const ranged = (key,initial,min,max) => Number.isFinite(data?.[key]) ? clamp(data[key],min,max) : initial;
+  return {
+    mode:data?.mode === 'induction' ? 'induction' : 'london',
+    distance:ranged('distance',1.25,1,2.5), polarizability:ranged('polarizability',1,0,2),
+    orientation:data?.orientation === 1 ? 1 : -1, phase:ranged('phase',.2,0,1),
+    animated:data?.animated !== false
+  };
+}
+function interactionLive(o){
+  return !!o.interaction && o.interaction.mode === 'london' && o.interaction.animated !== false && !reducedMotion();
+}
+function interactionPhase(o,t = now()){
+  const config = interactionConfig(o.interaction);
+  if (!interactionLive(o)) return config.phase;
+  if (!INTERACTION_CLOCKS.has(o.interaction)) INTERACTION_CLOCKS.set(o.interaction,t);
+  return (config.phase+Math.max(0,t-INTERACTION_CLOCKS.get(o.interaction))/INTERACTION_CYCLE)%1;
+}
+function drawInteractionParticle(c,x,y,displacement,colors){
+  const {fg,negative,positive} = colors, radius = 68;
+  const motion = Math.tanh(displacement*1.6), magnitude = Math.abs(motion);
+  const center = x+34*motion;
+  const rx = radius*(1+.24*magnitude), ry = radius*(.84-.15*magnitude);
+  c.save();
+  if (magnitude > .03){
+    c.setLineDash([5,6]);
+    c.strokeStyle = withAlpha(fg,.26);
+    c.lineWidth = 1.3;
+    c.beginPath(); c.ellipse(x,y,radius,.84*radius,0,0,TAU); c.stroke();
+    c.setLineDash([]);
+  }
+
+  // Keep the positive core fixed. Both the contour and the negative-density wash move.
+  c.beginPath();
+  for (let i=0;i<=72;i++){
+    const angle = i*TAU/72, cos = Math.cos(angle);
+    const px = center+rx*cos*(1+.14*motion*cos);
+    const py = y+ry*Math.sin(angle)*(1+.20*motion*cos);
+    if (i) c.lineTo(px,py); else c.moveTo(px,py);
+  }
+  c.closePath();
+  const gradient = c.createRadialGradient(center,y,3,center,y,rx*1.18);
+  gradient.addColorStop(0,withAlpha(negative,.43+.23*magnitude));
+  gradient.addColorStop(.62,withAlpha(negative,.19));
+  gradient.addColorStop(1,withAlpha(negative,.06));
+  c.fillStyle = gradient; c.fill();
+  c.strokeStyle = withAlpha(negative,.89); c.lineWidth = 2; c.stroke();
+
+  c.beginPath(); c.arc(x,y,11,0,TAU);
+  c.fillStyle = positive; c.fill();
+  c.fillStyle = '#ffffff';
+  c.textAlign = 'center'; c.textBaseline = 'middle';
+  c.font = '700 16px '+FONT_STACKS.sans;
+  c.fillText('+',x,y);
+  if (magnitude > .028){
+    c.font = '700 17px '+FONT_STACKS.sans;
+    c.fillStyle = negative;
+    c.fillText('δ−',x+Math.sign(motion)*54,y+43);
+    c.fillStyle = positive;
+    c.fillText('δ+',x-Math.sign(motion)*48,y+43);
+  }
+  c.restore();
+}
+function drawInteractionDiagram(c,left,top,width,height,config,phase,preview = false){
+  if (!(width > 0 && height > 0)) return;
+  const colors = fam() === 'dark' ? {fg:'#f2f4fb',negative:'#8ac5ff',positive:'#cf4e41',energy:'#ffc266',bg:'#1d2632'} :
+    {fg:'#172431',negative:'#225ca7',positive:'#af3d34',energy:'#a85815',bg:'#f0f5fc'};
+  const {fg,energy,bg} = colors;
+  const data = IntermolecularModel.sampleIntermolecularInteraction(config,phase);
+  const separation = 208+96*(config.distance-1);
+  const centerY = 141, xA = (INTERACTION_W-separation)/2, xB = INTERACTION_W-xA;
+  c.save();
+  c.translate(left,top); c.scale(width/INTERACTION_W,height/INTERACTION_H);
+  c.setLineDash([]); c.shadowBlur = 0;
+  c.beginPath();
+  if (c.roundRect) c.roundRect(1,1,INTERACTION_W-2,INTERACTION_H-2,15);
+  else c.rect(1,1,INTERACTION_W-2,INTERACTION_H-2);
+  c.fillStyle = preview ? bg : withAlpha(bg,.96); c.fill();
+  c.strokeStyle = withAlpha(fg,.34); c.lineWidth = 2; c.stroke();
+
+  c.textAlign = 'center'; c.textBaseline = 'middle';
+  c.fillStyle = fg; c.font = '700 23px '+FONT_STACKS.sans;
+  c.fillText(config.mode === 'london' ? stepsText('Dispersão de London','London dispersion') :
+    stepsText('Dipolo permanente–dipolo induzido','Permanent dipole–induced dipole'),INTERACTION_W/2,31);
+  drawInteractionParticle(c,xA,centerY,data.sourceDisplacement,colors);
+  drawInteractionParticle(c,xB,centerY,data.inducedDisplacement,colors);
+  c.fillStyle = fg; c.font = '600 16px '+FONT_STACKS.sans;
+  c.fillText(config.mode === 'london' ? stepsText('Dipolo instantâneo','Instantaneous dipole') :
+    stepsText('Dipolo permanente','Permanent dipole'),xA,221);
+  c.fillText(stepsText('Resposta induzida','Induced response'),xB,221);
+
+  const intensity = clamp(data.relativeEnergy,0,1)**.33, yEnergy = 252;
+  if (intensity){
+    c.strokeStyle = withAlpha(energy,.17+.83*intensity);
+    c.lineWidth = 2+5*intensity;
+    c.beginPath(); c.moveTo(xA,yEnergy); c.lineTo(xB,yEnergy); c.stroke();
+  }
+  c.fillStyle = energy; c.font = '600 16px '+FONT_STACKS.sans;
+  c.fillText(stepsText('Energia de atração relativa |U|','Relative attraction energy |U|')+
+    '  ·  '+fmtNum(data.relativeEnergy,3),INTERACTION_W/2,279);
+  c.fillStyle = withAlpha(fg,.78); c.font = '15px '+FONT_STACKS.sans;
+  c.fillText(stepsText('Modelo qualitativo','Qualitative model')+'  ·  |U| ∝ α/r⁶',INTERACTION_W/2,310);
+  c.restore();
+}
+function setInteractionAnimation(o,animated){
+  const config = interactionConfig(o.interaction);
+  config.phase = interactionPhase(o);
+  config.animated = animated;
+  pushUndo(); o.interaction = config; afterChange();
+}
+function interactionContextItems(o){
+  const config = interactionConfig(o.interaction);
+  return [
+    {label:'Editar interação…',key:stepsText('duplo clique','double-click'),fn:() => openInteractionDialog(o)},
+    ...(config.mode === 'london' ? [{
+      label:config.animated ? stepsText('Pausar dipolos','Pause dipoles') : stepsText('Animar dipolos','Animate dipoles'),
+      fn:() => setInteractionAnimation(o,!config.animated)
+    }] : []),
+    '-'
+  ];
+}
+function openInteractionDialog(existing){
+  const pt = stepsText, config = interactionConfig(existing?.interaction);
+  if (existing) config.phase = interactionPhase(existing);
+  const location = centerWorld();
+  const canvasPreview = h('canvas',{class:'interaction-preview',width:INTERACTION_W,height:INTERACTION_H,
+    role:'img','aria-label':pt('Nuvens eletrônicas e centros positivos','Electron clouds and positive centers')});
+  const ctx = canvasPreview.getContext('2d');
+  let playing = config.animated && !reducedMotion(), last = now(), frame = 0;
+  const play = h('button',{type:'button',class:'btn ghost',onclick:() => {
+    playing = !playing; config.animated = playing; last = now(); repaint();
+  }});
+  const reverse = h('button',{type:'button',class:'btn ghost',onclick:() => {
+    config.orientation *= -1; repaint();
+  }},pt('Inverter dipolo','Reverse dipole'));
+  const status = h('p',{class:'mtext interaction-caption',role:'status'});
+  const slider = (key,label,min,max,step) => {
+    const value = h('span',{class:'interaction-value','aria-hidden':'true'});
+    const input = h('input',{type:'range',min,max,step,value:config[key],'aria-label':label,oninput:e => {
+      config[key] = e.target.valueAsNumber;
+      if (key === 'phase'){ playing = false; config.animated = false; }
+      last = now();
+      repaint();
+    }});
+    return {node:h('label',{},h('span',{class:'interaction-control-label'},label,value),input),input,value};
+  };
+  const distance = slider('distance',pt('Distância relativa','Relative distance'),1,2.5,.05);
+  const alpha = slider('polarizability',pt('Polarizabilidade relativa','Relative polarizability'),0,2,.05);
+  const phase = slider('phase',pt('Fase da flutuação','Fluctuation phase'),0,1,.01);
+  const modeLabel = pt('Tipo de interação','Interaction type');
+  const select = h('select',{class:'tinput','aria-label':modeLabel,onchange:e => {
+    config.mode = e.target.value; last = now(); repaint();
+  }},
+  h('option',{value:'london'},pt('Dispersão de London','London dispersion')),
+  h('option',{value:'induction'},pt('Dipolo permanente–dipolo induzido','Permanent dipole–induced dipole')));
+  select.value = config.mode;
+
+  function repaint(t = now()){
+    const london = config.mode === 'london';
+    const running = london && playing;
+    if (running) config.phase = (config.phase+Math.max(0,t-last)/INTERACTION_CYCLE)%1;
+    last = t;
+    play.hidden = !london; reverse.hidden = london; phase.node.hidden = !london;
+    play.textContent = playing ? pt('Pausar','Pause') : pt('Reproduzir','Play');
+    phase.input.value = config.phase;
+    phase.value.textContent = fmtNum(config.phase,2);
+    distance.value.textContent = fmtNum(config.distance,2);
+    alpha.value.textContent = fmtNum(config.polarizability,2);
+    const sample = IntermolecularModel.sampleIntermolecularInteraction(config,config.phase);
+    const description = pt('Energia de atração relativa','Relative attraction energy')+' |U| = '+fmtNum(sample.relativeEnergy,3)+'.';
+    if (status.textContent !== description) status.textContent = description;
+    ctx.clearRect(0,0,INTERACTION_W,INTERACTION_H);
+    drawInteractionDiagram(ctx,0,0,INTERACTION_W,INTERACTION_H,config,config.phase,true);
+    if (running && !frame){
+      frame = requestAnimationFrame(time => {
+        frame = 0;
+        if (canvasPreview.isConnected) repaint(time);
+      });
+    }
+  }
+
+  const save = () => {
+    if (existing && (getObj(existing.id) !== existing || isLocked(existing))) return;
+    pushUndo();
+    let object = existing;
+    if (object) object.interaction = {...config};
+    else {
+      const width = Math.min(INTERACTION_W,Math.min(innerWidth*.77,innerHeight*1.2)/view().s);
+      const height = width*INTERACTION_H/INTERACTION_W;
+      object = addObj({t:'shape',s:'intermolecular',x1:location[0]-width/2,y1:location[1]-height/2,
+        x2:location[0]+width/2,y2:location[1]+height/2,c:'p0',w:2,fill:'none',interaction:{...config}});
+    }
+    closeModal(); afterChange();
+    setTool('select'); S.sel = new Set([object.id]); updateSelectionUI();
+    canvas.focus({preventScroll:true});
+  };
+  modal(pt('Interações intermoleculares','Intermolecular interactions'),
+    h('div',{},canvasPreview,h('div',{class:'interaction-controls'},
+      h('label',{},modeLabel,select),distance.node,alpha.node,phase.node,
+      h('div',{class:'interaction-actions'},play,reverse)),status),
+    [h('button',{type:'button',class:'btn ghost',onclick:closeModal},pt('Cancelar','Cancel')),
+      h('button',{type:'button',class:'btn',onclick:save},existing ? pt('Aplicar','Apply') : pt('Inserir no quadro','Insert on board'))],
+    'interaction-dialog');
+  repaint();
+}
 /* ============================================================
    29 · Aulas prontas
    Cada aula é montada no próprio quadro, em páginas novas depois da atual (nada é apagado),

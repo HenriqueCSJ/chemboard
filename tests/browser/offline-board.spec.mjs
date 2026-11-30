@@ -1667,3 +1667,146 @@ test('calculator SETUP reflows fractions between MathO, LineO, and LineIO', asyn
   await pressCalculatorKeys(calculator,'SHIFT','MODE','1','2');
   await expect(output).toHaveText('4.242640687');
 });
+
+function etheneHydrogenFixture() {
+  const atom = (id, el, x, y, attrs = {}) => ({...atomGlyph(id, x, y), el, ...attrs});
+  const bond = (id, a, b, o = 1, k = 'cov') => ({id, t:'bond', a, b, o, k});
+  return [
+    atom('left-c', 'C', 420, 320),
+    atom('right-c', 'C', 560, 320),
+    atom('left-h', 'H', 355, 275),
+    atom('locked-h', 'H', 355, 365, {lock:true}),
+    atom('right-h1', 'H', 625, 275),
+    atom('right-h2', 'H', 625, 365),
+    atom('other-o', 'O', 275, 245),
+    bond('double', 'left-c', 'right-c', 2),
+    bond('left-single', 'left-c', 'left-h'),
+    bond('locked-single', 'left-c', 'locked-h'),
+    bond('right-single1', 'right-c', 'right-h1'),
+    bond('right-single2', 'right-c', 'right-h2'),
+    bond('h-interaction', 'left-h', 'other-o', 1, 'hb'),
+  ];
+}
+
+test('Remove H affects only hydrogens attached to the selected atom and supports undo', async ({ page }) => {
+  const original = etheneHydrogenFixture();
+  await importBoard(page, manualFixture(original));
+  await expect.poll(async () => (await docState(page)).pages[0].objects).toEqual(original);
+  await page.locator('[data-tool="select"]').click();
+  await page.mouse.click(420, 320);
+  await page.getByRole('button', {name:'Remover H', exact:true}).click();
+
+  const deleted = new Set(['left-h', 'left-single', 'h-interaction']);
+  expect((await docState(page)).pages[0].objects).toEqual(original.filter(o => !deleted.has(o.id)));
+  await page.keyboard.press('Control+z');
+  expect((await docState(page)).pages[0].objects).toEqual(original);
+});
+
+test('Remove H uses both ends of a selected bond and preserves the double bond and locked hydrogen', async ({ page }) => {
+  const original = etheneHydrogenFixture();
+  await importBoard(page, manualFixture(original));
+  await expect.poll(async () => (await docState(page)).pages[0].objects).toEqual(original);
+  await page.locator('[data-tool="select"]').click();
+  await page.mouse.click(490, 320);
+  await page.getByRole('button', {name:'Remover H', exact:true}).click();
+
+  const survivors = new Set(['left-c', 'right-c', 'locked-h', 'other-o', 'double', 'locked-single']);
+  expect((await docState(page)).pages[0].objects).toEqual(original.filter(o => survivors.has(o.id)));
+});
+
+async function openInteractionPreview(page) {
+  await page.locator('#rb-plus').click();
+  const insert = page.getByRole('menu');
+  await expect(insert.getByRole('menuitem',{name:'Outros modelos…',exact:true})).toBeVisible();
+  await expect(insert.getByRole('menuitem',{name:/Modelo de partículas/})).toHaveCount(0);
+  await insert.getByRole('menuitem',{name:'Interações intermoleculares…',exact:true}).click();
+  const dialog = page.getByRole('dialog',{name:'Interações intermoleculares',exact:true});
+  await expect(dialog).toBeVisible();
+  return dialog;
+}
+
+async function setInteractionSlider(slider,value) {
+  await slider.evaluate((input,number) => {
+    input.value = String(number);
+    input.dispatchEvent(new Event('input',{bubbles:true}));
+  },value);
+}
+
+const interactionImage = preview => preview.evaluate(cv =>
+  cv.toDataURL());
+
+test('intermolecular panel previews continuous cloud displacement and preserves its settings in JSON', async ({ page }) => {
+  const dialog = await openInteractionPreview(page);
+  const mode = dialog.getByRole('combobox',{name:'Tipo de interação'});
+  const distance = dialog.getByRole('slider',{name:'Distância relativa'});
+  const alpha = dialog.getByRole('slider',{name:'Polarizabilidade relativa'});
+  const phase = dialog.getByRole('slider',{name:'Fase da flutuação'});
+  const preview = dialog.getByRole('img',{name:'Nuvens eletrônicas e centros positivos'});
+  const status = dialog.locator('.interaction-caption');
+
+  await setInteractionSlider(phase,.25);
+  const first = await interactionImage(preview);
+  await setInteractionSlider(phase,.75);
+  expect(await interactionImage(preview)).not.toEqual(first);
+  await expect(dialog.getByRole('button',{name:'Reproduzir',exact:true})).toBeVisible();
+
+  await mode.selectOption('induction');
+  await expect(phase).toBeHidden();
+  await setInteractionSlider(distance,1);
+  await setInteractionSlider(alpha,0);
+  await expect(status).toContainText('|U| = 0,000');
+  const unpolarized = await interactionImage(preview);
+  await setInteractionSlider(alpha,2);
+  await expect(status).toContainText('|U| = 2,000');
+  expect(await interactionImage(preview)).not.toEqual(unpolarized);
+  const polarized = await interactionImage(preview);
+  await dialog.getByRole('button',{name:'Inverter dipolo',exact:true}).click();
+  expect(await interactionImage(preview)).not.toEqual(polarized);
+  await setInteractionSlider(distance,2);
+  await expect(status).toContainText('|U| = 0,031');
+
+  await dialog.getByRole('button',{name:'Inserir no quadro',exact:true}).click();
+  const state = await docState(page);
+  expect(state.pages[0].objects).toHaveLength(1);
+  const [model] = state.pages[0].objects;
+  expect(model).toMatchObject({t:'shape',s:'intermolecular',
+    interaction:{mode:'induction',distance:2,polarizability:2,orientation:1,animated:false}});
+  const saved = await saveBoard(page);
+  expect(saved.doc.pages[0].objects).toEqual([model]);
+  await importBoard(page,saved);
+  await page.getByRole('button',{name:'Substituir o quadro atual',exact:true}).click();
+  await expect.poll(async () => (await docState(page)).pages[0].objects).toEqual([model]);
+
+  const {view:{s,ox,oy}} = (await docState(page)).pages[0];
+  await page.mouse.dblclick((model.x1+model.x2)*s/2+ox,(model.y1+model.y2)*s/2+oy);
+  await expect(dialog).toBeVisible();
+  await expect(mode).toHaveValue('induction');
+  await expect(alpha).toHaveValue('2');
+  await expect(distance).toHaveValue('2');
+});
+
+test('intermolecular London animation runs on the board and can be paused in place', async ({ page }) => {
+  const dialog = await openInteractionPreview(page);
+  await expect(dialog.getByRole('button',{name:'Pausar',exact:true})).toBeVisible();
+  await dialog.getByRole('button',{name:'Inserir no quadro',exact:true}).click();
+  const {view:{s,ox,oy},objects:[model]} = (await docState(page)).pages[0];
+  const x = model.x1*s+ox, y = model.y1*s+oy, width = (model.x2-model.x1)*s, height = (model.y2-model.y1)*s;
+  const pixels = () => page.locator('#board').evaluate((cv,rect) => {
+    const scale = cv.width/innerWidth;
+    const sample = cv.getContext('2d').getImageData(Math.round(rect.x*scale),Math.round(rect.y*scale),
+      Math.round(rect.w*scale),Math.round(rect.h*scale)).data;
+    let sum = 0;
+    for (let i=0;i<sample.length;i+=17) sum = (sum*31+sample[i])|0;
+    return sum;
+  },{x:x+width*.23,y:y+height*.25,w:width*.54,h:height*.28});
+  const original = await pixels();
+  await expect.poll(pixels).not.toEqual(original);
+  await page.mouse.click(x+width/2,y+height/2,{button:'right'});
+  await page.getByRole('menuitem',{name:'Pausar dipolos',exact:true}).click();
+  await expect.poll(async () => (await docState(page)).pages[0].objects[0].interaction.animated).toBe(false);
+  // Wait for a settled paint, then compare two captures across several animation frames.
+  await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
+  const paused = await pixels();
+  await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
+  expect(await pixels()).toBe(paused);
+});

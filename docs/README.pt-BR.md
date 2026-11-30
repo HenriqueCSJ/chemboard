@@ -36,7 +36,7 @@ Com **Selecionar e mover**, arraste um par isolado ao redor de seu átomo. Na **
 
 - Pressione **Z** e arraste no quadro. A prévia mostra o zigue-zague e a contagem de carbonos antes de soltar. Segure **Shift** para orientar a cadeia em passos de 15°. Arraste a partir de um carbono com valência livre para estender a estrutura ou use **Inserir por número…** para montar uma cadeia de 2 a 80 carbonos. As novas cadeias começam em fórmula de esqueleto.
 - Clique em **Completar H** para acrescentar os hidrogênios que faltam à seleção e manter as ordens de ligação. A cadeia nova já fica selecionada. Em uma molécula existente, use **Selecionar e mover** e dê um duplo clique em um átomo ou ligação para selecionar a molécula inteira.
-- Para ilustrar a hidrogenação, selecione uma ligação C=C ou C≡C ou seus dois carbonos. **Hidrogenar C=C/C≡C** converte as ligações não aromáticas elegíveis em simples e completa os H nesses carbonos. A operação pode ser revertida em um único **Desfazer**.
+- Use **Remover H** para retirar os hidrogênios explícitos ligados aos átomos selecionados ou às extremidades das ligações selecionadas. As ordens das demais ligações são preservadas. Um único **Desfazer** reverte a operação.
 
 ## Desenhe e gire no quadro
 
@@ -60,6 +60,12 @@ Na lousa, clique com o botão direito sobre um elemento para destacá-lo ou sepa
 ![Estrutura de Lewis do metano ao lado do modelo tetraédrico em 3D.](images/methane-3d.png)
 
 ![Visualizador de orbitais atômicos com a superfície do orbital 3d z ao quadrado e controles para números quânticos, modos de visualização e eixos.](images/atomic-orbitals.png)
+
+## Explore interações intermoleculares
+
+Escolha **Inserir → Interações intermoleculares…** para explorar dispersão de London ou a resposta a um dipolo permanente. Ajuste a distância e a polarizabilidade relativas para ver a nuvem eletrônica deslocar-se e deformar-se ao redor do centro positivo. No modo London, reproduza a flutuação ou pause e avance a fase manualmente. No outro modo, inverta o dipolo permanente.
+
+A cor âmbar indica o módulo da energia de atração relativa. As nuvens e a animação de London formam um modelo didático qualitativo. Use **Inserir no quadro** para salvar os ajustes com a lousa e dê um duplo clique no modelo para editá-los durante a aula.
 
 ## Monte um diagrama de orbitais moleculares
 

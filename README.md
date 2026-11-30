@@ -43,7 +43,7 @@ Drag a lone pair with **Select** to move it around its atom. With the **Lewis pe
 
 - Press **Z** and drag on the board. The zigzag preview shows the carbon count before you release. Hold **Shift** to snap the direction in 15° steps. Drag from a carbon with an available valence to extend the structure, or choose **Insert by count…** for a chain of 2–80 carbons. New chains use skeletal notation by default.
 - Click **Complete H** to add the missing hydrogens to the selection while preserving bond orders. The new chain is selected after drawing. Double-click an atom or bond with **Select** to select an existing molecule.
-- To illustrate hydrogenation, select a C=C or C≡C bond or both of its carbons and click **Hydrogenate C=C/C≡C**. The tool reduces eligible non-aromatic bonds to single bonds and completes the hydrogens on their carbons. A single **Undo** reverses the edit.
+- Use **Remove H** to remove explicit hydrogens attached to selected atoms or the endpoints of selected bonds. The remaining bonds keep their order. A single **Undo** reverses the edit.
 
 ## Draw and rotate on the board
 
@@ -70,6 +70,12 @@ Select **Insert live 3D model** to place a rotatable object on the board. Drag i
 Press **W** to open **Atomic orbitals**. Change the quantum numbers and compare the surface, cloud, 2D cut, and radial views. The **Nodes** and **Axes** controls help orient the class before you insert a view on the board.
 
 ![ChemBoard's enlarged atomic-orbital viewer showing a 3d z-squared surface and controls for quantum numbers, views, nodes, and axes.](docs/images/atomic-orbitals.png)
+
+## Explore intermolecular interactions
+
+Choose **Insert → Intermolecular interactions…** to explore London dispersion or a permanent dipole inducing a dipole in its neighbor. Adjust relative distance and polarizability to see a cloud change shape and shift around its positive center. In London mode, play the fluctuation or pause and scrub its phase. In induced-dipole mode, reverse the permanent dipole.
+
+Amber shows the magnitude of the relative attraction energy. The clouds and the London cycle form a qualitative teaching model. Use **Insert on board** to save the settings in the board and double-click the model to edit them during class.
 
 ## Build a molecular orbital diagram
 
@@ -195,7 +201,7 @@ Include the browser and version, the board or lecture page, and the exact action
 
 The app entry point is [`index.html`](index.html). The [example boards](examples/) can be used to check import, lecture navigation, and scripted playback. GitHub Pages serves the committed HTML from the root of `main`.
 
-The board JSON codec lives in [`src/board-file.mjs`](src/board-file.mjs), and the reaction coefficient solver lives in [`src/reaction-balance.mjs`](src/reaction-balance.mjs). The calculator tools are bundled from [`src/calculator-tools.mjs`](src/calculator-tools.mjs). Run `npm ci` and `npm run build` to refresh the embedded modules in `index.html`. Run `npm run check:offline` to check that the committed HTML matches the source. `npm test` checks JSON, coefficient balancing, and calculator calculations and rendering. `npm run test:browser` opens the HTML directly with networking disabled and uses Edge on Windows or Playwright Chromium elsewhere. For Chromium, run `npx playwright install chromium` once.
+The board JSON codec lives in [`src/board-file.mjs`](src/board-file.mjs), and the reaction coefficient solver lives in [`src/reaction-balance.mjs`](src/reaction-balance.mjs). The calculator tools are bundled from [`src/calculator-tools.mjs`](src/calculator-tools.mjs). Run `npm ci` and `npm run build` to refresh the embedded modules in `index.html`. Run `npm run check:offline` to check that the committed HTML matches the source. `npm test` checks JSON, coefficient balancing, calculator behavior, and the intermolecular model. `npm run test:browser` opens the HTML directly with networking disabled and uses Edge on Windows or Playwright Chromium elsewhere. For Chromium, run `npx playwright install chromium` once.
 
 The Pages check runs after each push to `main` and daily. It compares the public homepage, lesson downloads and media with the current branch, allowing time for deployment to propagate. [Pages verification runs](https://github.com/HenriqueCSJ/chemboard/actions/workflows/verify-pages.yml)
 
