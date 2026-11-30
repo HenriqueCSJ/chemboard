@@ -207,6 +207,9 @@ body.dropping #dropHint{ display: grid; }
 .mtitle{ display: flex; align-items: center; justify-content: space-between; margin-bottom: 10px; }
 .mtitle h2{ margin: 0; font-size: 18px; font-weight: 600; letter-spacing: -.01em; }
 .mtext{ margin: 4px 0 6px; font-size: 14px; color: var(--ui-muted); line-height: 1.5; }
+.shape-paint-controls{ display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 12px; }
+.shape-paint-controls label{ display: grid; align-content: start; gap: 5px; font-size: 13px; }
+.shape-paint-controls input[type="color"]{ width: 100%; min-height: 32px; cursor: pointer; }
 .mactions{ display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; margin-top: 16px; }
 .btn{ height: 36px; padding: 0 16px; border-radius: var(--r-md); background: var(--accent); color: var(--accent-fg); font-weight: 600; font-size: 14px; white-space: nowrap; }
 .btn:hover{ filter: brightness(1.06); }
@@ -4531,7 +4534,7 @@ three/build/three.module.js:
 </script>
 <script>
 /* BEGIN GENERATED BOARD FILE CODEC */
-var BoardFileCodec=(()=>{var d=Object.defineProperty;var h=Object.getOwnPropertyDescriptor;var A=Object.getOwnPropertyNames;var b=Object.prototype.hasOwnProperty;var x=(e,s)=>{for(var r in s)d(e,r,{get:s[r],enumerable:!0})},I=(e,s,r,o)=>{if(s&&typeof s=="object"||typeof s=="function")for(let i of A(s))!b.call(e,i)&&i!==r&&d(e,i,{get:()=>s[i],enumerable:!(o=h(s,i))||o.enumerable});return e};var w=e=>I(d({},"__esModule",{value:!0}),e);var S={};x(S,{isBoardDocument:()=>m,normalizeBoardDocument:()=>F,readBoardFile:()=>L,writeBoardFile:()=>N});var p=e=>e!==null&&typeof e=="object"&&!Array.isArray(e),g=e=>Array.isArray(e)&&e.every(s=>p(s)&&typeof s.t=="string");function m(e){return p(e)&&Array.isArray(e.pages)&&e.pages.length>0&&e.pages.every(s=>p(s)&&g(s.objects))}function v(e,s){for(let r of e.pages){let o=r.motionLesson;if(!p(o)||!Object.hasOwn(o,"sourceIndex"))continue;let i=o.sourceIndex;if(!Array.isArray(s)||!Number.isSafeInteger(i)||i<0||typeof s[i]!="string"||!s[i])return!1;o.source=s[i],delete o.sourceIndex}return!0}function L(e){let s;try{s=JSON.parse(e)}catch{return null}if(!s)return null;if(s.lousaQuimica&&Array.isArray(s.objects))return g(s.objects)?{kind:"clipboard",data:s}:null;let r=s.doc||s;return!m(r)||!v(r,s.lessonSources)?null:{kind:"board",doc:r,assets:s.assets}}function N(e,s,{includeScripts:r=!0,makeId:o}={}){let i=[],c=new Map,u=new Map,f=e.pages.map(n=>{let t={...n};!r&&t.script&&(t.scriptOmitted=!0,delete t.script);let l=t.motionLesson,a=l?.source;return!a||r&&typeof a!="string"||(t.motionLesson={...l},delete t.motionLesson.source,r?(c.has(a)||(c.set(a,i.length),i.push(a)),t.motionLesson.sourceIndex=c.get(a)):(l.kind==="scene"&&!l.sequenceId&&(u.has(a)||u.set(a,o()),t.motionLesson.sequenceId=u.get(a)),t.motionLesson.sourceOmitted=!0)),t});return JSON.stringify({app:"lousa-quimica",v:2,doc:{...e,pages:f},assets:s,...i.length?{lessonSources:i}:{}})}var y=(e,s,r)=>Math.min(r,Math.max(s,e));function O(e){if(!Array.isArray(e)||e.length!==4||!e.every(Number.isFinite))return!1;let s=e[2]-e[0],r=e[3]-e[1];return Number.isFinite(s)&&s>0&&Number.isFinite(r)&&r>0}function F(e,{defaultView:s,minScale:r,maxScale:o,defaultName:i,makeId:c,fitStop:u}){e.cur=Number.isSafeInteger(e.cur)?y(e.cur,0,e.pages.length-1):0;let f=new Set;for(let n of e.pages){let t=n.view;!t||![t.s,t.ox,t.oy].every(Number.isFinite)||t.s<=0?n.view=s():t.s=y(t.s,r,o),(typeof n.name!="string"||!n.name)&&(n.name=i),(typeof n.id!="string"||!n.id||f.has(n.id))&&(n.id=c()),f.add(n.id),n.stops&&!(Array.isArray(n.stops)&&n.stops.every(O))&&delete n.stops,u&&n.stops?.length&&(n.view=u(...n.stops[0]))}}return w(S);})();
+var BoardFileCodec=(()=>{var d=Object.defineProperty;var h=Object.getOwnPropertyDescriptor;var A=Object.getOwnPropertyNames;var b=Object.prototype.hasOwnProperty;var x=(e,s)=>{for(var r in s)d(e,r,{get:s[r],enumerable:!0})},I=(e,s,r,o)=>{if(s&&typeof s=="object"||typeof s=="function")for(let i of A(s))!b.call(e,i)&&i!==r&&d(e,i,{get:()=>s[i],enumerable:!(o=h(s,i))||o.enumerable});return e};var w=e=>I(d({},"__esModule",{value:!0}),e);var S={};x(S,{isBoardDocument:()=>m,isObjectList:()=>y,normalizeBoardDocument:()=>F,readBoardFile:()=>L,writeBoardFile:()=>N});var p=e=>e!==null&&typeof e=="object"&&!Array.isArray(e),y=e=>Array.isArray(e)&&e.every(s=>p(s)&&typeof s.t=="string");function m(e){return p(e)&&Array.isArray(e.pages)&&e.pages.length>0&&e.pages.every(s=>p(s)&&y(s.objects))}function v(e,s){for(let r of e.pages){let o=r.motionLesson;if(!p(o)||!Object.hasOwn(o,"sourceIndex"))continue;let i=o.sourceIndex;if(!Array.isArray(s)||!Number.isSafeInteger(i)||i<0||typeof s[i]!="string"||!s[i])return!1;o.source=s[i],delete o.sourceIndex}return!0}function L(e){let s;try{s=JSON.parse(e)}catch{return null}if(!s)return null;if(s.lousaQuimica&&Array.isArray(s.objects))return y(s.objects)?{kind:"clipboard",data:s}:null;let r=s.doc||s;return!m(r)||!v(r,s.lessonSources)?null:{kind:"board",doc:r,assets:s.assets}}function N(e,s,{includeScripts:r=!0,makeId:o}={}){let i=[],c=new Map,u=new Map,f=e.pages.map(n=>{let t={...n};!r&&t.script&&(t.scriptOmitted=!0,delete t.script);let l=t.motionLesson,a=l?.source;return!a||r&&typeof a!="string"||(t.motionLesson={...l},delete t.motionLesson.source,r?(c.has(a)||(c.set(a,i.length),i.push(a)),t.motionLesson.sourceIndex=c.get(a)):(l.kind==="scene"&&!l.sequenceId&&(u.has(a)||u.set(a,o()),t.motionLesson.sequenceId=u.get(a)),t.motionLesson.sourceOmitted=!0)),t});return JSON.stringify({app:"lousa-quimica",v:2,doc:{...e,pages:f},assets:s,...i.length?{lessonSources:i}:{}})}var g=(e,s,r)=>Math.min(r,Math.max(s,e));function O(e){if(!Array.isArray(e)||e.length!==4||!e.every(Number.isFinite))return!1;let s=e[2]-e[0],r=e[3]-e[1];return Number.isFinite(s)&&s>0&&Number.isFinite(r)&&r>0}function F(e,{defaultView:s,minScale:r,maxScale:o,defaultName:i,makeId:c,fitStop:u}){e.cur=Number.isSafeInteger(e.cur)?g(e.cur,0,e.pages.length-1):0;let f=new Set;for(let n of e.pages){let t=n.view;!t||![t.s,t.ox,t.oy].every(Number.isFinite)||t.s<=0?n.view=s():t.s=g(t.s,r,o),(typeof n.name!="string"||!n.name)&&(n.name=i),(typeof n.id!="string"||!n.id||f.has(n.id))&&(n.id=c()),f.add(n.id),n.stops&&!(Array.isArray(n.stops)&&n.stops.every(O))&&delete n.stops,u&&n.stops?.length&&(n.view=u(...n.stops[0]))}}return w(S);})();
 /* END GENERATED BOARD FILE CODEC */
 (() => {
 'use strict';
@@ -4725,6 +4728,7 @@ const EN = {
 
   /* ---- estilo de Lewis ---- */
   'Estilo das estruturas': 'Structure style', 'Ligações': 'Bonds', 'Traço': 'Line', 'Pares :': 'Pairs :', 'Ponto e cruz': 'Dot and cross',
+  'Preenchimento e borda…': 'Fill and border…',
   'Átomos': 'Atoms', 'Cor por elemento': 'Color by element', 'Cor única': 'Single color', 'Elétrons': 'Electrons', 'Cor do átomo': 'Atom color', 'Fonte': 'Font',
   'Cargas formais': 'Formal charges', 'Colchetes nos íons': 'Brackets on ions', 'Mostrar interação iônica': 'Show ionic interaction',
   'Polaridade δ+ / δ−': 'Polarity δ+ / δ−', 'Vetor momento dipolar': 'Dipole moment vector', 'Detectar ligação iônica (ΔEN)': 'Detect ionic bonds (ΔEN)',
@@ -7130,18 +7134,26 @@ function drawInk(c, o){
   c.restore();
 }
 
+const SHAPE_PAINT_FIELDS = {fillcolor:'fc',bordercolor:'bc',fillopacity:'fo',borderopacity:'bo'};
+const shapePaintable = o => o?.t === 'shape' && PRESENT_CLOSED_SHAPES.has(o.s);
+const shapeFillOpacity = o => o.fo ?? (o.fill === 'solid' ? 1 : o.fill && o.fill !== 'none' ? (o.fa ?? .18) : 0);
+const shapeBorderOpacity = o => o.bo ?? (o.ns ? 0 : 1);
+
 function drawShape(c, o, opts = {}){
   if (isInteractionPanel(o) && interactionLive(o) && !opts.export && !opts.live) return;
-  const col = resolveColor(o.c), w = o.w || 3;
+  const col = resolveColor(o.bc ?? o.c), w = o.w || 3;
   c.save();
-  c.strokeStyle = col; c.fillStyle = col; c.lineWidth = w; c.lineCap = 'round'; c.lineJoin = 'round';
+  c.strokeStyle = col; c.fillStyle = resolveColor(o.fc ?? o.c); c.lineWidth = w; c.lineCap = 'round'; c.lineJoin = 'round';
   if (theme().chalk){ c.shadowColor = col; c.shadowBlur = 1.2 * DPR; }
   setDash(c, o.dash, w);
   if (isArrowKind(o.s)){ drawArrowShape(c, o); c.restore(); return; }
   if (o.turn) rotateContext(c, shapeBBox(o), o.turn);
-  const fill = o.fill && o.fill !== 'none';
-  const doFill = () => { if (!fill) return; c.save(); c.setLineDash([]); c.shadowBlur = 0; c.globalAlpha *= o.fill === 'solid' ? 1 : (o.fa ?? 0.18); c.fill(); c.restore(); };
-  const stroke = () => { if (!o.ns) c.stroke(); };
+  const fill = shapeFillOpacity(o), border = shapeBorderOpacity(o);
+  const doFill = () => { if (!(fill > 0)) return; c.save(); c.setLineDash([]); c.shadowBlur = 0; c.globalAlpha *= fill; c.fill(); c.restore(); };
+  const stroke = () => {
+    if (border === 1){ c.stroke(); return; }
+    if (border > 0){ c.save(); c.globalAlpha *= border; c.stroke(); c.restore(); }
+  };
   if (tracePresentShapeContour(c, o)){ doFill(); stroke(); c.restore(); return; }
   const {x1, y1, x2, y2} = o;
   const L = Math.min(x1, x2), T = Math.min(y1, y2), W = Math.abs(x2 - x1), H = Math.abs(y2 - y1);
@@ -7152,9 +7164,9 @@ function drawShape(c, o, opts = {}){
     case 'cloud': drawCloud(c, o, L, T, W, H, col); break;
     case 'intermolecular': drawInteractionDiagram(c,L,T,W,H,interactionConfig(o.interaction),opts.phase ?? interactionPhase(o)); break;
     case 'ellipse': c.beginPath(); c.ellipse(L + W / 2, T + H / 2, W / 2, H / 2, 0, 0, TAU); doFill(); stroke(); break;
-    case 'tri': c.beginPath(); c.moveTo(L + W / 2, T); c.lineTo(L + W, T + H); c.lineTo(L, T + H); c.closePath(); doFill(); c.stroke(); break;
-    case 'diamond': c.beginPath(); c.moveTo(L + W / 2, T); c.lineTo(L + W, T + H / 2); c.lineTo(L + W / 2, T + H); c.lineTo(L, T + H / 2); c.closePath(); doFill(); c.stroke(); break;
-    case 'poly': c.beginPath(); o.pts.forEach((p, i) => i ? c.lineTo(p[0], p[1]) : c.moveTo(p[0], p[1])); c.closePath(); doFill(); c.stroke(); break;
+    case 'tri': c.beginPath(); c.moveTo(L + W / 2, T); c.lineTo(L + W, T + H); c.lineTo(L, T + H); c.closePath(); doFill(); stroke(); break;
+    case 'diamond': c.beginPath(); c.moveTo(L + W / 2, T); c.lineTo(L + W, T + H / 2); c.lineTo(L + W / 2, T + H); c.lineTo(L, T + H / 2); c.closePath(); doFill(); stroke(); break;
+    case 'poly': c.beginPath(); o.pts.forEach((p, i) => i ? c.lineTo(p[0], p[1]) : c.moveTo(p[0], p[1])); c.closePath(); doFill(); stroke(); break;
     case 'line': c.beginPath(); c.moveTo(x1, y1); c.lineTo(x2, y2); c.stroke(); break;
     case 'arrow': case 'darrow': {
       const ang = Math.atan2(y2 - y1, x2 - x1);
@@ -8616,7 +8628,7 @@ function objHit(o, x, y, t){
 function shapeHit(o, x, y, t){
   const w = (o.w || 3) / 2 + t;
   const L = Math.min(o.x1, o.x2), T = Math.min(o.y1, o.y2), R = Math.max(o.x1, o.x2), B = Math.max(o.y1, o.y2);
-  const filled = o.fill && o.fill !== 'none';
+  const filled = shapeFillOpacity(o) > 0;
   if (isArrowKind(o.s)) return arrowHit(o, x, y, t);
   switch (o.s){
     case 'intermolecular': return x >= L-t && x <= R+t && y >= T-t && y <= B+t;
@@ -8981,7 +8993,7 @@ function snapObjectBox(o){
   // The usual shape bounds include extra padding for hit testing.
   if (o.t !== 'shape' || !['rect','rrect','ellipse','tri','diamond','poly','line','brackets'].includes(o.s)) return objBBox(o);
   const b = shapeBBox(o), w = o.w || 3;
-  const stroke = o.ns && ['rect','rrect','ellipse'].includes(o.s) ? 0 : w/2;
+  const stroke = shapePaintable(o) && shapeBorderOpacity(o) <= 0 ? 0 : w/2;
   const inset = o.s === 'poly' ? -stroke : (o.w || 2)+6-stroke;
   return turnedBox({x1:b.x1+inset,x2:b.x2-inset,y1:b.y1+inset,y2:b.y2-inset},o.turn);
 }
@@ -11029,10 +11041,50 @@ function chip(label, title, fn, on = false, ic){
 }
 const sizeDots = (cur, sizes, onPick) => seg(sizes.map(s => [s, `<i class="dot" style="width:${Math.min(18, 3 + s * 0.9)}px;height:${Math.min(18, 3 + s * 0.9)}px"></i>`, s + ' px']), cur, onPick, 'sizes');
 
+function setObjectColor(o,c){
+  if (o.t === 'table') o.ac = c;
+  else {
+    o.c = c;
+    if (shapePaintable(o)){ delete o.bc; delete o.fc; }
+  }
+}
+function shapePaintDialog(list){
+  const shapes = list.filter(o => shapePaintable(o) && !isLocked(o));
+  if (!shapes.length) return;
+  const o = shapes[0], pt = stepsText;
+  const colorInput = value => {
+    const rgb = fxRGBA(resolveColor(value));
+    const hex = rgb ? '#'+rgb.slice(0,3).map(n => clamp(Math.round(n),0,255).toString(16).padStart(2,'0')).join('') : '#000000';
+    return h('input',{type:'color',value:hex});
+  };
+  const opacityInput = value => h('input',{class:'tinput',type:'number',min:0,max:100,step:'any',value:+(value*100).toFixed(2),required:true});
+  const rows = [
+    ['fc',pt('Cor do preenchimento','Fill color'),colorInput(o.fc ?? o.c)],
+    ['fo',pt('Opacidade do preenchimento (%)','Fill opacity (%)'),opacityInput(shapeFillOpacity(o))],
+    ['bc',pt('Cor da borda','Border color'),colorInput(o.bc ?? o.c)],
+    ['bo',pt('Opacidade da borda (%)','Border opacity (%)'),opacityInput(shapeBorderOpacity(o))]
+  ];
+  const initial = rows.map(([, ,input]) => input.value);
+  const apply = () => {
+    for (const [, ,input] of rows) if (!input.reportValidity()) return;
+    const changes = rows.flatMap(([key,,input],i) => input.value === initial[i] ? [] :
+      [[key,input.type === 'number' ? input.valueAsNumber/100 : input.value]]);
+    const targets = shapes.filter(o => getObj(o.id) === o && !isLocked(o));
+    if (changes.length && targets.length){
+      pushUndo();
+      for (const target of targets) for (const [key,value] of changes) target[key] = value;
+      afterChange();
+    }
+    closeModal();
+  };
+  modal(pt('Preenchimento e borda','Fill and border'),
+    h('div',{class:'shape-paint-controls'},rows.map(([,label,input]) => h('label',{},h('span',{},label),input))),
+    [h('button',{class:'btn ghost',onclick:closeModal},pt('Cancelar','Cancel')),h('button',{class:'btn',onclick:apply},pt('Aplicar','Apply'))]);
+}
 function applyColorToSelection(c){
   if (!S.sel.size) return false;
   pushUndo();
-  for (const id of S.sel){ const o = getObj(id); if (!o || isMedia(o) || o.t === 'link' || o.t === 'chart') continue; if (o.t === 'table') o.ac = c; else o.c = c; }
+  for (const id of S.sel){ const o = getObj(id); if (!o || isMedia(o) || o.t === 'link' || o.t === 'chart') continue; setObjectColor(o,c); }
   afterChange(); return true;
 }
 let toolbarOverflow = null;
@@ -11204,6 +11256,8 @@ function renderOptBar(){
             chip('Girar…', 'Arraste a alça circular para girar. Shift usa passos de 15°.', () => rotationDialog(rotationIds()), false, 'rotate'), sep());
         }
         if (!onlyMedia) add(swatchRow(first && first.c, c => applyColorToSelection(c)), sep());
+        if (ids.some(id => shapePaintable(getObj(id))))
+          add(chip(stepsText('Preenchimento e borda…','Fill and border…'),'',() => shapePaintDialog(ids.map(getObj)),false,'theme'),sep());
         add(chip('Destacar', 'Brilho pulsante para chamar atenção', toggleGlow, first && !!first.glow, 'glow'));
         if (!onlyMedia) add(chip('Otimizar', 'Arruma a geometria das moléculas selecionadas (Q)', optimizeDrawing, false, 'wand'));
         add(
@@ -11676,6 +11730,7 @@ function showContextMenu(x, y, hit, wx, wy){
     if (o.t === 'pbox') items.push(...pboxContextItems(o));
     if (o.t === 'shape' && o.s === 'cloud') items.push(...cloudContextItems(o));
     if (isInteractionPanel(o)) items.push(...interactionContextItems(o));
+    if (shapePaintable(o)) items.push({label:'Preenchimento e borda…',fn:() => shapePaintDialog([o])});
     if (isMedia(o)) items.push(...mediaContextItems(o));
     if (o.t === 'link') items.push({label: 'Abrir o link', icon: 'link', fn: () => openURL(o.url)}, {label: 'Copiar o endereço', icon: 'copy', fn: () => { try { navigator.clipboard.writeText(o.url); flashHint('Endereço copiado'); } catch (e) {} }}, '-');
     if (o.t === 'lcao') items.push(...lcaoContextItems(o));
@@ -11688,7 +11743,7 @@ function showContextMenu(x, y, hit, wx, wy){
       {label: 'Duplicar', icon: 'dup', key: 'Ctrl+D', fn: duplicateSel},
       {label: 'Copiar como imagem', icon: 'copy', fn: () => copyImage(true)},
     );
-    if (!isMedia(o) && o.t !== 'mo' && o.t !== 'link' && o.t !== 'chart') items.push(palRow(c => { pushUndo(); if (o.t === 'table') o.ac = c; else o.c = c; afterChange(); }, o.t === 'table' ? o.ac : o.c));
+    if (!isMedia(o) && o.t !== 'mo' && o.t !== 'link' && o.t !== 'chart') items.push(palRow(c => { pushUndo(); setObjectColor(o,c); afterChange(); }, o.t === 'table' ? o.ac : o.c));
     items.push({label: 'Apagar', icon: 'trash', danger: true, key: 'Del', fn: () => removeIds([o.id])});
     updateSelectionUI();
   } else {
@@ -21937,7 +21992,7 @@ const CH_ENV = Object.create(null);   // valores atuais dos parâmetros (preench
 const CH_RESERVED = new Set(['x', 'r', 'pi', 'e', 'exp', 'ln', 'log', 'sqrt', 'abs', 'sin', 'cos', 'tan']);
 // expressão em x (ou r): + − * / ^, parênteses, exp ln log sqrt abs sin cos tan, pi, e; "2x" vale 2·x
 // pnames: nomes de parâmetros (T, Ea, C_b…), que valem o que estiver em CH_ENV na hora da conta
-function compileExpr(src, pnames){
+function compileExpr(src, pnames, environment = CH_ENV){
   const PN = (pnames || []).slice().sort((a, b) => b.length - a.length);
   const s = String(src).replace(/−/g, '-').replace(/[×·]/g, '*').replace(/÷/g, '/').replace(/(\d),(\d)/g, '$1.$2').replace(/\s+/g, '');
   let i = 0;
@@ -21961,15 +22016,15 @@ function compileExpr(src, pnames){
     if (ch === '('){ i++; const a = expr(); if (peek() !== ')') throw new Error(')'); i++; return a; }
     const m = /^(\d+\.?\d*|\.\d+)(e[+-]?\d+)?/i.exec(s.slice(i));
     if (m){ i += m[0].length; const v = parseFloat(m[0]); return () => v; }
-    for (const pn of PN) if (s.startsWith(pn, i) && !/[A-Za-z0-9_]/.test(s[i + pn.length] || '')){ i += pn.length; return () => CH_ENV[pn]; }
+    for (const pn of PN) if (s.startsWith(pn, i) && !/[A-Za-z0-9_]/.test(s[i + pn.length] || '')){ i += pn.length; return () => environment[pn]; }
     const id = /^[a-zA-Z]+/.exec(s.slice(i));
     if (id){
       i += id[0].length;
       const name = id[0].toLowerCase();
-      if (name === 'x' || name === 'r') return x => x;
+      if (environment === CH_ENV && (name === 'x' || name === 'r')) return x => x;
       if (name === 'pi') return () => Math.PI;
       if (name === 'e') return () => Math.E;
-      if (FN[name]){ if (peek() !== '(') throw new Error(name); i++; const a = expr(); if (peek() !== ')') throw new Error(')'); i++; const f = FN[name]; return x => f(a(x)); }
+      if (Object.hasOwn(FN,name)){ if (peek() !== '(') throw new Error(name); i++; const a = expr(); if (peek() !== ')') throw new Error(')'); i++; const f = FN[name]; return x => f(a(x)); }
       throw new Error(id[0]);
     }
     throw new Error(ch || '?');
@@ -24339,13 +24394,16 @@ function compileSceneScript(source){
     let compiled;
     if (body.pageSyntax){
       const inherited = layouts.get(body.layoutFrom) || [];
-      const scriptLines = inherited.concat(Array.from(body.motion, (text, i) =>
-        ({text:text || '', line:body.line + i + 1})));
+      const ownLines = Array.from(body.motion, (text, i) => ({text:text || '', line:body.line + i + 1}));
+      // Layout entries have already been expanded; preserve any literal interpolation markers.
+      const layoutLines = ownLines.some(({text}) => scControlHead(text)) ?
+        inherited.map(entry => ({...entry,text:entry.text.replace(/\$\{/g,'\\${')})) : inherited;
+      const scriptLines = layoutLines.concat(ownLines);
       motionSource = scriptLines.map(entry => entry.text).join('\n');
       try {
         const program = scParse(motionSource);
         if (!layouts.has(body)) layouts.set(body, program.filter(st => st.c === 'frame' || st.c === 'obj')
-          .flatMap(st => [st.ln, ...(st.continuation || [])].map(line => scriptLines[line - 1])));
+          .flatMap(st => st.source.map(({text,ln}) => ({text,line:scriptLines[ln - 1]?.line ?? body.line}))));
         withScenePage(pg, () => scRun(pg, program));
         pg.script = motionSource;
         const timeline = buildTimeline(pg);
@@ -24394,7 +24452,7 @@ function compileSceneScript(source){
 function openMotionScript(){
   const pg = page(), saved = pg.motionLesson;
   const t = (pt, en) => LANG === 'en' ? en : pt;
-  const actors = deep(validBoardObjects(saved?.actors) ? saved.actors : pg.objects);
+  const actors = deep(BoardFileCodec.isObjectList(saved?.actors) ? saved.actors : pg.objects);
   let source = typeof saved?.source === 'string' ? saved.source : '';
   if (!source && !saved?.sourceOmitted){
     const selected = new Set(S.sel);
@@ -24711,10 +24769,8 @@ function presentShapeValid(o){
 }
 function canPresentShapeMorph(from, to){
   if (!presentShapeValid(from) || !presentShapeValid(to)) return false;
-  // Geometry interpolation does not fade fills, change dash semantics, or replace arrow heads.
-  const fill = o => o.fill && o.fill !== 'none' ? o.fill : 'none';
-  if (fill(from) !== fill(to) || !!from.ns !== !!to.ns || JSON.stringify(from.dash || false) !== JSON.stringify(to.dash || false)) return false;
-  if (fill(from) !== 'none' && presentShapeNumber(from.fa, 0.18) !== presentShapeNumber(to.fa, 0.18)) return false;
+  // Preserve the dash pattern and arrow heads while interpolating geometry and paint.
+  if (JSON.stringify(from.dash || false) !== JSON.stringify(to.dash || false)) return false;
   if (PRESENT_CLOSED_SHAPES.has(from.s) && PRESENT_CLOSED_SHAPES.has(to.s)) return true;
   if (from.s !== to.s || !PRESENT_PATH_SHAPES.has(from.s)) return false;
   if (from.h1 !== to.h1 || from.h2 !== to.h2 || (from.t1 || '') !== (to.t1 || '') || (from.t2 || '') !== (to.t2 || '')) return false;
@@ -24777,6 +24833,16 @@ function presentShapeFrame(from, to, k){
   const out = presentShapeCopy(to);
   if (k === 1) return out;
   const closed = PRESENT_CLOSED_SHAPES.has(to.s);
+  if (closed){
+    const fillA = shapeFillOpacity(from), fillB = shapeFillOpacity(to);
+    const strokeA = shapeBorderOpacity(from), strokeB = shapeBorderOpacity(to);
+    const fcA = from.fc ?? from.c, fcB = to.fc ?? to.c;
+    const bcA = from.bc ?? from.c, bcB = to.bc ?? to.c;
+    Object.assign(out,{
+      fc:fxColorAt(fillA ? fcA : fcB,fillB ? fcB : fcA,k), fo:lerp(fillA,fillB,k),
+      bc:fxColorAt(strokeA ? bcA : bcB,strokeB ? bcB : bcA,k), bo:lerp(strokeA,strokeB,k)
+    });
+  }
   if (k === 0 && from.s === to.s){
     for (const key of ['x1', 'y1', 'x2', 'y2', 'cx', 'cy', 'rad', 'turn']){
       if (from[key] == null) delete out[key]; else out[key] = from[key];
@@ -25028,11 +25094,10 @@ function visualContour(o){
     }
     pts.push(pts[0],pts[1]);
   }
-  return {t:'ink',id:o.id,pts,c:o.c,w:o.w || 3,linear:true};
+  return {t:'ink',id:o.id,pts,c:o.bc ?? o.c,w:o.w || 3,linear:true};
 }
 function outlinePaint(o){
-  const filled = o.t === 'shape' && o.fill && o.fill !== 'none';
-  return {fill:filled ? (o.fill === 'solid' ? 1 : o.fa ?? .18) : 0,stroke:o.t === 'shape' && o.ns ? 0 : 1};
+  return shapePaintable(o) ? {fill:shapeFillOpacity(o),stroke:shapeBorderOpacity(o),color:o.fc ?? o.c} : {fill:0,stroke:1};
 }
 function planVisualContour(from,to){
   const a = visualContour(from), b = visualContour(to);
@@ -25048,7 +25113,8 @@ function visualContourFrame(move,k){
   if (alpha <= .003) return [stroke];
   const pts = [];
   for (let i = 0; i + 1 < stroke.pts.length; i += 2) pts.push([stroke.pts[i],stroke.pts[i+1]]);
-  return [{t:'shape',s:'poly',id:'morph-fill~'+move.end.id,pts,c:stroke.c,w:stroke.w,fill:'solid',ns:true,_alpha:alpha},stroke];
+  const color = fxColorAt(fromPaint.color ?? toPaint.color,toPaint.color ?? fromPaint.color,k);
+  return [{t:'shape',s:'poly',id:'morph-fill~'+move.end.id,pts,c:color,w:stroke.w,fill:'solid',ns:true,_alpha:alpha},stroke];
 }
 function handoffFrame(move,k){
   if (k <= 0) return move.fromGroup;
@@ -29940,6 +30006,24 @@ function fxRGBA(s){
 }
 const fxCss = c => `rgba(${Math.round(c[0])},${Math.round(c[1])},${Math.round(c[2])},${+(+c[3]).toFixed(3)})`;
 const fxMixC = (a, b, k) => [lerp(a[0], b[0], k), lerp(a[1], b[1], k), lerp(a[2], b[2], k), lerp(a[3], b[3], k)];
+function fxColorAt(from,to,k){
+  const a = resolveColor(from), b = resolveColor(to);
+  if (a === b || k <= 0) return a;
+  if (k >= 1) return b;
+  const rgbaA = fxRGBA(a), rgbaB = fxRGBA(b);
+  return rgbaA && rgbaB ? fxCss(fxMixC(rgbaA,rgbaB,k)) : (k < .5 ? a : b);
+}
+function fxPaintFrame(o,paints){
+  const shown = {...o};
+  for (const {prop,to,k} of paints){
+    if (prop === 'color' || prop === 'bordercolor') shown.bc = fxColorAt(shown.bc ?? shown.c,to,k);
+    if (prop === 'color' || prop === 'fillcolor') shown.fc = fxColorAt(shown.fc ?? shown.c,to,k);
+    if (prop === 'color') shown.c = fxColorAt(shown.c,to,k);
+    if (prop === 'fillopacity') shown.fo = lerp(shapeFillOpacity(shown),to,k);
+    if (prop === 'borderopacity') shown.bo = lerp(shapeBorderOpacity(shown),to,k);
+  }
+  return shown;
+}
 
 /* ---------- a página tem cenas? ---------- */
 const fxTagged = o => !!(o.fxIn || o.fxOut || o.fxDo || o.fxLife);
@@ -30843,10 +30927,13 @@ function fxPropFrame(o, pl, charts){
     if (b.prop === 'value'){
       const source = String(o.s || ''), s = fxNumText(source, v, b.dec ?? fxDecOf(source));
       if (s !== shown.s) shown = {...shown, s, _fxk: s};
-    } else if (b.prop === 'color'){
-      const a = resolveColor(b.from), c = resolveColor(b.to), k = clamp(v, 0, 1);
-      const from = fxRGBA(a), to = fxRGBA(c);
-      if (from && to) shown = {...shown, c: k === 0 ? a : k === 1 ? c : fxCss(fxMixC(from, to, k))};
+    } else if (scColorProp(b.prop)){
+      const col = fxColorAt(b.from,b.to,clamp(v,0,1));
+      if (b.prop === 'color'){
+        shown = shapePaintable(shown) ? {...shown,c:col,bc:col,fc:col} : {...shown,c:col};
+      } else shown = {...shown,[SHAPE_PAINT_FIELDS[b.prop]]:col};
+    } else if (Object.hasOwn(SHAPE_PAINT_FIELDS,b.prop)){
+      shown = {...shown,[SHAPE_PAINT_FIELDS[b.prop]]:clamp(v,0,1)};
     } else {
       values[b.prop] = v;
     }
@@ -30953,6 +31040,8 @@ function fxPlan(o, T, p, fwd, ts, rewind = null){
       const M = [1, 0, 0, 1, end[0] - center[0], end[1] - center[1]];
       P().M = pl.M ? fxMul(M, pl.M) : M;
       if (a.trail && u > 0) (pl.trails || (pl.trails = [])).push({points, c: a.c, w: a.w});
+    } else if (shapePaintable(o) && (a.k === 'paint' || (a.k === 'col' && !a.part))){
+      if (u > 0) (P().paints || (pl.paints = [])).push({prop:a.prop || 'color',to:a.k === 'paint' ? a.to : a.c,k:fxSmooth(u)});
     } else if (a.k === 'col'){
       if (u > 0){ (P().cols || (pl.cols = [])).push({part: a.part, n: a.n, c: a.c, k: fxSmooth(u)}); }
     } else if (a.k === 'num'){
@@ -31020,6 +31109,7 @@ function sceneFx(DL, pg, T, p, pf, el, runs, snapshot = false){
       if (o.t === 'spatial') FX.moved.set(o.id, [1, 0, 0, 1, dx, dy]);
     }
     if (pl.spFrames) v = spFrames(v,pl.spFrames);
+    if (pl.paints) v = fxPaintFrame(v,pl.paints);
     if (pl.num != null && o.t === 'text'){ const s = fxNumText(String(o.s || ''), pl.num, pl.dec || 0); if (s !== o.s) v = {...v, s, _fxk: s}; }
     if ((pl.pars || pl.hand) && o.t === 'chart' && o.params){
       let ps = o.params;
@@ -32641,7 +32731,12 @@ function stepNativeBackMs(pg,T,p){
 }
 
 const SC_FRAME = [LEC_W, LEC_H];
+const SC_PAINT = {
+  fillcolor:'fillcolor', corpreenchimento:'fillcolor', bordercolor:'bordercolor', corborda:'bordercolor',
+  fillopacity:'fillopacity', opacidadepreenchimento:'fillopacity', borderopacity:'borderopacity', opacidadeborda:'borderopacity'
+};
 const SC_CMD = {
+  ...SC_PAINT,
   detalhe: 'inset', inset: 'inset',
   pagina: 'page', page: 'page', quadro: 'frame', frame: 'frame', slide: 'frame',
   texto: 'text', text: 'text', equacao: 'eq', equation: 'eq', eq: 'eq', molecula: 'mol', molecule: 'mol', mol: 'mol',
@@ -32763,18 +32858,171 @@ function scTiming(C, o){
   if (C.eatW('cascata', 'cascade', 'lag')){ o.lag = C.isN() ? Math.max(0, C.num()) : 0.18; return true; }
   return false;
 }
+const SC_CONTROL_WORDS = new Map(Object.entries({
+  let:'let', var:'let', variavel:'let', defina:'let', set:'set', atribua:'set',
+  for:'for', para:'for', while:'while', enquanto:'while', end:'end', fim:'end'
+}));
+const SC_CONTROL_NUMBER = new Intl.NumberFormat('en-US',{useGrouping:false,maximumSignificantDigits:15});
+const SC_CONTROL_ITERATIONS = 4096;
+const SC_CONTROL_INSTRUCTIONS = 12000;
+const SC_CONTROL_TEXT = 1000000;
+
+function scControlHead(line){
+  const match = /^\s*([A-Za-zÀ-ÿ]+)(?=[\s(#]|$)/.exec(line);
+  const kind = match && SC_CONTROL_WORDS.get(scNorm(match[1]));
+  return kind ? {kind,end:match[0].length} : null;
+}
+
+function scControlValue(expression, scope, ln){
+  try {
+    if (!expression.trim() || expression.length > 512) throw new Error();
+    const names = [...new Set(expression.match(/[A-Za-z_][A-Za-z0-9_]*/g) || [])].filter(name => name in scope);
+    const value = compileExpr(expression,names,scope)();
+    if (!Number.isFinite(value)) throw new Error();
+    return value;
+  } catch (_) {
+    throw scErr(ln, stepsText('Expressão numérica inválida: ','Invalid numeric expression: ') + expression);
+  }
+}
+
+function scControlCondition(expression, scope, ln){
+  while (expression[0] === '(' && expression.at(-1) === ')'){
+    let depth = 1, index = 1;
+    for (; index<expression.length && depth; index++){
+      if (expression[index] === '(') depth++;
+      else if (expression[index] === ')') depth--;
+    }
+    if (depth || index !== expression.length) break;
+    expression = expression.slice(1,-1).trim();
+  }
+  const match = /^(.*?)(<=|>=|==|!=|[<>≤≥≠])(.*)$/.exec(expression);
+  if (!match) return scControlValue(expression,scope,ln) !== 0;
+  const a = scControlValue(match[1],scope,ln), b = scControlValue(match[3],scope,ln);
+  switch (match[2]){
+    case '<': return a < b;
+    case '>': return a > b;
+    case '<=': case '≤': return a <= b;
+    case '>=': case '≥': return a >= b;
+    case '==': return a === b;
+    case '!=': case '≠': return a !== b;
+  }
+}
+
+function scControlInterpolate(text, scope, ln){
+  if (!text.includes('${')) return text;
+  let quote, end = text.length;
+  for (let i=0; i<text.length; i++){
+    const ch = text[i];
+    if (quote){ if (ch === quote) quote = null; continue; }
+    if (ch === '"' || ch === "'"){ quote = ch; continue; }
+    if (ch === '“' || ch === '«'){ quote = ch === '“' ? '”' : '»'; continue; }
+    if (i > 0 && !/[\s,]/.test(text[i - 1])) continue;
+    if (text.startsWith('//',i) || (ch === '#' && !/^#[0-9a-fA-F]{3,8}(?![0-9A-Za-z])/.test(text.slice(i)))){
+      end = i; break;
+    }
+  }
+  return text.slice(0,end).replace(/\\\$\{|\$\{([^{}]+)\}|\$\{/g,(match,expression) => {
+    if (match.startsWith('\\')) return '${';
+    if (!expression) throw scErr(ln, stepsText('Use uma expressão entre ${ e }.','Use an expression inside ${ and }.'));
+    return SC_CONTROL_NUMBER.format(scControlValue(expression,scope,ln) || 0);
+  }) + text.slice(end);
+}
+
+// Expand numeric variables and loop bodies to ordinary commands, keeping original error lines.
+function scExpandScript(source){
+  const lines = String(source || '').split(/\r?\n/).map((raw,i) => ({text:raw.trim(),ln:i + 1}));
+  // Old scripts can contain literal LaTeX fragments with the same punctuation.
+  if (!lines.some(({text}) => scControlHead(text))) return lines;
+
+  const root = {body:[]}, stack = [root];
+  for (const line of lines){
+    if (!line.text || /^(?:#|\/\/)/.test(line.text)) continue;
+    const {text,ln} = line, control = scControlHead(text);
+    const current = stack.at(-1);
+    if (!control){ current.body.push(line); continue; }
+    const {kind,end} = control;
+    const expression = text.slice(end).split(/#|\/\//,1)[0].trim();
+    if (kind === 'end'){
+      if (expression || stack.length === 1) throw scErr(ln,stepsText('Fim sem um laço correspondente.','End without a matching loop.'));
+      stack.pop(); continue;
+    }
+    let node = {kind,ln,expression};
+    if (kind === 'for'){
+      const parts = /^([A-Za-z_]\w*)\s*=\s*(.+?)\s+(?:to|at[eé])\s+(.+?)(?:\s+(?:step|passo)\s+(.+))?$/i.exec(expression);
+      if (!parts) throw scErr(ln,stepsText('Use para i = início até fim [passo valor].','Use for i = start to end [step amount].'));
+      node = {...node,name:parts[1],from:parts[2],to:parts[3],step:parts[4]};
+    } else if (kind === 'let' || kind === 'set'){
+      const parts = /^([A-Za-z_]\w*)\s*=\s*(.+)$/.exec(expression);
+      if (!parts) throw scErr(ln,stepsText('Use nome = expressão depois da instrução.','Use name = expression after the instruction.'));
+      node = {...node,name:parts[1],expression:parts[2]};
+    } else if (!expression) throw scErr(ln,stepsText('Informe a condição do laço.','Enter the loop condition.'));
+    current.body.push(node);
+    if (kind === 'for' || kind === 'while'){
+      if (stack.length >= 25) throw scErr(ln,stepsText('Muitos laços aninhados.','Too many nested loops.'));
+      node.body = [];
+      stack.push(node);
+    }
+  }
+  if (stack.length > 1) throw scErr(stack.at(-1).ln,stepsText('Falta fechar o laço com fim.','Close the loop with end.'));
+
+  const expanded = [];
+  let instructions = 0, iterations = 0, length = 0;
+  const limit = ln => scErr(ln,stepsText('O roteiro excedeu o limite de expansão dos laços.','The script exceeded the loop expansion limit.'));
+  const run = (body, scope) => {
+    for (const node of body){
+      const {kind,ln,name,expression} = node;
+      if (++instructions > SC_CONTROL_INSTRUCTIONS) throw limit(ln);
+      if (!kind){
+        const text = scControlInterpolate(node.text,scope,ln);
+        length += text.length + 1;
+        if (length > SC_CONTROL_TEXT) throw limit(ln);
+        expanded.push({text,ln});
+      } else if (kind === 'let'){
+        if (Object.hasOwn(scope,name)) throw scErr(ln,stepsText('Variável já declarada: ','Variable already declared: ') + name);
+        scope[name] = scControlValue(expression,scope,ln);
+      } else if (kind === 'set'){
+        let owner = scope;
+        while (owner && !Object.hasOwn(owner,name)) owner = Object.getPrototypeOf(owner);
+        if (!owner) throw scErr(ln,stepsText('Variável não declarada: ','Undeclared variable: ') + name);
+        owner[name] = scControlValue(expression,scope,ln);
+      } else if (kind === 'for'){
+        const from = scControlValue(node.from,scope,ln), to = scControlValue(node.to,scope,ln);
+        const delta = node.step == null ? 1 : scControlValue(node.step,scope,ln);
+        if (delta === 0) throw scErr(ln,stepsText('O passo do laço não pode ser zero.','The loop step cannot be zero.'));
+        const span = (to - from) / delta;
+        if (span < 0) continue;
+        // Include the endpoint when a fractional step lands on it within rounding error.
+        const count = Math.floor(span + 4 * Number.EPSILON * Math.max(1,span)) + 1;
+        if (count > SC_CONTROL_ITERATIONS - iterations) throw limit(ln);
+        for (let i=0; i<count; i++){
+          if (++iterations > SC_CONTROL_ITERATIONS) throw limit(ln);
+          const child = Object.create(scope);
+          child[name] = from + i * delta;
+          run(node.body,child);
+        }
+      } else {
+        while (scControlCondition(expression,scope,ln)){
+          if (++iterations > SC_CONTROL_ITERATIONS) throw limit(ln);
+          run(node.body,Object.create(scope));
+        }
+      }
+    }
+  };
+  run(root.body,Object.create(null));
+  return expanded;
+}
+
 function scParse(text){
   const prog = [];
   let lastObj = null;
-  const continuation = ln => (lastObj.continuation || (lastObj.continuation = [])).push(ln);
-  String(text || '').split(/\r?\n/).forEach((raw, idx) => {
-    const ln = idx + 1, line = raw.trim();
+  scExpandScript(text).forEach(entry => {
+    const {text:line,ln} = entry;
     if (!line) return;
     if (/^-{3,}$/.test(line)){ prog.push({c: 'step', ln}); return; }
     if (line[0] === '|'){
       if (!lastObj || lastObj.kind !== 'table') throw scErr(ln, tt('linha de tabela sem uma tabela antes'));
       lastObj.rows.push(line.replace(/^\|/, '').replace(/\|\s*$/, '').split('|').map(s => s.trim()));
-      continuation(ln); return;
+      lastObj.source.push(entry); return;
     }
     const toks = scTokens(line, ln);
     if (!toks.length) return;
@@ -32784,19 +33032,19 @@ function scParse(text){
     const head = C.next();
     if (!head || head.t !== 'w') throw scErr(ln, tt('a linha deve começar com uma instrução'));
     // linhas do gráfico (título, eixos, funções, parâmetros, séries)
-    if (lastObj && lastObj.kind === 'chart' && SC_SUB[head.v] && !together){ scChartLine(lastObj, SC_SUB[head.v], C, ln); continuation(ln); return; }
-    if (lastObj && !together && spObjectLine(lastObj,head.v,C,ln)){ continuation(ln); return; }
+    if (lastObj && lastObj.kind === 'chart' && SC_SUB[head.v] && !together){ scChartLine(lastObj, SC_SUB[head.v], C, ln); lastObj.source.push(entry); return; }
+    if (lastObj && !together && spObjectLine(lastObj,head.v,C,ln)){ lastObj.source.push(entry); return; }
     const cmd = SC_CMD[head.v];
     if (!cmd) throw scErr(ln, `${tt('instrução desconhecida')}: “${head.raw}”`);
     if (cmd === 'page'){ prog.push({c: 'page', ln, name: C.str('esperava o nome da página entre aspas')}); return; }
-    if (cmd === 'frame'){ prog.push({c: 'frame', ln, w: C.num('esperava a largura e a altura do quadro'), h: C.num('esperava a largura e a altura do quadro')}); return; }
+    if (cmd === 'frame'){ prog.push({c: 'frame', ln, w: C.num('esperava a largura e a altura do quadro'), h: C.num('esperava a largura e a altura do quadro'), source:[entry]}); return; }
     if (cmd === 'step'){
       prog.push({c:'step',ln,...(C.isS() ? {label:C.str()} : {})});
       lastObj = null;
       return;
     }
     if (cmd === 'wait'){ prog.push({c: 'wait', ln, d: Math.max(0, C.num('esperava o tempo de espera, em segundos'))}); return; }
-    if (SC_OBJ.has(cmd) || cmd === 'slider' || cmd === 'route'){ lastObj = scParseObj(cmd, C, ln); prog.push(lastObj); return; }
+    if (SC_OBJ.has(cmd) || cmd === 'slider' || cmd === 'route'){ lastObj = scParseObj(cmd, C, ln); lastObj.source = [entry]; prog.push(lastObj); return; }
     lastObj = null;
     { const C2 = scCursor(toks.slice(toks.indexOf(head)+1), ln), st2 = {c:'anim', ln, k:cmd, tg:[], o:{}, together}, r2 = syReadAnim(st2, cmd, C2); if (r2){ prog.push(r2); return; } }
     prog.push(scParseAnim(cmd, C, ln, together));
@@ -32867,6 +33115,14 @@ function scParseObj(kind, C, ln){
       case 'largura': case 'width': o.width = C.num('esperava a largura'); break;
       case 'letra': case 'fonte': case 'font': case 'fontsize': o.fs = C.num('esperava o tamanho da letra'); break;
       case 'cor': case 'color': case 'colour': o.c = scColor(C, ln); break;
+      case 'fillcolor': case 'bordercolor': case 'fillopacity': case 'borderopacity':
+      case 'corpreenchimento': case 'corborda': case 'opacidadepreenchimento': case 'opacidadeborda': {
+        if (!['rect','rrect','ellipse','circle','tri','diamond','panel'].includes(kind))
+          throw scErr(ln,stepsText('Use o estilo de preenchimento e borda em uma forma fechada.','Fill and border styles require a closed shape.'));
+        const prop = SC_PAINT[w];
+        o[SHAPE_PAINT_FIELDS[prop]] = scPaintValue(prop,C,ln);
+        break;
+      }
       case 'negrito': case 'bold': o.bold = true; break;
       case 'serifa': case 'serif': o.font = 'serif'; break;
       case 'mono': o.font = 'mono'; break;
@@ -32895,7 +33151,14 @@ function scParseObj(kind, C, ln){
 }
 const SC_BIND_PROPS = {valor: 'value', value: 'value', x: 'x', y: 'y', angulo: 'angle', angle: 'angle',
   rotacao: 'angle', rotation: 'angle', escala: 'scale', scale: 'scale', largura: 'width', width: 'width',
-  altura: 'height', height: 'height', x1: 'x1', y1: 'y1', x2: 'x2', y2: 'y2', cor: 'color', color: 'color'};
+  altura: 'height', height: 'height', x1: 'x1', y1: 'y1', x2: 'x2', y2: 'y2', cor: 'color', color: 'color', ...SC_PAINT};
+const scColorProp = prop => /^(color|fillcolor|bordercolor)$/.test(prop);
+function scPaintValue(prop,C,ln){
+  if (scColorProp(prop)) return scColor(C,ln);
+  const alpha = C.num();
+  if (!(alpha >= 0 && alpha <= 1)) throw scErr(ln,stepsText('A opacidade deve ficar entre 0 e 1.','Opacity must be between 0 and 1.'));
+  return alpha;
+}
 function scParseAnim(cmd, C, ln, together){
   const st = {c: 'anim', ln, k: cmd, tg: [], o: {}, together};
   const o = st.o;
@@ -32921,14 +33184,22 @@ function scParseAnim(cmd, C, ln, together){
   if (cmd === 'prop'){
     st.tg.push({name: C.name()});
     const token = C.next();
-    o.prop = token?.t === 'w' ? SC_BIND_PROPS[token.v] : null;
-    if (!o.prop) throw scErr(ln, tt('escolha uma propriedade: valor, x, y, ângulo, escala, largura, altura, x1, y1, x2, y2 ou cor'));
+    o.prop = token?.t === 'w' && Object.hasOwn(SC_BIND_PROPS,token.v) ? SC_BIND_PROPS[token.v] : null;
+    if (!o.prop) throw scErr(ln, stepsText(
+      'Escolha uma propriedade: value, x, y, angle, scale, width, height, x1, y1, x2, y2, color, fillcolor, bordercolor, fillopacity ou borderopacity.',
+      'Choose a property: value, x, y, angle, scale, width, height, x1, y1, x2, y2, color, fillcolor, bordercolor, fillopacity or borderopacity.'));
     if (!C.eatW('de', 'from')) throw C.bad('esperava "de" e o nome do controle ou gráfico');
     st.src = C.name();
     if (C.isS()) o.f = C.str();
-    if (o.prop === 'color'){ o.from = scColor(C, ln); o.to = scColor(C, ln); }
+    if (scColorProp(o.prop)){ o.from = scColor(C, ln); o.to = scColor(C, ln); }
     if (o.prop === 'value' && C.eatW('casas', 'decimals')) o.dec = clamp(Math.round(C.num()), 0, 8);
     if (!C.done()) throw C.bad('não entendi');
+    return st;
+  }
+  if (Object.hasOwn(SHAPE_PAINT_FIELDS,cmd)){
+    do st.tg.push({name:C.name()}); while (C.comma());
+    o.to = scPaintValue(cmd,C,ln);
+    while (!C.done()) if (!scTiming(C,o)) throw C.bad('não entendi');
     return st;
   }
   // alvos: nomes separados por vírgula; cada um pode ter um trecho entre aspas e o número da ocorrência
@@ -33089,12 +33360,15 @@ function scMake(X, ob){
     if (arrow && o.kind && !kinds.includes(o.kind)) throw scErr(ln, `${tt('tipo de seta desconhecido')}: ${o.kind}`);
     let s = arrow ? (o.kind || 'arrow') : ob.kind === 'circle' ? 'ellipse' : ob.kind;
     if (ob.kind === 'circle'){ const d = Math.min(Math.abs(x2 - x1), Math.abs(y2 - y1)), cx = (x1 + x2) / 2, cy = (y1 + y2) / 2; x1 = cx - d / 2; x2 = cx + d / 2; y1 = cy - d / 2; y2 = cy + d / 2; }
-    const sh = {t: 'shape', s, c, w: o.lw || 3, fill: o.fill || 'none', dash: !!o.dash, x1, y1, x2, y2};
+    const sh = {t: 'shape', s, c, w: o.lw || 3, fill: o.fill || (o.fc ? 'solid' : 'none'), dash: !!o.dash, x1, y1, x2, y2};
     if (o.fill === 'soft') sh.fa = 0.12;
     if (s === 'rrect') sh.rad = Math.min(28, Math.abs(x2 - x1) / 4, Math.abs(y2 - y1) / 4);
     list = [addObj(sh, {silent: true})]; placed = true;
   }
-  for (const q of list){ q.nm = ob.name; q.sc = 1; q.scAuthored = Object.keys(q); }
+  for (const q of list){
+    if (shapePaintable(q)) for (const key of Object.values(SHAPE_PAINT_FIELDS)) if (o[key] != null) q[key] = o[key];
+    q.nm = ob.name; q.sc = 1; q.scAuthored = Object.keys(q);
+  }
   scKeepMemberIds(X, ob.name, list);
   X.names.set(ob.name, list);
   if (!placed){
@@ -33395,6 +33669,16 @@ function scRunTransaction(pg, prog){
         }
         span(i, d);
       });
+    } else if (Object.hasOwn(SHAPE_PAINT_FIELDS,k)){
+      st.tg.forEach((target,i) => {
+        const L = group(target.name,ln);
+        visible(target.name,ln);
+        if (!L.every(shapePaintable))
+          throw scErr(ln,stepsText('A animação de preenchimento ou borda exige uma forma fechada.','Fill and border animation requires a closed shape.'));
+        const effect = {k:'paint',at:at(),...tm(i,o.d),prop:k,to:o.to};
+        for (const x of L) (x.fxDo || (x.fxDo = [])).push(effect);
+        span(i,fxDur(L[0],effect));
+      });
     } else if (k === 'mv' || k === 'scale' || k === 'rot'){
       noPart();
       st.tg.forEach((t, i) => {
@@ -33505,10 +33789,12 @@ function scRunTransaction(pg, prog){
         throw scErr(ln, tt('o vínculo de valor precisa de um texto com um número'));
       if (['width', 'height'].includes(prop) && !(L.length === 1 && t.t === 'shape' && ['rect', 'rrect', 'ellipse', 'tri', 'diamond'].includes(t.s)))
         throw scErr(ln, tt('largura e altura são propriedades de uma forma fechada simples'));
+      if (Object.hasOwn(SHAPE_PAINT_FIELDS,prop) && !L.every(shapePaintable))
+        throw scErr(ln,stepsText('Vincule estilos de preenchimento e borda a formas fechadas.','Bind fill and border styles to closed shapes.'));
       if (/^[xy][12]$/.test(prop) && !(L.length === 1 && t.t === 'shape' && ['line', 'arrow', 'darrow'].includes(t.s)))
         throw scErr(ln, tt('pontas são propriedades de uma linha ou seta livre'));
       const effect = {at: at(), k, g, prop, cx: (bb.x1 + bb.x2) / 2, cy: (bb.y1 + bb.y2) / 2,
-        ...(o.f ? {f: o.f} : {p}), ...(prop === 'color' ? {from: o.from, to: o.to} : {}),
+        ...(o.f ? {f: o.f} : {p}), ...(scColorProp(prop) ? {from: o.from, to: o.to} : {}),
         ...(o.dec != null ? {dec: o.dec} : {})};
       for (const x of L) (x.fxDo || (x.fxDo = [])).push(effect);
     } else if (k === 'play' || k === 'dim'){
@@ -33633,6 +33919,12 @@ const SC_HELP = {pt: [
     ['tabela tb em 200 700 letra 30', 'nas linhas seguintes: | a | b | c (largura 600: largura máxima de uma coluna)'],
   ]],
   ['Onde', [['em X Y · centro X Y', 'canto ou centro, em unidades do quadro (a moldura padrão tem 2400 × 1350)'], ['abaixo de e 40 · acima de e · direita de e · esquerda de e · sobre e', 'em relação a outro objeto; sem posição, o objeto vai para baixo do anterior']]],
+  ['Repetição e estilo', [
+    ['para i = 1 até 3\n  círculo ponto${i} em ${150 * i} 220 tamanho 80\nfim', 'Repete o bloco e inclui o valor final. Use passo -1 para contar para trás.'],
+    ['defina i = 1\nenquanto i < 4\n  espera 0,2\n  atribua i = i + 1\nfim', 'Repete enquanto a condição vale. Use ${expressão} em nomes, coordenadas e rótulos.'],
+    ['corpreenchimento a azul em 1s · corborda a verde em 1s', 'Muda as cores separadamente. Use os mesmos nomes na declaração para definir as cores iniciais.'],
+    ['opacidadepreenchimento a 1 em 1s · opacidadeborda a 0 em 1s', 'Anima a opacidade de uma forma fechada. Use um valor de 0 a 1.'],
+  ]],
   ['Cena', [
     ['passo', 'espera um clique (→). O que vem antes do primeiro passo toca ao chegar na página'],
     ['escreve a, b', 'escreve o texto, traça as figuras (desenha e cria fazem o mesmo)'],
@@ -33665,6 +33957,12 @@ const SC_HELP = {pt: [
     ['table tb at 200 700 font 30', 'on the next lines: | a | b | c (width 600: widest a column may get)'],
   ]],
   ['Where', [['at X Y · center X Y', 'corner or center, in board units (the default frame is 2400 × 1350)'], ['below e 40 · above e · right of e · left of e · over e', 'relative to another object; with no position, the object goes below the previous one']]],
+  ['Loops and styles', [
+    ['for i = 1 to 3\n  circle dot${i} at ${150 * i} 220 size 80\nend', 'Repeats the block and includes the last value. Use step -1 to count down.'],
+    ['let i = 1\nwhile i < 4\n  wait 0.2\n  set i = i + 1\nend', 'Repeats while the condition holds. Use ${expression} in names, coordinates and labels.'],
+    ['fillcolor a blue in 1s · bordercolor a green in 1s', 'Changes each color separately. Use the same names in the declaration to set initial colors.'],
+    ['fillopacity a 1 in 1s · borderopacity a 0 in 1s', 'Animates the opacity of a closed shape. Use a value from 0 to 1.'],
+  ]],
   ['Scene', [
     ['step', 'waits for a click (→). Lines before the first step play when the page opens'],
     ['write a, b', 'writes text, traces figures (draw and create do the same)'],
@@ -33774,11 +34072,14 @@ function sceneInitUI(){
 
 /* ---------- ferramentas dos agentes ---------- */
 const SC_REFERENCE = `Page script: one instruction per line, Portuguese or English keywords, # comments. Coordinates are board units; the default slide frame is 2400 x 1350 ("frame W H").
+LOOPS: let i = 1 declares a numeric variable, set i = i + 1 updates it. Use for i = 1 to 3 [step n] or while i < 4 on one line, ordinary commands on the next lines, and end to close each loop.
+  Insert a number with \${expression} in an object name, command argument or label, e.g. rect tile\${i} at \${150*i} 200 size 100.
 OBJECTS (name comes second; names are letters/digits, no spaces):
   text t "Hello" at X Y size 60 bold [color blue] [width 900]      ("\\\\" breaks the line)
   equation e "k = A\\,e^{-E_a/RT}" center X Y size 120                (board LaTeX subset)
   molecule m "H2O" below e size 44                                   (Lewis structure from a formula)
   rect|box|ellipse|circle|line|arrow|panel r from X Y to X Y [color c] [thickness n] [filled|soft] [dashed]
+  Closed shapes also accept fillcolor c, bordercolor c, fillopacity k and borderopacity k (0 to 1).
   chart g center X Y size W H [font n]   then lines: title "..." | x "label" from a to b | y "label" from a to b | function "name: expr [a; b]" | parameter "T = 300 [100; 2000] K point" | series "name" x y x y ...
   table tb at X Y [font n] [width w = widest column]   then rows: | a | b | c
   slider control "T = 0 [0; 1]" center X Y size W [font n]
@@ -33799,9 +34100,11 @@ SCENE ("step" waits for a click; lines before the first step play on arrival; in
   indicate a ["part"] [color orange] | flash a | wiggle a | surround a ["part"] [keep] [oval] | underline a ["part"] [keep]
   strike a "part" [occurrence] [keep] [color orange]    (draws a cancellation slash over the chosen match or all matches)
   color a ["part"] red  (stays) | move a to X Y | move a by DX DY scale 0.8 | scale a 1.5 | rotate a 30
+  fillcolor a blue in 1s | bordercolor a red in 1s | fillopacity a 1 in 1s | borderopacity a 0 in 1s
   count n to 1200       (first number in text n counts) | vary g.T to 1200 (chart parameter) | play d (object's own animation) | dim a
   follow n g.T | follow v g "sqrt(2*8.314*T/0.028)" [decimals 1]   (from this step on, the first number in text n shows parameter T of chart g, or a formula of g's parameters, live: scripted sweeps and the presenter's hand on the slider both move it)
-  bind target x from control "600 + 300*T"  (x/y = center; also angle, scale, width, height, x1/y1/x2/y2, value [decimals 2], color with two trailing colors and a 0–1 expression)
+  bind target x from control "600 + 300*T"  (x/y = center; also angle, scale, width, height, x1/y1/x2/y2, value [decimals 2], fillopacity, borderopacity)
+  bind target fillcolor from control "T" blue violet  (also color and bordercolor, with two colors and a 0–1 expression)
   travel target along route in 2s [trail color blue]   (accepts a named unanchored arrow or ink stroke as well)
   apply model plane yz [matrix M] | apply model axis z 180 [matrix M] | apply model inversion [matrix M]
   axes model show [x|y|z] | axes model hide   (rotation and reflection stay as authored)

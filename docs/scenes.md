@@ -113,6 +113,37 @@ A declaration can serve several cues. After an object disappears or transforms i
 | `… delay 0.5` | `… atraso 0,5` | Starts the line later. |
 | `wait 0.5` | `espera 0,5` | Pauses inside the step. |
 
+## Repeat instructions
+
+Page scripts and Animation scenes that start with `page script` support numeric variables and nested loops. `for i = 1 to 3` includes 3. Add `step -1` to count down from a larger value. `let` declares a variable and `set` updates one. Insert a value or a calculation into a command, name, or quoted label with `${i}` or `${200 * i}`.
+
+```text
+let i = 1
+while i <= 3
+  circle dot${i} at ${200 * i} 220 size 80 fillcolor blue bordercolor violet thickness 5
+  step "Show dot ${i}"
+  write dot${i} in 0.4s
+  set i = i + 1
+end
+```
+
+The same three iterations can use `for i = 1 to 3` with `end`, without the `let` and `set` lines. In Portuguese, use `para i = 1 até 3`, `enquanto`, `fim`, `defina`, and `atribua`. A `while` loop can compare two numeric expressions with `<`, `<=`, `>`, `>=`, `==`, or `!=`. The editor expands loops when you apply the script, then plays the resulting cues in order. If a loop exceeds the expansion limit, the editor points to the line and keeps the last applied board.
+
+## Animate fill and border
+
+For a closed shape, set its colors and opacities in the declaration or right-click it and choose **Fill and border…**. Script opacities run from 0 (transparent) to 1 (opaque). `fillcolor` in a declaration enables a solid fill unless you select a fill style or set its opacity. A `fillcolor` animation changes the color at the current opacity. Use `fillopacity` to reveal or fade the fill.
+
+```text
+rect tile at 230 220 size 320 180 thickness 8 fillcolor blue fillopacity 0 bordercolor violet
+step "Reveal the fill"
+fillopacity tile 1 in 0.8s
+with bordercolor tile orange in 0.8s
+step "Fade the border"
+borderopacity tile 0 in 0.6s
+```
+
+`color tile green` changes both colors together. `bind tile fillcolor from amount "T" blue violet` uses a parameter to blend between two colors. `bordercolor` works the same way, and the opacity properties take the parameter value directly. In Portuguese, the property names are `corpreenchimento`, `corborda`, `opacidadepreenchimento`, and `opacidadeborda`. In the visual **Steps** editor, a morph between two closed shapes also interpolates their fill and border styles.
+
 ## Objects drawn by hand
 
 Right-click an object and choose **Name in the script…**. For a molecule, the name covers all of its atoms and bonds. The script can then use that name like any other. To give an object an entrance without a script, right-click it, choose **Appear at step N**, and turn on **Enter being written or drawn**.

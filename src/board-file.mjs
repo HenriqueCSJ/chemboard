@@ -1,5 +1,5 @@
 const isRecord = value => value !== null && typeof value === 'object' && !Array.isArray(value);
-const isObjectList = objects => Array.isArray(objects) &&
+export const isObjectList = objects => Array.isArray(objects) &&
   objects.every(object => isRecord(object) && typeof object.t === 'string');
 
 export function isBoardDocument(doc) {
