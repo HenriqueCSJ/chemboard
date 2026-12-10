@@ -8431,24 +8431,23 @@ function pathLength(pts){
   for (let i = 1; i < pts.length; i++) L += Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]);
   return L;
 }
-function resample(pts, n){
-  const L = pathLength(pts);
-  if (L === 0) return pts.slice(0, 1);
-  const step = L / (n - 1), out = [pts[0].slice()];
-  let acc = 0;
-  for (let i = 1; i < pts.length; i++){
-    let [x0, y0] = pts[i - 1]; const [x1, y1] = pts[i];
-    let d = Math.hypot(x1 - x0, y1 - y0);
-    while (acc + d >= step && d > 0){
-      const t = (step - acc) / d;
-      const nx = x0 + t * (x1 - x0), ny = y0 + t * (y1 - y0);
-      out.push([nx, ny]);
-      x0 = nx; y0 = ny; d = Math.hypot(x1 - x0, y1 - y0); acc = 0;
+function resample(pts,n,length=pathLength(pts)){
+  if (!(length > 0 && Number.isFinite(length))) return pts.slice(0,1);
+  const step = length/(n-1), out = [pts[0]];
+  let offset = 0;
+  // Interpolate from each original segment, without using the rounded sample
+  // as the next origin. The first and last samples are the real endpoints.
+  for (let i=1; i<pts.length && out.length<n-1; i++){
+    const [x,y] = pts[i-1], dx = pts[i][0]-x, dy = pts[i][1]-y;
+    const segment = Math.hypot(dx,dy), end = offset+segment;
+    while (out.length<n-1 && segment>0 && out.length*step<=end){
+      const t = (out.length*step-offset)/segment;
+      out.push([x+t*dx,y+t*dy]);
     }
-    acc += d;
+    offset = end;
   }
-  while (out.length < n) out.push(pts[pts.length - 1].slice());
-  return out.slice(0, n);
+  while (out.length<n) out.push(pts.at(-1));
+  return out;
 }
 function rdp(pts, eps){
   if (pts.length < 3) return pts;
@@ -8519,105 +8518,196 @@ function shapeRecognitionMode(){
   return S.settings.autoShape ? 'auto' : S.settings.shapeDetection === 'off' ? 'off' : 'hold';
 }
 function shapeName(shape){
-  return tt(({line: 'Linha', arrow: 'Seta', curve: 'Seta curva', rect: 'Retângulo', ellipse: 'Elipse', poly: 'Polígono'})[shape.s] || 'Forma');
+  const triangle = shape.s === 'poly' && shape.pts.length === 3;
+  return tt(triangle ? 'Triângulo' : ({line: 'Linha', arrow: 'Seta', curve: 'Seta curva', rect: 'Retângulo', ellipse: 'Elipse', poly: 'Polígono'})[shape.s] || 'Forma');
 }
 function inkPreview(p){
   return {kind: 'ink', pts: p.pts, pr: p.pr, smooth: p.liveInk ? p.liveInk.tool === 'pen' && p.liveInk.style.smooth : S.tool === 'pen' && S.settings.tools.pen.smooth};
 }
 
-/* devolve um objeto de forma (sem cor) ou null; não altera as amostras */
-function recognizeShape(raw, minSize = 12){
-  if (raw.length < 2) return null;
-  const pts = raw.filter((p, i) => !i || Math.hypot(p[0] - raw[i - 1][0], p[1] - raw[i - 1][1]) > 0.001).map(p => [p[0], p[1]]);
-  if (pts.length < 2) return null;
-  const L = pathLength(pts), bb = {x1: Infinity, y1: Infinity, x2: -Infinity, y2: -Infinity};
-  for (const [x, y] of pts){
-    bb.x1 = Math.min(bb.x1, x); bb.y1 = Math.min(bb.y1, y);
-    bb.x2 = Math.max(bb.x2, x); bb.y2 = Math.max(bb.y2, y);
+function strokeAxes(points){
+  const x = points.reduce((sum,p) => sum+p[0]/points.length,0);
+  const y = points.reduce((sum,p) => sum+p[1]/points.length,0);
+  let xx = 0, yy = 0, xy = 0;
+  for (const p of points){
+    const dx = p[0]-x, dy = p[1]-y;
+    xx += dx*dx; yy += dy*dy; xy += dx*dy;
   }
-  const W = bb.x2 - bb.x1, H = bb.y2 - bb.y1, size = Math.max(W, H);
-  if (size < minSize || L < minSize * 4 / 3) return null;
-  const first = pts[0], last = pts[pts.length - 1], chord = Math.hypot(last[0] - first[0], last[1] - first[1]);
-  const rs = resample(pts, 96);
-  const lineFit = (path, a, b, tolerance = 0.045) => {
-    const len = Math.hypot(b[0] - a[0], b[1] - a[1]);
-    if (len < minSize || pathLength(path) > len * 1.4) return false;
-    const errors = path.map(p => distToSeg(p[0], p[1], a[0], a[1], b[0], b[1]));
-    return Math.max(...errors) < len * tolerance + minSize / 12 && Math.sqrt(errors.reduce((n, d) => n + d * d, 0) / errors.length) < len * tolerance * 0.55 + minSize / 24;
+  return [x,y,Math.atan2(2*xy,xx-yy)/2];
+}
+function strokeFrame(x,y,angle){
+  const c = Math.cos(angle), s = Math.sin(angle);
+  return {
+    local: ([px,py]) => [(px-x)*c+(py-y)*s, (py-y)*c-(px-x)*s],
+    world: ([u,v]) => [x+u*c-v*s,y+u*s+v*c],
   };
-  if (chord > size * 0.65 && lineFit(rs, first, last)) return {s: 'line', x1: first[0], y1: first[1], x2: last[0], y2: last[1]};
-  const closed = chord < Math.max(size * 0.18, minSize / 4) && L > size * 2.1 && L < size * 4.5;
-  if (closed && W > size * 0.17 && H > size * 0.17){
-    // Dividir a curva fechada em dois evita a instabilidade do RDP no ponto inicial.
-    const loop = rs.slice(0, -1);
-    let far = 1;
-    for (let i = 2; i < loop.length; i++) if (Math.hypot(loop[i][0] - first[0], loop[i][1] - first[1]) > Math.hypot(loop[far][0] - first[0], loop[far][1] - first[1])) far = i;
-    let verts = rdp(loop.slice(0, far + 1), size * 0.045).slice(0, -1).concat(rdp(loop.slice(far).concat([loop[0]]), size * 0.045).slice(0, -1));
-    // O início pode cair no meio de uma aresta: una os trechos colineares.
-    for (let changed = true; changed && verts.length > 3;){
-      changed = false;
-      for (let i = 0; i < verts.length; i++){
-        const a = verts[(i + verts.length - 1) % verts.length], b = verts[i], c = verts[(i + 1) % verts.length];
-        if (distToSeg(b[0], b[1], a[0], a[1], c[0], c[1]) < size * 0.045){ verts.splice(i, 1); changed = true; break; }
-      }
+}
+function strokeExtents(points){
+  const lo = Math.floor(points.length*0.02), hi = points.length-1-lo;
+  return [0,1].map(axis => {
+    const sorted = points.map(p => p[axis]).sort((a,b)=>a-b);
+    return [sorted[lo],sorted[hi]];
+  });
+}
+function strokeBox(kind,frame,extents,angle){
+  const [[left,right],[top,bottom]] = extents;
+  const [x,y] = frame.world([(left+right)/2,(top+bottom)/2]);
+  const turn = angle/DEG2;
+  return {s:kind,...centeredBox(x,y,right-left,bottom-top),...(Math.abs(turn)>0.001 ? {turn} : {})};
+}
+function fitStrokeLine(points,length,chord,minSize,tolerance=0.045){
+  if (chord < minSize || length > chord*1.18) return null;
+  const frame = strokeFrame(...strokeAxes(points));
+  const local = points.map(frame.local);
+  const errors = local.map(p => Math.abs(p[1]));
+  const rms = Math.sqrt(errors.reduce((sum,d)=>sum+d*d,0)/local.length);
+  if (!Number.isFinite(rms) || Math.max(...errors) > chord*tolerance+minSize*0.035 ||
+      rms > chord*tolerance*0.55+minSize*0.025) return null;
+  const [x1,y1] = frame.world([local[0][0],0]);
+  const [x2,y2] = frame.world([local.at(-1)[0],0]);
+  return {s:'line',x1,y1,x2,y2};
+}
+function fitStrokeEllipse(points,loop,minSize){
+  const [x,y,angle] = strokeAxes(loop);
+  const frame = strokeFrame(x,y,angle);
+  const extents = strokeExtents(loop.map(frame.local));
+  const [[left,right],[top,bottom]] = extents;
+  const rx = (right-left)/2, ry = (bottom-top)/2;
+  if (!(Math.min(rx,ry) >= Math.max(minSize*0.22,Math.max(rx,ry)*0.09))) return null;
+  const cx = (left+right)/2, cy = (top+bottom)/2;
+  let squared = 0, maxError = 0, turn = 0, travel = 0, previous;
+  for (const p of points){
+    const [x,y] = frame.local(p);
+    const u = (x-cx)/rx, v = (y-cy)/ry, a = Math.atan2(v,u);
+    const error = Math.abs(Math.hypot(u,v)-1);
+    squared += error*error;
+    maxError = Math.max(maxError,error);
+    if (previous != null){
+      const d = a-previous, delta = Math.atan2(Math.sin(d),Math.cos(d));
+      turn += delta;
+      travel += Math.abs(delta);
     }
-    if (verts.length >= 3 && verts.length <= 6){
-      let sign = 0, convex = true;
-      const perimeter = pathLength(verts.concat([verts[0]]));
-      for (let i = 0; i < verts.length; i++){
-        const a = verts[i], b = verts[(i + 1) % verts.length], c = verts[(i + 2) % verts.length];
-        const ux = b[0] - a[0], uy = b[1] - a[1], vx = c[0] - b[0], vy = c[1] - b[1];
-        const cross = ux * vy - uy * vx, den = Math.hypot(ux, uy) * Math.hypot(vx, vy);
-        const turn = den ? Math.acos(clamp((ux * vx + uy * vy) / den, -1, 1)) : 0;
-        if (Math.hypot(ux, uy) < size * 0.14 || turn < 0.45 || turn > 2.65 || (sign && cross * sign < 0)) convex = false;
-        if (cross) sign = Math.sign(cross);
-      }
-      const errors = rs.map(p => Math.min(...verts.map((a, i) => { const b = verts[(i + 1) % verts.length]; return distToSeg(p[0], p[1], a[0], a[1], b[0], b[1]); })));
-      if (convex && L < perimeter * 1.18 && L > perimeter * 0.84 && Math.max(...errors) < size * 0.075 && errors.reduce((n, d) => n + d, 0) / errors.length < size * 0.025){
-        if (verts.length === 4 && verts.every((a, i) => {
-          const b = verts[(i + 1) % 4], angle = Math.abs(Math.atan2(b[1] - a[1], b[0] - a[0])) % (Math.PI / 2);
-          return Math.min(angle, Math.PI / 2 - angle) < 0.22;
-        })) return {s: 'rect', ...bb};
-        return {s: 'poly', pts: verts};
-      }
-    }
-    const cx = (bb.x1 + bb.x2) / 2, cy = (bb.y1 + bb.y2) / 2, rx = W / 2, ry = H / 2;
-    let radial = 0, maxErr = 0, turn = 0, travel = 0, prev = null;
-    for (const p of rs){
-      const nx = (p[0] - cx) / rx, ny = (p[1] - cy) / ry, err = Math.abs(Math.hypot(nx, ny) - 1), angle = Math.atan2(ny, nx);
-      radial += err; maxErr = Math.max(maxErr, err);
-      if (prev != null){ const d = Math.atan2(Math.sin(angle - prev), Math.cos(angle - prev)); turn += d; travel += Math.abs(d); }
-      prev = angle;
-    }
-    // Uma volta, sem retornos nem múltiplas voltas (escrita e rabiscos).
-    if (radial / rs.length < 0.09 && maxErr < 0.24 && Math.abs(turn) > 5.45 && Math.abs(turn) < 6.8 && travel < 7.3){
-      if (Math.abs(rx - ry) / Math.max(rx, ry) < 0.12){ const r = (rx + ry) / 2; return {s: 'ellipse', x1: cx - r, y1: cy - r, x2: cx + r, y2: cy + r}; }
-      return {s: 'ellipse', ...bb};
-    }
-    return null;
+    previous = a;
   }
-  // Seta desenhada num só gesto: haste seguida por uma ou duas farpas.
-  let tip = 0, dmax = 0;
-  pts.forEach((p, i) => { const d = Math.hypot(p[0] - first[0], p[1] - first[1]); if (d > dmax){ dmax = d; tip = i; } });
-  const shaft = resample(pts.slice(0, tip + 1), 64), tail = pts.slice(tip), T = pts[tip];
-  const Ls = pathLength(shaft), Lt = pathLength(tail);
-  if (tip > 0 && tail.length >= 2 && Ls > minSize * 2.5 && Lt > Ls * 0.08 && Lt < Ls * 0.85){
-    const angle = Math.atan2(T[1] - first[1], T[0] - first[0]);
-    const ux = Math.cos(angle), uy = Math.sin(angle);
-    const local = tail.map(p => [(p[0] - T[0]) * ux + (p[1] - T[1]) * uy, -(p[0] - T[0]) * uy + (p[1] - T[1]) * ux]);
-    const back = Math.min(...local.map(p => p[0])), spread = Math.max(...local.map(p => Math.abs(p[1])));
-    const barb = rdp(tail, Ls * 0.025);
-    if (back < -Ls * 0.055 && spread > Ls * 0.035 && spread < Ls * 0.42 && local.every(p => p[0] < Ls * 0.04) && barb.length <= 5){
-      if (lineFit(shaft, first, T, 0.055)) return {s: 'arrow', x1: first[0], y1: first[1], x2: T[0], y2: T[1]};
-      const mid = resample(shaft, 21)[10];
-      const cx = 2 * mid[0] - (first[0] + T[0]) / 2, cy = 2 * mid[1] - (first[1] + T[1]) / 2;
-      const fit = resample(shaft, 41), curve = [];
-      for (let i = 0; i <= 80; i++){ const t = i / 80, u = 1 - t; curve.push([u * u * first[0] + 2 * u * t * cx + t * t * T[0], u * u * first[1] + 2 * u * t * cy + t * t * T[1]]); }
-      const errors = fit.map(p => Math.min(...curve.slice(1).map((b, i) => distToSeg(p[0], p[1], curve[i][0], curve[i][1], b[0], b[1]))));
-      if (Ls < dmax * 1.65 && Math.max(...errors) < size * 0.055) return {s: 'curve', x1: first[0], y1: first[1], x2: T[0], y2: T[1], cx, cy};
-    }
+  const winding = Math.abs(turn);
+  if (Math.sqrt(squared/points.length) > 0.105 || maxError > 0.29 ||
+      winding < 5.6 || winding > 6.85 || travel-winding > 0.52) return null;
+  if (Math.abs(rx-ry) < Math.max(rx,ry)*0.10){
+    const r = (rx+ry)/2;
+    return {s:'ellipse',...centeredBox(...frame.world([cx,cy]),2*r,2*r)};
   }
-  return null;
+  return strokeBox('ellipse',frame,extents,angle);
+}
+function strokeFitsPolygon(path,vertices,size){
+  let total = 0;
+  for (const [x,y] of path){
+    let error = Infinity;
+    for (let i=0; i<vertices.length; i++){
+      const [ax,ay] = vertices[i], [bx,by] = vertices[(i+1)%vertices.length];
+      error = Math.min(error,distToSeg(x,y,ax,ay,bx,by));
+    }
+    if (error > size*0.076) return false;
+    total += error;
+  }
+  return total/path.length < size*0.028;
+}
+function fitStrokeRectangle(path,vertices,edges,size){
+  if (edges.length !== 4 || edges.some((edge,i) => {
+    const next = edges[(i+1)%4], opposite = edges[(i+2)%4];
+    const dot = (edge.x*next.x+edge.y*next.y)/(edge.length*next.length);
+    return Math.abs(dot) > 0.31 || edge.length < opposite.length*0.65;
+  })) return null;
+  let sin = 0, cos = 0;
+  for (const edge of edges){
+    const a = 4*Math.atan2(edge.y,edge.x);
+    cos += edge.length*Math.cos(a); sin += edge.length*Math.sin(a);
+  }
+  const angle = Math.atan2(sin,cos)/4, frame = strokeFrame(...vertices[0],angle);
+  const extents = strokeExtents(path.map(frame.local));
+  const [[l,r],[t,b]] = extents;
+  const corners = [[l,t],[r,t],[r,b],[l,b]].map(frame.world);
+  return strokeFitsPolygon(path,corners,size) ? strokeBox('rect',frame,extents,angle) : null;
+}
+function fitStrokePolygon(path,loop,size,length){
+  // Use two arcs so the arbitrary start point of a loop needn't be a corner.
+  const [x,y] = loop[0];
+  let far = 1, distance = 0;
+  for (let i=1; i<loop.length; i++){
+    const d = Math.hypot(loop[i][0]-x,loop[i][1]-y);
+    if (d > distance){ far = i; distance = d; }
+  }
+  const epsilon = size*0.037;
+  const vertices = rdp(loop.slice(0,far+1),epsilon).slice(0,-1)
+    .concat(rdp([...loop.slice(far),loop[0]],epsilon).slice(0,-1));
+  for (let i=vertices.length-1; i>=0 && vertices.length>3; i--){
+    const n = vertices.length, [px,py] = vertices[i];
+    if (distToSeg(px,py,...vertices[(i+n-1)%n],...vertices[(i+1)%n]) < epsilon) vertices.splice(i,1);
+  }
+  if (vertices.length < 3 || vertices.length > 6) return null;
+  const edges = vertices.map(([x,y],i) => {
+    const [px,py] = vertices[(i+1)%vertices.length], dx = px-x, dy = py-y;
+    return {x:dx,y:dy,length:Math.hypot(dx,dy)};
+  });
+  let sign = 0, turn = 0, perimeter = 0;
+  for (let i=0; i<edges.length; i++){
+    const a = edges[i], b = edges[(i+1)%edges.length];
+    const angle = Math.atan2(a.x*b.y-a.y*b.x,a.x*b.x+a.y*b.y);
+    if (a.length < size*0.11 || Math.abs(angle) < 0.43 || Math.abs(angle) > 2.72 ||
+        (sign && Math.sign(angle) !== sign)) return null;
+    turn += angle; sign = Math.sign(angle); perimeter += a.length;
+  }
+  if (Math.abs(Math.abs(turn)-TAU) > 0.1 || length > perimeter*1.23 ||
+      length < perimeter*0.84 || !strokeFitsPolygon(path,vertices,size)) return null;
+  return fitStrokeRectangle(path,vertices,edges,size) || {s:'poly',pts:vertices};
+}
+function fitStrokeArrow(points,minSize){
+  const start = points[0];
+  let tip = 0, span = 0;
+  for (let i=1; i<points.length; i++){
+    const d = Math.hypot(points[i][0]-start[0],points[i][1]-start[1]);
+    if (d > span){ tip = i; span = d; }
+  }
+  if (span < minSize*1.35 || tip >= points.length-2) return null;
+  const shaft = points.slice(0,tip+1), tail = points.slice(tip), end = points[tip];
+  const length = pathLength(shaft), headLength = pathLength(tail);
+  if (length > span*1.5 || headLength < span*0.085 || headLength > span*1.15 ||
+      rdp(tail,span*0.025).length > 5) return null;
+  const angle = Math.atan2(end[1]-start[1],end[0]-start[0]);
+  const local = tail.map(strokeFrame(...end,angle).local);
+  const back = Math.min(...local.map(p=>p[0])), spread = Math.max(...local.map(p=>Math.abs(p[1])));
+  if (back > -span*0.06 || spread < span*0.045 || spread > span*0.36 ||
+      local.some(p=>p[0] > span*0.04 || Math.hypot(...p) > span*0.46)) return null;
+  const [x1,y1] = start, [x2,y2] = end;
+  if (fitStrokeLine(shaft,length,span,minSize,0.055)) return {s:'arrow',x1,y1,x2,y2};
+  const mid = shaft[Math.floor(shaft.length/2)];
+  const cx = 2*mid[0]-(x1+x2)/2, cy = 2*mid[1]-(y1+y2)/2;
+  const curve = Array.from({length:41},(_,i) => {
+    const t = i/40, u = 1-t;
+    return [u*u*x1+2*u*t*cx+t*t*x2,u*u*y1+2*u*t*cy+t*t*y2];
+  });
+  const ends = curve.slice(1);
+  const fits = shaft.every(([x,y]) => ends.some((b,i)=>distToSeg(x,y,...curve[i],...b) < span*0.048));
+  return fits ? {s:'curve',x1,y1,x2,y2,cx,cy} : null;
+}
+/* devolve um objeto de forma (sem cor) ou null; não altera as amostras */
+function recognizeShape(raw,minSize=12){
+  if (raw.length < 2) return null;
+  const length = pathLength(raw);
+  if (!Number.isFinite(length) || length < minSize) return null;
+  const points = resample(raw,96,length);
+  const first = points[0], last = points.at(-1);
+  const chord = Math.hypot(last[0]-first[0],last[1]-first[1]);
+  const line = fitStrokeLine(points,length,chord,minSize);
+  if (line) return line;
+  const [[left,right],[top,bottom]] = strokeExtents(points);
+  const size = Math.max(right-left,bottom-top);
+  if (size < minSize*0.94) return null;
+  // Only a nearly closed stroke competes for a closed shape. Keep open arcs as ink.
+  if (chord < size*0.16 && length > size*1.9 && length < size*4.8){
+    const loop = resample([...points,first],97).slice(0,-1);
+    return fitStrokeEllipse(points,loop,minSize) || fitStrokePolygon(points,loop,size,length);
+  }
+  return fitStrokeArrow(points,minSize);
 }
 /* ============================================================
    08 · Ferramentas e interação com o ponteiro
@@ -9358,7 +9448,7 @@ function onDown(e){
   else if (tool === 'pen' || tool === 'hl') {
     P.mode = 'ink';
     if (liveInk) P.liveInk = {page: page(), cue: STEP.p, tool, style: {...S.settings.tools[tool]}, recognition: shapeRecognitionMode()};
-    if (tool === 'hl' || shapeRecognitionMode() !== 'off') armHold();
+    if (tool === 'hl' || shapeRecognitionMode() === 'hold') armHold();
   }
   else if (tool === 'shape' || tool === 'arrow'){ P.mode = 'shape'; }
   else if (tool === 'text'){ e.preventDefault(); downText(q); }
@@ -9516,7 +9606,7 @@ function armHold(){ P.holdArmed = true; P.holdTimer = setTimeout(holdFire, 480);
 function clearHold(){ if (P && P.holdTimer){ clearTimeout(P.holdTimer); P.holdTimer = null; } }
 function holdFire(){
   if (!P) return;
-  if (P.mode === 'ink' && P.moved && P.pts.length >= 2 && (S.tool === 'hl' || shapeRecognitionMode() !== 'off')){
+  if (P.mode === 'ink' && P.moved && P.pts.length >= 2 && (S.tool === 'hl' || shapeRecognitionMode() === 'hold')){
     const sh = S.tool === 'hl' ? {s: 'line', x1: P.pts[0][0], y1: P.pts[0][1], x2: P.x, y2: P.y} : recognizeShape(P.pts, tolW(12));
     if (sh){
       P.shape = sh; P.shapeAt = [S.mouse.sx, S.mouse.sy]; S.preview = inkPreview(P); S.ovDirty = true;
@@ -10391,7 +10481,8 @@ function finishInk(p, e){
   const T = p.liveInk?.style || S.settings.tools[hl ? 'hl' : 'pen'];
   let shape = p.shape || null;
   if (!shape && hl && e.shiftKey) shape = {s: 'line', x1: p.pts[0][0], y1: p.pts[0][1], x2: p.x, y2: p.y};
-  if (!shape && (p.liveInk?.recognition || shapeRecognitionMode()) === 'auto' && !hl) shape = recognizeShape(p.pts, tolW(12));
+  // Automatic conversion needs stronger size evidence than an intentional hold.
+  if (!shape && (p.liveInk?.recognition || shapeRecognitionMode()) === 'auto' && !hl) shape = recognizeShape(p.pts,tolW(32));
   const pts = !shape && !hl && T.smooth ? smoothInkPoints(p.pts) : p.pts;
   commitInk(pts, p.pr, T.c, T.w, hl, shape, p.liveInk);
   if (shape && !hl) flashHint(shapeName(shape) + ' · ' + tt('Ctrl+Z desfaz.'));
@@ -10973,7 +11064,7 @@ const HINTS = {
   mo: [['Clique na coluna', 'novo nível (a prévia mostra onde)'], ['Arraste o nível', 'move; solto sobre outro nível, liga os dois'], ['Arraste o rótulo', 'muda de lugar'], ['Duplo clique', 'rótulo e energia'], ['↑ ↓', 'ajusta a altura'], ['Del', 'apaga']],
   chain: [['Arraste', 'desenha a cadeia em zigue-zague'], ['Desenhar do carbono', 'estende a cadeia se houver valência livre'], ['Shift', 'fixa a direção a cada 15°']],
   ring: [['Clique', 'novo anel'], ['Clique numa ligação', 'anel fundido'], ['Clique num átomo', 'anel espiro'], ['Clique num H', 'substituinte'], ['Clique no centro', 'ressonância']],
-  pen: [['Segure no fim do traço', 'vira forma perfeita'], ['Alt', 'desliga o ímã']],
+  pen: [['Alt', 'desliga o ímã']],
   hl: [['Shift', 'linha reta'], ['Segure', 'linha reta']],
   shape: [['Arraste', 'desenha'], ['Shift', 'círculo, quadrado ou triângulo equilátero']],
   arrow: [['Arraste', 'desenha a seta'], ['Alça do meio', 'curva qualquer seta'], ['Curva ou anzol num par', 'fica presa ao átomo'], ['Botão direito', 'pontas, texto, tipo']],
@@ -11123,7 +11214,13 @@ function setTool(t){
 function renderHint(){
   const el = $('#hint'); el.innerHTML = '';
   if (S.settings.ui && S.settings.ui.hints === false) return;
-  for (const [k, v] of HINTS[S.tool] || []) el.appendChild(h('span', {class: 'hchip'}, h('b', {}, k), ' ', v));
+  const hints = [...(HINTS[S.tool] || [])];
+  if (S.tool === 'pen'){
+    const mode = shapeRecognitionMode();
+    if (mode === 'hold') hints.unshift(['Segure no fim do traço','vira forma perfeita']);
+    if (mode === 'auto') hints.unshift([stepsText('Solte','Release'),stepsText('converte formas reconhecidas','converts recognized shapes')]);
+  }
+  for (const [k, v] of hints) el.appendChild(h('span', {class: 'hchip'}, h('b', {}, k), ' ', v));
 }
 let _flashTimer = null;
 function flashHint(msg, ms = 1400){
@@ -11783,7 +11880,7 @@ function toggleMagnet(){
 }
 function setShapeRecognitionMode(mode){
   S.settings.autoShape = mode === 'auto'; S.settings.shapeDetection = mode;
-  saveSettings(); syncTopButtons(); renderOptBar();
+  saveSettings(); syncTopButtons(); renderOptBar(); renderHint();
   flashHint(mode === 'auto' ? 'Formas automáticas: ligadas' : mode === 'hold' ? 'Desenhe e segure a ponta por meio segundo para converter' : 'Reconhecimento de formas desligado');
 }
 function toggleAutoShape(){ setShapeRecognitionMode(shapeRecognitionMode() === 'auto' ? 'hold' : 'auto'); }
