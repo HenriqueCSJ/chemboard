@@ -2197,6 +2197,131 @@ test('calculator SETUP reflows fractions between MathO, LineO, and LineIO', asyn
   await expect(output).toHaveText('4.242640687');
 });
 
+function ionicTransferFrame(page) {
+  return page.evaluate(() => {
+    const board = document.querySelector('#board');
+    const proto = CanvasRenderingContext2D.prototype;
+    const { arc, fillText, stroke } = proto;
+    const frame = { moving: [], chlorine: [], hoverDots: 0, charges: [], attraction: false };
+    proto.arc = function(x, y, ...rest) {
+      if (this.canvas === board && this.fillStyle === '#f94144') frame.moving.push([x, y]);
+      if (this.fillStyle === '#1565c0'){
+        if (this.canvas === board) frame.hoverDots++;
+        else frame.chlorine.push([x, y]);
+      }
+      return arc.call(this, x, y, ...rest);
+    };
+    proto.fillText = function(text, ...rest) {
+      if (this.canvas !== board && this.globalAlpha > 0 && ['+', '−'].includes(text)) {
+        frame.charges.push(text);
+      }
+      return fillText.call(this, text, ...rest);
+    };
+    proto.stroke = function(...args) {
+      if (this.canvas !== board && this.globalAlpha > 0 && this.getLineDash().length) {
+        frame.attraction = true;
+      }
+      return stroke.apply(this, args);
+    };
+    try {
+      window.lousa.renderMain();
+      return frame;
+    } finally {
+      Object.assign(proto, { arc, fillText, stroke });
+    }
+  });
+}
+
+for (const { gesture, direct, slow } of [
+  { gesture: 'electron drag', direct: true, slow: false },
+  { gesture: 'atom connection in classroom mode', direct: false, slow: true },
+]) {
+  test(`ionic ${gesture} transfers one electron before showing charge and attraction`, async ({ page }) => {
+    const original = [
+      { ...atomGlyph('sodium', 360, 390), el: 'Na', c: '#f94144', e: [{ a: 0, n: 1 }] },
+      { ...atomGlyph('chlorine', 740, 390), el: 'Cl', c: '#1565c0', e: [
+        { a: Math.PI, n: 1 }, { a: 0, n: 2 }, { a: Math.PI / 2, n: 2 }, { a: 3 * Math.PI / 2, n: 2 },
+      ] },
+    ];
+    const objects = async () => (await docState(page)).pages[0].objects;
+    await importBoard(page, manualFixture(original));
+    await expect.poll(objects).toEqual(original);
+    await page.locator('[data-tool="lewis"]').click();
+    const { donor, drop, expectedStart, acceptorX } = await page.evaluate(({ direct, slow }) => {
+      const app = window.lousa;
+      app.S.settings.lewis.slowAnim = slow;
+      const [sodium, chlorine] = app.objs();
+      const sodiumGeom = app.atomGeom(sodium);
+      const chlorineGeom = app.atomGeom(chlorine);
+      const source = [sodium.x + (direct ? sodiumGeom.rxE : 0), sodium.y];
+      const target = direct
+        ? [chlorine.x - chlorineGeom.rxE + 0.12 * chlorineGeom.fs, chlorine.y - 0.48 * chlorineGeom.fs]
+        : [chlorine.x - chlorineGeom.rxT * 0.45, chlorine.y + 7];
+      const { s, ox, oy } = app.view();
+      const screen = ([x, y]) => [x * s + ox, y * s + oy];
+      return {
+        donor: screen(source),
+        drop: screen(target),
+        expectedStart: direct ? target : [sodium.x + sodiumGeom.rxE, sodium.y],
+        acceptorX: chlorine.x - chlorineGeom.rxE,
+      };
+    }, { direct, slow });
+    await page.clock.install();
+    await page.clock.pauseAt(await page.evaluate(() => Date.now() + 1000));
+
+    await page.mouse.move(...donor);
+    await page.mouse.down();
+    await page.mouse.move(...drop, { steps: 12 });
+    await page.mouse.up();
+    const transfer = await page.evaluate(() => window.lousa.S.anims.find(an => an.type === 'etransfer'));
+    expect(transfer).toBeTruthy();
+
+    const start = await ionicTransferFrame(page);
+    expect(start.moving).toHaveLength(1);
+    expect(Math.hypot(start.moving[0][0] - expectedStart[0], start.moving[0][1] - expectedStart[1])).toBeLessThan(2);
+    expect(start.chlorine).toHaveLength(7);
+    expect(start.hoverDots).toBe(0);
+    expect(start.charges).toEqual([]);
+    expect(start.attraction).toBe(false);
+
+    const midpoint = Math.floor(transfer.dur / 2);
+    await page.clock.runFor(midpoint);
+    const flight = await ionicTransferFrame(page);
+    expect(flight.moving).toHaveLength(1);
+    expect(Math.abs(flight.moving[0][0] - acceptorX)).toBeLessThan(Math.abs(start.moving[0][0] - acceptorX));
+    expect(flight.chlorine).toHaveLength(7);
+    expect(flight.charges).toEqual([]);
+    expect(flight.attraction).toBe(false);
+
+    const saved = await objects();
+    expect(saved[0]).toMatchObject({ id: 'sodium', e: [], q: 1 });
+    expect(saved[1]).toMatchObject({ id: 'chlorine', q: -1 });
+    expect(saved[1].e.map(({ n }) => n)).toEqual([2, 2, 2, 2]);
+    expect(saved.slice(2)).toEqual([expect.objectContaining({ t: 'bond', k: 'ion', a: 'sodium', b: 'chlorine' })]);
+
+    await page.clock.runFor(Math.ceil(transfer.dur - midpoint) + 85);
+    const arrival = await ionicTransferFrame(page);
+    expect(arrival.moving).toEqual([]);
+    expect(arrival.chlorine).toHaveLength(8);
+    expect(arrival.hoverDots).toBe(0);
+    expect(arrival.charges.sort()).toEqual(['+', '−']);
+    expect(arrival.attraction).toBe(false);
+
+    await page.clock.runFor(1000);
+    const settled = await ionicTransferFrame(page);
+    expect(settled.moving).toEqual([]);
+    expect(settled.chlorine).toHaveLength(8);
+    expect(settled.attraction).toBe(true);
+
+    await page.keyboard.press('Control+z');
+    await expect.poll(objects).toEqual(original);
+    const undone = await ionicTransferFrame(page);
+    expect(undone.charges).toEqual([]);
+    expect(undone.chlorine).toHaveLength(7);
+    expect(undone.attraction).toBe(false);
+  });
+}
+
 function etheneHydrogenFixture() {
   const atom = (id, el, x, y, attrs = {}) => ({...atomGlyph(id, x, y), el, ...attrs});
   const bond = (id, a, b, o = 1, k = 'cov') => ({id, t:'bond', a, b, o, k});

@@ -22,10 +22,10 @@ This guide covers **ChemBoard 0.1.0**. Check **Menu → About ChemBoard…** for
 
 <picture>
   <source media="(prefers-reduced-motion: reduce)" srcset="https://raw.githubusercontent.com/HenriqueCSJ/chemboard/bb17bfd41811890abeeeb7a31cc926336fc7592f/docs/media/bond-formation-poster.png">
-  <img src="https://raw.githubusercontent.com/HenriqueCSJ/chemboard/bb17bfd41811890abeeeb7a31cc926336fc7592f/docs/media/bond-formation.gif" alt="Three close-up Lewis pen drags show the H–H stroke growing from the shared pair, the dotted attraction between Na⁺ and Cl⁻ appearing, and a metallic electron sea forming around sodium ions.">
+  <img src="docs/media/bond-formation.gif" alt="Lewis pen close-ups show the H–H bond growing from a shared pair, one electron moving from Na to Cl before the ions and their dotted attraction appear, and an electron sea forming around sodium ions.">
 </picture>
 
-*Press **L** for the Lewis pen. Drag one H electron onto the other H electron, or drag a Na electron onto Cl or a neighboring Na. [Open the full-size animation](https://raw.githubusercontent.com/HenriqueCSJ/chemboard/bb17bfd41811890abeeeb7a31cc926336fc7592f/docs/media/bond-formation.gif).*
+*Press **L** for the Lewis pen. Drag one H electron onto the other H electron, or drag a Na electron onto Cl or a neighboring Na. [Open the full-size animation](docs/media/bond-formation.gif).*
 
 ## Put a structure on the board
 

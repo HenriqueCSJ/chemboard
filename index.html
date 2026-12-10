@@ -6424,14 +6424,12 @@ function connectAtoms(a, b, opts = {}){
     if (c.transfer){
       const g2 = buildGraph();
       const angTo = Math.atan2(an.y - cat.y, an.x - cat.x);
+      const before = electronTransferState(cat, an);
       const fromAng = removeOneElectron(cat, angTo);
       cat.q = (cat.q || 0) + 1;
       an.q = (an.q || 0) - 1;
-      let toAng = null;
-      if (eCount(an) > 0) toAng = addOneElectron(an, angTo + Math.PI, g2);
-      animateTransfer(cat, an, fromAng, toAng);
-      chargePop(cat, animDur(900)); chargePop(an, animDur(900));
-      fadeInBond(ib, animDur(900));
+      const toAng = eCount(an) > 0 ? addOneElectron(an, angTo + Math.PI, g2) : null;
+      animateTransfer(cat, an, fromAng, toAng, before, ib);
       const d = deltaEN(a.el, b.el);
       return `Interação iônica: ${cat.el} transfere 1 e⁻ para ${an.el}` + (d != null ? ` (ΔEN = ${ptNum(d)})` : '');
     }
@@ -6461,22 +6459,20 @@ function addElectronFacing(b, ang){
   b.e.push({a, n: 1});
   return a;
 }
-function transferElectron(A, gidx, B, dropAng){
+function transferElectron(A, gidx, B, dropAng, drop){
   const grp = A.e[gidx];
   if (!grp) return '';
+  const before = electronTransferState(A, B), fromAng = grp.a;
   if (grp.n === 2) grp.n = 1; else A.e.splice(gidx, 1);
   A.q = (A.q || 0) + 1;
   B.q = (B.q || 0) - 1;
   const at = addElectronFacing(B, dropAng);
   const g = buildGraph();
-  let link = bondBetween(g, A.id, B.id);
-  if (!link && (looksIonic(A.el, B.el) || (A.q > 0 && B.q < 0)) && !hasCovalentLink(A, g) && !hasCovalentLink(B, g)){
+  let link = null;
+  if (!bondBetween(g, A.id, B.id) && (looksIonic(A.el, B.el) || (A.q > 0 && B.q < 0)) && !hasCovalentLink(A, g) && !hasCovalentLink(B, g)){
     link = addObj({t: 'bond', a: A.id, b: B.id, o: 1, k: 'ion'});
-    fadeInBond(link, animDur(700), animDur(250));
   }
-  chargePop(A, 0); chargePop(B, 0);
-  const G = atomGeom(B);
-  S.anims.push({type: 'pop', t0: now(), dur: animDur(600), x: B.x + G.rxE * Math.cos(at), y: B.y + G.ryE * Math.sin(at), r: G.fs * 0.45, color: resolveColor('p2')});
+  animateTransfer(A, B, fromAng, at, before, link, drop);
   const qa = chargeText(A.q).replace('−', '-'), qb = chargeText(B.q).replace('−', '-');
   return `${A.el} perdeu 1 e⁻ → ${A.el}${toSup(qa)}; ${B.el} ganhou 1 e⁻ → ${B.el}${toSup(qb)}`;
 }
@@ -8290,7 +8286,7 @@ function renderMain(cacheView = false){
     const keep = S.index; S.index = DL.index;
     try { LAYER.g = drawScene(L, {cull, list: DL.list, chargePreview, insetBg: LAYER.sceneFrame?.bg}); for (const f of DL.post) f(L); }
     finally { S.index = keep; }
-  } else LAYER.g = drawScene(L, {cull, chargePreview});
+  } else LAYER.g = drawScene(L, {cull, chargePreview, list: electronTransferDisplay()});
   LAYER.v = {s: v.s, ox: v.ox, oy: v.oy}; LAYER.ok = true; LAYER.dpr = DPR;
   composeFrame();
   const ms = performance.now() - t0;
@@ -8361,26 +8357,25 @@ function drawAnims(c){
       c.restore();
       continue;
     }
-    if (an.type === 'etransfer'){
-      const {x1, y1, x2, y2} = an;
-      const mx = (x1 + x2) / 2, my = (y1 + y2) / 2, d = Math.hypot(x2 - x1, y2 - y1);
-      const cx = mx + (y1 - y2) / d * d * 0.35, cy = my + (x2 - x1) / d * d * 0.35 * -1;
-      const fade = 1 - clamp((t - an.t0 - an.dur) / 400, 0, 1);
+    if (an.type === 'etransfer' && electronTransferVisible(an)){
+      const {x1, y1, cx, cy, x2, y2, r, color} = an;
       c.save();
-      c.globalAlpha = 0.55 * fade;
-      c.strokeStyle = c.fillStyle = an.color; c.lineWidth = 2.2; c.setLineDash([5, 6]);
-      c.beginPath(); c.moveTo(x1, y1); c.quadraticCurveTo(cx, cy, x2, y2); c.stroke();
-      c.setLineDash([]);
-      const p = quadPoint(x1, y1, cx, cy, x2, y2, 0.97);
-      arrowHead(c, x2, y2, Math.atan2(y2 - p[1], x2 - p[0]), 13, 0);
-      c.globalAlpha = fade;
-      const q = quadPoint(x1, y1, cx, cy, x2, y2, e);
-      const grad = c.createRadialGradient(q[0], q[1], 0, q[0], q[1], 16);
-      grad.addColorStop(0, withAlpha(an.color, 0.6)); grad.addColorStop(1, withAlpha(an.color, 0));
-      c.fillStyle = grad; c.beginPath(); c.arc(q[0], q[1], 16, 0, TAU); c.fill();
-      c.fillStyle = an.color; c.beginPath(); c.arc(q[0], q[1], 4.2, 0, TAU); c.fill();
-      c.font = `600 13px ${FONT_STACKS.sans}`; c.textAlign = 'center';
-      c.fillText('e⁻', q[0], q[1] - 12);
+      if (k < 1){
+        const [x, y] = quadPoint(x1, y1, cx, cy, x2, y2, e);
+        const halo = c.createRadialGradient(x, y, 0, x, y, r * 5);
+        halo.addColorStop(0, withAlpha(color, 0.5)); halo.addColorStop(1, withAlpha(color, 0));
+        c.fillStyle = halo; c.beginPath(); c.arc(x, y, r * 5, 0, TAU); c.fill();
+        drawMark(c, x, y, 0, r, color);
+        if (!an.manual){
+          c.fillStyle = color; c.font = `600 ${r * 3.4}px ${FONT_STACKS.sans}`;
+          c.textAlign = 'center'; c.textBaseline = 'bottom'; c.fillText('e⁻', x, y - r * 2.4);
+        }
+      } else {
+        // O ponto em movimento agora é um dos pontos do par desenhado no átomo.
+        const arrived = clamp((t - an.t0 - an.dur) / an.hold, 0, 1);
+        c.strokeStyle = color; c.globalAlpha = (1 - arrived) * 0.62; c.lineWidth = Math.max(1, r * 0.28);
+        c.beginPath(); c.arc(x2, y2, r * (1.5 + 2 * arrived), 0, TAU); c.stroke();
+      }
       c.restore();
     }
   }
@@ -8414,13 +8409,41 @@ function animateShare(A, angA, B, angB, bond, from, drop){
     ka: markMaps(buildGraph()).get(A.id) ?? 0, kb: markMaps(buildGraph()).get(B.id) ?? 0});
   fadeInBond(bond, drop ? dur + hold : dur * 0.85, growStroke ? animDur(340) : drop ? 1 : animDur(400), from, growStroke);
 }
-function animateTransfer(from, to, fromAng, toAng){
+function electronTransferState(from, to){
+  return {fromCharge: from.q || 0, toCharge: to.q || 0, toElectrons: (to.e || []).map(group => ({...group}))};
+}
+function electronTransferVisible(an){
+  return !stepActive() && an.page === page() && getObj(an.from.id) === an.from && getObj(an.to.id) === an.to;
+}
+function electronTransferDisplay(){
+  const t = now(), atoms = new Map();
+  for (const an of S.anims){
+    if (an.type !== 'etransfer' || t >= an.t0 + an.dur || !electronTransferVisible(an)) continue;
+    atoms.set(an.from.id, {...an.from, q: an.before.fromCharge});
+    atoms.set(an.to.id, {...an.to, q: an.before.toCharge, e: an.before.toElectrons});
+  }
+  return atoms.size ? objs().map(o => atoms.get(o.id) || o) : undefined;
+}
+function animateTransfer(from, to, fromAng, toAng, before, bond, drop){
   const gf = atomGeom(from), gt = atomGeom(to);
   const fa = fromAng ?? Math.atan2(to.y - from.y, to.x - from.x);
   const ta = toAng ?? Math.atan2(from.y - to.y, from.x - to.x);
-  S.anims.push({type: 'etransfer', t0: now(), dur: animDur(900), color: resolveColor('p2'),
-    x1: from.x + gf.rxE * Math.cos(fa), y1: from.y + gf.ryE * Math.sin(fa),
-    x2: to.x + gt.rxE * Math.cos(ta), y2: to.y + gt.ryE * Math.sin(ta)});
+  const source = electronGroupGeometry(from, gf, fa);
+  const target = electronGroupGeometry(to, gt, ta);
+  const paired = toAng != null && to.e.some(grp => grp.a === ta && grp.n === 2);
+  const x1 = drop?.x ?? source.x, y1 = drop?.y ?? source.y;
+  const side = (x1 - target.x) * target.dx + (y1 - target.y) * target.dy;
+  const offset = paired ? (side < 0 ? -1 : 1) : 0;
+  const x2 = target.x + offset * target.dx, y2 = target.y + offset * target.dy;
+  const bend = drop ? 0 : Math.min(gf.fs, Math.abs(x2 - x1) * 0.24);
+  const dur = animDur(drop ? 440 : 900), hold = animDur(280);
+  // Um segundo gesto sobre o mesmo átomo começa a partir do estado já confirmado.
+  S.anims = S.anims.filter(an => an.type !== 'etransfer' ||
+    (an.from !== from && an.from !== to && an.to !== from && an.to !== to));
+  S.anims.push({type: 'etransfer', page: page(), from, to, before, t0: now(), dur, hold, manual: !!drop,
+    x1, y1, x2, y2, cx: (x1 + x2) / 2, cy: (y1 + y2) / 2 - bend, r: gf.dot * 1.25, color: electronColor(from)});
+  chargePop(from, dur); chargePop(to, dur);
+  if (bond) fadeInBond(bond, dur + hold, animDur(410));
 }
 
 /* ============================================================
@@ -10434,7 +10457,11 @@ function upLewis(p, q, e){
       if (p.action === 'metal'){ const sea = makeMetallic([A, p.target], true, p); msg = sea ? metallicMessage(sea) : ''; }
       else if (p.action === 'dative') msg = makeDative(A, p.gidx, p.target);
       else if (p.action === 'share') msg = shareElectrons(A, p.gidx, p.target, p.tgroup, q);
-      else if (p.action === 'transfer') msg = transferElectron(A, p.gidx, p.target, Math.atan2((q.y - p.target.y) / atomGeom(p.target).ryE, (q.x - p.target.x) / atomGeom(p.target).rxE));
+      else if (p.action === 'transfer'){
+        const G = atomGeom(p.target);
+        const dropAng = Math.atan2((q.y - p.target.y) / G.ryE, (q.x - p.target.x) / G.rxE);
+        msg = transferElectron(A, p.gidx, p.target, dropAng, q);
+      }
       else if (p.action === 'ionize') msg = ionizeElectron(A, p.gidx, q.x, q.y);
       else if (p.action === 'move'){ const G = atomGeom(A); moveElectronGroup(A, p.gidx, Math.atan2((q.y - A.y) / G.ryE, (q.x - A.x) / G.rxE)); }
       afterChange();
@@ -10826,7 +10853,9 @@ function hoverUpdate(q){
   else if (charge) cursor = isLocked(charge.atom) ? 'not-allowed' : 'grab';
   else if (S.tool === 'lewis'){
     const hit = lewisHit(q.x, q.y);
-    if (hit){
+    const transferring = hit?.atom && S.anims.some(an => an.type === 'etransfer' &&
+      (an.from === hit.atom || an.to === hit.atom) && electronTransferVisible(an));
+    if (hit && !transferring){
       if (hit.type === 'zone'){
         const ang = magnetOn() ? snapAngle(hit.ang, 45) : hit.ang;
         S.hover = {type: 'zone', atom: hit.atom, ang};
