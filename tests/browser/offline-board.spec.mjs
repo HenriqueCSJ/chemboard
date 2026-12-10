@@ -659,11 +659,36 @@ function manualFixture(objects, assets = {}) {
   };
 }
 
-async function shakeEraser(page, x, y, pause = 25) {
-  for (const dx of [0, 40, 0, 40, 0]) {
-    await page.mouse.move(x + dx, y);
-    await page.clock.runFor(pause);
+async function timeEraserInput(page) {
+  await page.clock.install();
+  await page.clock.pauseAt(await page.evaluate(() => Date.now() + 1000));
+  await page.evaluate(() => {
+    const board = document.querySelector('#board');
+    // Keep native mouse events and pointer capture while controlling their timing.
+    function rebaseTime(event) {
+      const timestamp = performance.now();
+      const offset = timestamp - event.timeStamp;
+      const samples = event.getCoalescedEvents?.() || [];
+      for (const sample of samples) {
+        if (sample === event) continue;
+        Object.defineProperty(sample, 'timeStamp', { value: sample.timeStamp + offset });
+      }
+      Object.defineProperty(event, 'timeStamp', { value: timestamp });
+    }
+    for (const type of ['pointerdown', 'pointermove', 'pointerup']) {
+      board.addEventListener(type, rebaseTime, { capture: true });
+    }
+  });
+}
+
+async function moveEraser(page, x, y, dx, count, milliseconds) {
+  for (let i = 0; i < count; i++) {
+    await page.clock.runFor(milliseconds);
+    x += dx;
+    await page.mouse.move(x, y);
   }
+  await page.clock.runFor(20);
+  return x;
 }
 
 function eraserPreviewRadius(page, x, y) {
@@ -684,106 +709,109 @@ function eraserPreviewRadius(page, x, y) {
   }, { x, y });
 }
 
-test('shake eraser widens the actual next pass, then restores the selected brush size', async ({ page }) => {
-  const x = 400, y = 350;
+test('velocity eraser widens a fast straight pass and erases across the visible radius', async ({ page }) => {
+  const startX = 245, y = 350;
   const ink = (id, start, height) => ({
     id, t: 'ink', pts: [start, height, start + 20, height], w: 3, c: '#202020'
   });
   const objects = [
-    ink('start-wide', x - 10, y + 33),
-    ink('held-wide', x + 66, y + 33),
-    ink('out-of-reach', x + 66, y + 70)
+    ink('kept-at-slow-start', startX - 5, y + 35),
+    ink('erased-at-speed', startX + 191, y + 40),
+    ink('kept-outside-maximum', startX + 191, y + 88),
+    ink('erased-at-slow-end', startX + 348, y + 8),
+    ink('kept-at-slow-end', startX + 348, y + 35)
   ];
   await importBoard(page, manualFixture(objects));
   const ids = async () => (await docState(page)).pages[0].objects.map(o => o.id);
   await expect.poll(ids).toEqual(objects.map(o => o.id));
-  await page.clock.install();
   await page.locator('[data-tool="eraser"]').click();
-  await page.mouse.click(x, y);
-  await expect.poll(() => eraserPreviewRadius(page, x, y)).toBeGreaterThan(14);
-  const normal = await eraserPreviewRadius(page, x, y);
-  expect(normal).toBeLessThan(23);
-  expect(await ids()).toEqual(objects.map(o => o.id));
-
-  await shakeEraser(page, x, y);
-  await expect.poll(() => eraserPreviewRadius(page, x, y)).toBeGreaterThan(normal + 16);
-  expect(await ids()).toEqual(objects.map(o => o.id));
+  await timeEraserInput(page);
+  await page.mouse.move(startX, y);
+  await page.clock.runFor(20);
+  const normal = await eraserPreviewRadius(page, startX, y);
+  expect(normal).toBeGreaterThan(14);
   await page.mouse.down();
-  await page.clock.runFor(1800);
-  await page.mouse.move(x + 76, y);
-  await expect.poll(() => eraserPreviewRadius(page, x + 76, y)).toBeGreaterThan(normal + 16);
+  let x = await moveEraser(page, startX, y, 14, 5, 50);
+  expect(await eraserPreviewRadius(page, x, y)).toBeCloseTo(normal, 0);
+  x = await moveEraser(page, x, y, 36, 5, 16);
+  expect(await eraserPreviewRadius(page, x, y)).toBeGreaterThan(normal + 25);
+  expect(await ids()).not.toContain('erased-at-speed');
+  x = await moveEraser(page, x, y, 13, 9, 60);
+  expect(await eraserPreviewRadius(page, x, y)).toBeLessThan(normal + 3);
   await page.mouse.up();
-  await expect.poll(ids).toEqual(['out-of-reach']);
-  await expect.poll(() => eraserPreviewRadius(page, x + 76, y)).toBe(normal);
+  await page.clock.runFor(20);
+  expect(await ids()).toEqual(['kept-at-slow-start', 'kept-outside-maximum', 'kept-at-slow-end']);
+  expect(await eraserPreviewRadius(page, x, y)).toBeCloseTo(normal, 0);
 
   await page.keyboard.press('Control+z');
   await expect.poll(ids).toEqual(objects.map(o => o.id));
 });
 
-test('shake eraser widens on a short diagonal shake during an active drag', async ({ page }) => {
-  const x = 400, y = 350;
-  const stroke = { id: 'wide-drag-only', t: 'ink', pts: [x + 80, y + 33, x + 100, y + 33], w: 3, c: '#202020' };
-  await importBoard(page, manualFixture([stroke]));
+test('velocity eraser adjusts progressively with speed during a single drag', async ({ page }) => {
+  const startX = 240, y = 350;
+  // The last fast sample is at x=699. This ink sits beyond that eraser disk
+  // and beside the slow path that follows a pause.
+  const marker = { id: 'kept-after-pause', t: 'ink', pts: [769, y + 34, 782, y + 34], w: 3, c: '#202020' };
+  await importBoard(page, manualFixture([marker]));
   const ids = async () => (await docState(page)).pages[0].objects.map(o => o.id);
-  await expect.poll(ids).toEqual([stroke.id]);
+  await expect.poll(ids).toEqual([marker.id]);
   await page.locator('[data-tool="eraser"]').click();
-  await page.mouse.move(x, y);
-  await expect.poll(() => eraserPreviewRadius(page, x, y)).toBeGreaterThan(14);
-  const normal = await eraserPreviewRadius(page, x, y);
-  expect(normal).toBeLessThan(23);
-
-  // A quick, one-way scrub while the button is down must keep the usual size.
+  await timeEraserInput(page);
+  await page.mouse.move(startX, y);
+  await page.clock.runFor(20);
+  const normal = await eraserPreviewRadius(page, startX, y);
   await page.mouse.down();
-  await page.mouse.move(x + 105, y, { steps: 10 });
-  await expect.poll(() => eraserPreviewRadius(page, x + 105, y)).toBe(normal);
-  await page.mouse.up();
-  expect(await ids()).toEqual([stroke.id]);
+  let x = await moveEraser(page, startX, y, 14, 6, 16);
+  const medium = await eraserPreviewRadius(page, x, y);
+  expect(medium).toBeGreaterThan(normal + 6);
+  x = await moveEraser(page, x, y, 36, 5, 16);
+  const fast = await eraserPreviewRadius(page, x, y);
+  expect(fast).toBeGreaterThan(medium + 10);
 
-  await page.mouse.move(x, y);
-  await page.mouse.down();
-  for (const [dx, dy] of [[20, 6], [0, 0], [20, 6]]) {
-    await page.mouse.move(x + dx, y + dy, { steps: 4 });
-    await page.waitForTimeout(125);
-  }
-  await expect.poll(() => eraserPreviewRadius(page, x + 20, y + 6)).toBeGreaterThan(normal + 16);
-  expect(await ids()).toEqual([stroke.id]);
-  await page.mouse.move(x + 90, y, { steps: 8 });
-  await expect.poll(ids).toEqual([]);
+  x = await moveEraser(page, x, y, 3, 5, 40);
+  expect(await eraserPreviewRadius(page, x, y)).toBeLessThan(normal + 4);
+  x = await moveEraser(page, x, y, 36, 5, 16);
+  expect(await eraserPreviewRadius(page, x, y)).toBeGreaterThan(medium + 10);
+  await page.clock.runFor(240);
+  expect(await eraserPreviewRadius(page, x, y)).toBeLessThan(normal + 4);
+  expect(await ids()).toEqual([marker.id]);
+  await moveEraser(page, x, y, 100, 1, 70);
   await page.mouse.up();
-  await expect.poll(() => eraserPreviewRadius(page, x + 90, y)).toBe(normal);
-  await page.keyboard.press('Control+z');
-  await expect.poll(ids).toEqual([stroke.id]);
+  expect(await ids()).toEqual([marker.id]);
 });
 
-test('shake eraser ignores ordinary and slow passes, and clears on timeout or tool switch', async ({ page }) => {
-  const x = 400, y = 350;
-  const radius = () => eraserPreviewRadius(page, x, y);
-  await page.clock.install();
+test('velocity eraser uses the selected radius when hovering or starting a new drag', async ({ page }) => {
+  const startX = 245, y = 350;
+  const ink = {
+    id: 'hover-target', t: 'ink', pts: [370, y, 395, y], w: 3, c: '#202020'
+  };
+  await importBoard(page, manualFixture([ink]));
+  const ids = async () => (await docState(page)).pages[0].objects.map(o => o.id);
+  await expect.poll(ids).toEqual([ink.id]);
   await page.locator('[data-tool="eraser"]').click();
-  await page.mouse.move(x + 160, y);
-  await page.mouse.move(x, y, { steps: 8 });
-  await expect.poll(radius).toBeGreaterThan(14);
-  const normal = await radius();
+  await timeEraserInput(page);
+  await page.mouse.move(startX, y);
+  await page.clock.runFor(20);
+  const normal = await eraserPreviewRadius(page, startX, y);
+  expect(normal).toBeGreaterThan(14);
   expect(normal).toBeLessThan(23);
 
-  for (const dx of [0, 40, 0, 40, 0]) {
-    await page.mouse.move(x + dx, y);
-    await page.waitForTimeout(460);
-  }
-  await expect.poll(radius).toBe(normal);
-  await shakeEraser(page, x, y);
-  await expect.poll(radius).toBeGreaterThan(normal + 16);
-  await page.clock.runFor(1800);
-  await expect.poll(radius).toBe(normal);
-
-  for (const dy of [0,40,0,40,0]){
-    await page.mouse.move(x,y+dy);
-    await page.clock.runFor(24);
-  }
-  await expect.poll(radius).toBeGreaterThan(normal + 16);
-  await page.keyboard.press('KeyV');
-  await page.keyboard.press('KeyE');
-  await expect.poll(radius).toBe(normal);
+  let x = await moveEraser(page, startX, y, 36, 6, 16);
+  expect(await ids()).toEqual([ink.id]);
+  expect(await eraserPreviewRadius(page, x, y)).toBeCloseTo(normal, 0);
+  await page.mouse.down();
+  await page.clock.runFor(20);
+  expect(await eraserPreviewRadius(page, x, y)).toBeCloseTo(normal, 0);
+  x = await moveEraser(page, x, y, 36, 5, 16);
+  expect(await eraserPreviewRadius(page, x, y)).toBeGreaterThan(normal + 25);
+  await page.mouse.up();
+  await page.clock.runFor(20);
+  expect(await eraserPreviewRadius(page, x, y)).toBeCloseTo(normal, 0);
+  await page.mouse.down();
+  await page.clock.runFor(20);
+  expect(await eraserPreviewRadius(page, x, y)).toBeCloseTo(normal, 0);
+  await page.mouse.up();
+  expect(await ids()).toEqual([ink.id]);
 });
 
 async function moveSelectionTo(page, panel, x, y) {
