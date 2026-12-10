@@ -659,6 +659,95 @@ function manualFixture(objects, assets = {}) {
   };
 }
 
+async function shakeEraser(page, x, y, pause = 25) {
+  for (const dx of [0, 40, 0, 40, 0]) {
+    await page.mouse.move(x + dx, y);
+    await page.clock.runFor(pause);
+  }
+}
+
+function eraserPreviewRadius(page, x, y) {
+  return page.evaluate(({ x, y }) => {
+    const cv = document.querySelector('#board');
+    const scale = cv.width / innerWidth;
+    const width = Math.round(105 * scale);
+    const pixels = cv.getContext('2d').getImageData(
+      Math.round(x * scale), Math.round(y * scale), width, 1
+    ).data;
+    const background = pixels.slice(-4, -1);
+    for (let i = width - 2; i > 0; i--) {
+      if (background.some((value, channel) => Math.abs(value - pixels[i * 4 + channel]) > 24)) {
+        return i / scale;
+      }
+    }
+    return 0;
+  }, { x, y });
+}
+
+test('shake eraser widens the actual next pass, then restores the selected brush size', async ({ page }) => {
+  const x = 400, y = 350;
+  const ink = (id, start, height) => ({
+    id, t: 'ink', pts: [start, height, start + 20, height], w: 3, c: '#202020'
+  });
+  const objects = [
+    ink('start-wide', x - 10, y + 33),
+    ink('held-wide', x + 66, y + 33),
+    ink('out-of-reach', x + 66, y + 70)
+  ];
+  await importBoard(page, manualFixture(objects));
+  const ids = async () => (await docState(page)).pages[0].objects.map(o => o.id);
+  await expect.poll(ids).toEqual(objects.map(o => o.id));
+  await page.clock.install();
+  await page.locator('[data-tool="eraser"]').click();
+  await page.mouse.click(x, y);
+  await expect.poll(() => eraserPreviewRadius(page, x, y)).toBeGreaterThan(14);
+  const normal = await eraserPreviewRadius(page, x, y);
+  expect(normal).toBeLessThan(23);
+  expect(await ids()).toEqual(objects.map(o => o.id));
+
+  await shakeEraser(page, x, y);
+  await expect.poll(() => eraserPreviewRadius(page, x, y)).toBeGreaterThan(normal + 16);
+  expect(await ids()).toEqual(objects.map(o => o.id));
+  await page.mouse.down();
+  await page.clock.runFor(1800);
+  await page.mouse.move(x + 76, y);
+  await expect.poll(() => eraserPreviewRadius(page, x + 76, y)).toBeGreaterThan(normal + 16);
+  await page.mouse.up();
+  await expect.poll(ids).toEqual(['out-of-reach']);
+  await expect.poll(() => eraserPreviewRadius(page, x + 76, y)).toBe(normal);
+
+  await page.keyboard.press('Control+z');
+  await expect.poll(ids).toEqual(objects.map(o => o.id));
+});
+
+test('shake eraser ignores ordinary and slow passes, and clears on timeout or tool switch', async ({ page }) => {
+  const x = 400, y = 350;
+  const radius = () => eraserPreviewRadius(page, x, y);
+  await page.clock.install();
+  await page.locator('[data-tool="eraser"]').click();
+  await page.mouse.move(x + 160, y);
+  await page.mouse.move(x, y, { steps: 8 });
+  await expect.poll(radius).toBeGreaterThan(14);
+  const normal = await radius();
+  expect(normal).toBeLessThan(23);
+
+  await shakeEraser(page, x, y, 280);
+  await expect.poll(radius).toBe(normal);
+  await shakeEraser(page, x, y);
+  await expect.poll(radius).toBeGreaterThan(normal + 16);
+  await page.clock.runFor(1800);
+  await expect.poll(radius).toBe(normal);
+
+  for (const dy of [0,40,0,40,0]){
+    await page.mouse.move(x,y+dy);
+    await page.clock.runFor(24);
+  }
+  await expect.poll(radius).toBeGreaterThan(normal + 16);
+  await page.keyboard.press('KeyV');
+  await page.keyboard.press('KeyE');
+  await expect.poll(radius).toBe(normal);
+});
+
 async function moveSelectionTo(page, panel, x, y) {
   await panel.getByRole('button', { name: 'Mover seleção…', exact: true }).click();
   await expect(panel.getByText('Clique no destino', { exact: false })).toBeVisible();
