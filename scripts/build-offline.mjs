@@ -37,6 +37,11 @@ const sections = [
 ];
 
 const html = await readFile(index, 'utf8');
+const exampleMarker = /(\/\* BEGIN GENERATED EXAMPLE LESSON \*\/)(\r?\n)[\s\S]*?(\/\* END GENERATED EXAMPLE LESSON \*\/)/;
+if (!exampleMarker.test(html)) throw new Error('Missing example lesson markers in index.html.');
+const exampleFile = new URL('../examples/quimica-em-movimento.chemboard', import.meta.url);
+const exampleSource = (await readFile(exampleFile, 'utf8')).replace(/\r\n?/g, '\n');
+const exampleLiteral = JSON.stringify(exampleSource).replaceAll('<', '\\u003c');
 if (!versionTag.test(html)) throw new Error('Missing ChemBoard version tag in index.html.');
 const bundles = await Promise.all(sections.map(async ({ name, source, globalName, marker }) => {
   if (!marker.test(html)) throw new Error('Missing ' + name + ' markers in index.html.');
@@ -52,12 +57,14 @@ const bundles = await Promise.all(sections.map(async ({ name, source, globalName
   return { marker, content: output.text.trimEnd() };
 }));
 
+bundles.push({ marker: exampleMarker, content: 'const EXAMPLE_LESSON = ' + exampleLiteral + ';' });
+
 const built = bundles.reduce((current, { marker, content }) =>
   current.replace(marker, (_, start, newline, end) => start + newline + content + newline + end), html)
   .replace(versionTag, (_, start, end) => start + version + end);
 if (process.argv.includes('--check')) {
   if (built !== html) {
-    console.error('The embedded modules or app version are stale. Run npm run build.');
+    console.error('The embedded modules, example lesson or app version are stale. Run npm run build.');
     process.exitCode = 1;
   }
 } else if (built !== html) {

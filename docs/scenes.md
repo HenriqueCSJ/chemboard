@@ -1,8 +1,19 @@
-# Page scripts
+# ChemBoard script reference
 
-A page script turns a ChemBoard page into an animated slide. It is a short text with one instruction per line. The first part creates objects, and the second part says what happens at each click. Open it with **Menu → Page script…**, or right-click an empty part of the board.
+ChemBoard 0.1.0 · [Guia prático em português](roteiros.pt-BR.md) · [App guide](../README.md)
 
-Applying a script creates ordinary board objects that you can move, edit and draw over. Applying it again rebuilds only what the previous script created. A script error names its line and leaves the page as it was.
+| Editor | Use it for | What **Apply** or **Compile** does |
+| --- | --- | --- |
+| **Menu → Page script…** | An animated board page, including objects you draw by hand | Updates the current page. **Apply and present** also starts playback. |
+| **Menu → Animation script…** with a `scene` header | A lesson with one or more scenes | **Compile into new pages** inserts editable pages after the current page and starts the first scene. |
+| **Menu → Animation script…** with a `passo` line on an existing board page | [A short motion script for native objects](#compact-motion-syntax) | Makes a new animated copy from the objects on the current page. |
+| **Menu → Steps…** | Visual authoring and rehearsal | Creates visual steps on an unscripted page or lists existing scripted cues for rehearsal. |
+
+## Page scripts
+
+A page script turns a ChemBoard page into an animated slide. Write one instruction per line. Declare each object before its first use, then add cues with `step` or `passo`. Open **Menu → Page script…** or right-click an empty part of the board. To try the example below, paste it on an empty page, choose **Apply and present**, and press **PgDn** for the first cue.
+
+Applying a script creates editable board objects and sets the page's cues. Applying it again updates the objects and effects owned by the script. Existing drawings stay on the page and can take part in cues by name. A script error identifies its line and preserves the last applied page. Use **Undo** to restore the previous version after a successful apply.
 
 ```text
 page "Arrhenius equation"
@@ -24,7 +35,7 @@ step "Bring down the exponent"
 rewrite e3 into e4
 ```
 
-Every instruction has an English and a Portuguese form, and the two can be mixed. Names start with a letter and contain no spaces or dots. Numbers accept a decimal comma or point (`1,5` or `1.5`), so separate list items with a comma followed by a space.
+Page scripts accept English and Portuguese keywords, including mixed use in one script. Use names such as `sample1` or `sample_a`. References are case-sensitive. Use a simple name without dots to avoid confusion with references of the form `chart.T`. Numbers accept a decimal comma or point (`1,5` or `1.5`). Separate list items with a comma followed by a space. A line starting with `#` or `//` is a comment. In a page script, write LaTeX commands with literal backslashes, as in the example.
 
 ## Page
 
@@ -39,15 +50,22 @@ The name comes right after the instruction. Coordinates are board units, with th
 
 | English | Portuguese | Notes |
 | --- | --- | --- |
-| `text t "Hello" at 140 110 size 60 bold` | `texto t "Olá" em 140 110 tamanho 60 negrito` | `\\` breaks the line. `width 900` wraps the text. `serif`, `mono` and `plain` (no chemical formatting) are available. Inline LaTeX goes between `$…$`. |
+| `text t "Hello" at 140 110 size 60 bold` | `texto t "Olá" em 140 110 tamanho 60 negrito` | `\\` breaks the line. `width 900` wraps the text. `serif`, `mono`, `hand` and `plain` (no chemical formatting) are available. Inline LaTeX goes between `$…$`. |
 | `equation e "E = mc^2" center 1200 500 size 120` | `equacao e "E = mc^2" centro 1200 500 tamanho 120` | The same LaTeX subset as board equations. |
-| `molecule m "H2O" below e size 44` | `molecula m "H2O" abaixo de e tamanho 44` | A Lewis structure generated from the formula. `size` is the atom letter size. |
-| `rect r from 100 100 to 600 400 color blue` | `retangulo r de 100 100 ate 600 400 cor azul` | Also `box` (rounded), `ellipse`, `circle`, `triangle`, `diamond`, `line` and `arrow`. Options: `thickness 4`, `filled`, `soft`, `dashed`. Shapes also accept `center X Y size W H`. |
+| `molecule m "H2O" below e size 44` | `molecula m "H2O" abaixo de e tamanho 44` | A Lewis structure generated from the formula. `size` is the atom letter size. An explicit `color` (`cor`) colors both atoms and bonds. |
+| `rect r from 100 100 to 600 400 color blue` | `retangulo r de 100 100 ate 600 400 cor azul` | Also `box` (rounded), `ellipse`, `circle`, `triangle`, `diamond`, `line` and `arrow`. Shapes also accept `center X Y size W H`. A circle takes one size for its diameter. Use `thickness 4`, `filled`, `soft` or `dashed` where applicable. For an arrow, `kind eq` makes an equilibrium arrow and `kind dip` makes a dipole arrow. |
 | `panel p 100 300 1100 900 color green` | `painel p 100 300 1100 900 cor verde` | A soft background panel (x, y, width, height), locked and behind everything. |
 | `chart g center 1200 800 size 900 520 font 28` | `grafico g centro 1200 800 tamanho 900 520 letra 28` | Followed by the chart lines below. |
 | `table tb at 200 700 font 30` | `tabela tb em 200 700 letra 30` | Followed by one line per row, such as `\| a \| b \| c`. `width 600` limits the width of a column. |
 
-Chart lines follow the `chart` instruction:
+| `slider amount "T = 0 [0; 1]" at 120 100 size 410` | `controle amount "T = 0 [0; 1]" em 120 100 tamanho 410` | Adds a standalone control. Bind it to geometry, color or a number using [shared parameters](#shared-parameters-paths-and-insets). |
+| `path routeName "300,600 480,410 715,380" hidden` | `trajeto routeName "300,600 480,410 715,380" oculto` | Defines a route for `travel`. Use decimal points within the list of coordinate pairs. |
+| `inset detail at 1350 400 size 800 460 source 300 400 650 300` | `detalhe detail em 1350 400 tamanho 800 460 origem 300 400 650 300` | Shows a live magnified region. |
+| `matrix`, `spatial`, `crystal`, `molecule3d`, `lattice`, `chartable` | `matriz`, `espacial`, `cristal`, `molecula3d`, `rede`, `caracteres` | See [spatial drawings and matrices](#spatial-drawings-and-matrices) for the declarations and their dedicated cues. |
+
+### Chart settings
+
+Keep these settings immediately after their chart. A function definition may include a name, a formula in `x`, and its interval in square brackets. Graph functions can refer to the chart's parameters. Append `point` to a parameter definition to mark its x value on each curve. You can also add [areas and Riemann sums](#areas-and-riemann-sums).
 
 | English | Portuguese |
 | --- | --- |
@@ -68,7 +86,7 @@ Chart lines follow the `chart` instruction:
 | `below e 40`, `above e`, `right of e`, `left of e` | `abaixo de e 40`, `acima de e`, `direita de e`, `esquerda de e` | Next to another object, centered on it. The number is the gap. |
 | `over e` | `sobre e` | Same center as another object, which suits the target of a transformation. |
 
-An object without a position goes below the previous one. Colors are `blue`, `red`, `green`, `orange`, `violet`, `pink`, `yellow`, `gray` and `main`, or `p0` to `p7` for the board pens, or a hex value such as `#1f6feb`.
+Where the declaration supports relative positioning, an object without a position goes below the previous one. Colors are `blue`, `red`, `green`, `orange`, `violet`, `pink`, `yellow`, `gray` and `main`, or `p0` to `p7` for the board pens, or a hex value such as `#1f6feb`.
 
 ## Scene
 
@@ -84,7 +102,7 @@ An object without a position goes below the previous one. Colors are `blue`, `re
 | `transform a into b` | `transforma a em b` | Matching glyphs and strokes travel to their new place, and the rest fades out and in. `a` leaves the scene. On a later step, `transform b into a` brings the same named object back. |
 | `rewrite a into b` | `reescreve a em b` | For equations. Erases old notation, moves shared terms, then writes new notation. Give an ambiguous term the same `\term{name}{...}` tag in both equations to pair it explicitly. |
 | `copy a into b` | `copia a em b` | The same transformation, keeping `a`. |
-| `react h2, o2 into w1, w2` | `reage h2, o2 em w1, w2` | For molecules. Every atom travels from the reactants to the products, bonds break and form, and the reactants stay dimmed. Add `out` (`some`) to remove them. Draw every atom on both sides, and put this line first in its step. |
+| `react h1, h2, oxygen into w1, w2` | `reage h1, h2, oxygen em w1, w2` | Maps atoms of the same element and animates the change in bonding. Give each molecule copy a name and include every atom on both sides. Add `out` (`some`) to remove the reactants after the effect, or leave them dimmed. Use a separate step for the reaction, which starts at the beginning of its cue. |
 | `indicate a "part" color orange` | `destaca a "trecho" cor laranja` | Pulses and changes color for a moment. Without a part, the whole object. |
 | `flash a` and `wiggle a` | `pisca a` and `balanca a` | Other ways of calling attention. |
 | `surround a "part" keep oval` | `contorna a "trecho" fica oval` | Draws a box around the object or part and removes it. `keep` leaves it, and `oval` changes the shape. |
@@ -95,27 +113,33 @@ An object without a position goes below the previous one. Colors are `blue`, `re
 | `count n to 1200` | `conta n ate 1200` | The first number in text `n` counts up or down to the value. `from 0` and `decimals 2` are optional. |
 | `vary g.T to 1200` | `varia g.T ate 1200` | Parameter `T` of chart `g` sweeps to the value, and the curves follow. |
 | `follow n g.T` or `follow v g "sqrt(2*8.314*T/0.028)"` | `segue n g.T` or `segue v g "sqrt(2*8,314*T/0,028)"` | From this step on, the first number in text `n` shows parameter `T` of chart `g`, or a formula of the chart's parameters. It tracks scripted sweeps and the slider moved by hand. The number keeps the decimals written in the text, or `decimals 1` sets them. |
-| `play d` | `anima d` | Plays the object's own animation: an MO diagram builds, curved arrows run their mechanism, orbitals approach. |
+| `play d` | `anima d` | Plays a supported object's own animation, such as building an MO diagram, bringing interacting orbitals together, running a curved-arrow mechanism or sweeping a graph parameter. |
 | `dim a` | `esmaece a` | Dims the object for the rest of the page. |
-| `camera a, b margin 80` or `camera all` | `camera a, b margem 80` or `camera tudo` | A click that moves the view to the objects, or back to the frame. |
+| `camera a, b margin 80` or `camera all` | `camera a, b margem 80` or `camera tudo` | Adds its own click to frame objects or return to the full frame. Use `camera X1 Y1 X2 Y2` to frame specific corners. |
 
 A quoted part is a piece of the text or equation written the way it appears in the object, such as `"E_a"` or `"\frac{1}{T}"`. A number after it picks one occurrence: `indicate e "x" 2`.
 
 A declaration can serve several cues. After an object disappears or transforms into another object, bring it back on a later step with `appear`, `write`, or by making it the target of a transformation. Its name and board ID stay the same. Use a separate `step` before the return.
+
+An object with no entrance cue is visible at the opening. `write`, `appear` and transformation targets schedule an entrance when the page compiles. For `react`, declare product objects that have never entered the scene and reactants that have not left and returned. A mismatch in the element counts generates a warning. For automatic coefficient suggestions, use **Steps… → Transform reaction** on the drawn equation.
 
 ### Timing
 
 | English | Portuguese | What it does |
 | --- | --- | --- |
 | `with …` | `junto …` | Starts the line together with the previous one. |
-| `… in 2s` | `… em 2s` | Sets the duration. |
+| `… in 2s` | `… em 2s` | Sets the duration. `in 800ms` also works. |
 | `… cascade` | `… cascata` | Staggers the targets of the line. A number sets the delay between them. |
-| `… delay 0.5` | `… atraso 0,5` | Starts the line later. |
+| `… delay 0.5` | `… atraso 0,5` | Starts the line half a second later. A bare number in `delay`, `cascade` or `wait` is in seconds. |
 | `wait 0.5` | `espera 0,5` | Pauses inside the step. |
+
+## Numeric expressions
+
+Chart functions, slider bindings and loop expressions share arithmetic with `+`, `-`, `*`, `/`, `^` and parentheses. They support `pi` and `e` and the functions `exp`, `ln`, `log` (base 10), `sqrt`, `abs`, `sin`, `cos` and `tan`. Trigonometric arguments use radians. A chart function reads `x` or `r` and its declared parameters. A binding references parameters on its source. A loop expression can read the numeric variables in scope.
 
 ## Repeat instructions
 
-Page scripts and Animation scenes that start with `page script` support numeric variables and nested loops. `for i = 1 to 3` includes 3. Add `step -1` to count down from a larger value. `let` declares a variable and `set` updates one. Insert a value or a calculation into a command, name, or quoted label with `${i}` or `${200 * i}`.
+Page scripts and Animation scenes with `page script` support numeric variables and nested loops. Use `for i = 1 to 3` to include 3. The default increment is 1. Specify `step 0.5` for fractional steps or `for i = 3 to 1 step -1` to count down. `let` declares a variable and `set` updates one already declared. Insert a value or a calculation into a command, name, or quoted label with `${i}` or `${200 * i}`. Assign distinct names to repeated declarations.
 
 ```text
 let i = 1
@@ -127,13 +151,23 @@ while i <= 3
 end
 ```
 
-The same three iterations can use `for i = 1 to 3` with `end`, without the `let` and `set` lines. In Portuguese, use `para i = 1 até 3`, `enquanto`, `fim`, `defina`, and `atribua`. A `while` loop can compare two numeric expressions with `<`, `<=`, `>`, `>=`, `==`, or `!=`. The editor expands loops when you apply the script, then plays the resulting cues in order. If a loop exceeds the expansion limit, the editor points to the line and keeps the last applied board.
+In Portuguese, use `defina`, `atribua`, `para i = 1 até 3 [passo valor]`, `enquanto` and `fim`. A `while` loop checks its condition before each iteration. It accepts a numeric expression, with zero treated as false, or a comparison using `<`, `<=`, `>`, `>=`, `==` or `!=`. Use `set` inside the block to update the variable that controls the loop. A variable declared in a block is local to that iteration. Loop bodies expand at compilation, so the playhead follows the resulting cues and live sliders supply values through `bind`.
 
-The compiler also checks how much objects and effects will expand. This includes the padded size of tables, molecules built from formulas, repeated crystal sites, and reused Animation scenes. If an expansion exceeds the limit, shorten that instruction or split the work across pages or scripts. An Animation script adds its pages only after every scene compiles.
+### Compilation limits
+
+| Scope | Limits in 0.1.0 |
+| --- | --- |
+| Page script | Up to 1,000,000 characters, 12,000 instructions, 1,024 steps and camera stops combined. |
+| Loop expansion | Up to 4,096 iterations across all loops, 24 nested levels, 12,000 executed instructions and 1,000,000 characters of expanded instructions. |
+| Tables and molecules | Up to 8,192 cells in a table after padding. A scripted Lewis structure or a side of a reaction can contain up to 128 atoms. |
+| Animation script | Up to 400,000 characters and 128 scenes. The compiler checks the cumulative work of the lesson, including each reused scene. |
+| Compact motion syntax | Up to 64,000 characters when scripting an existing page, 5,000 source objects, 1,000 names, 256 steps and 2,048 actions. |
+
+The compiler also limits the total work of creating objects and effects. Rendering a large lattice, mapping a reaction, applying a long path to many objects or reusing a dense scene can hit that limit earlier. Reduce the repeated geometry or divide the lesson into smaller scripts if you reach it. A failed compilation preserves the page, and the Animation editor inserts its new pages only after the whole script compiles.
 
 ## Animate fill and border
 
-For a closed shape, set its colors and opacities in the declaration or right-click it and choose **Fill and border…**. Script opacities run from 0 (transparent) to 1 (opaque). `fillcolor` in a declaration enables a solid fill unless you select a fill style or set its opacity. A `fillcolor` animation changes the color at the current opacity. Use `fillopacity` to reveal or fade the fill.
+For a closed shape, set its colors and opacities in the declaration or right-click it and choose **Fill and border…**. Script opacities run from 0 (transparent) to 1 (opaque). Declaring `fillcolor` alone enables a solid fill. An explicit `fillopacity 0` starts it hidden. A `fillcolor` cue changes the color at the current opacity. Use a separate `fillopacity` cue to reveal or fade the fill.
 
 ```text
 rect tile at 230 220 size 320 180 thickness 8 fillcolor blue fillopacity 0 bordercolor violet
@@ -144,13 +178,13 @@ step "Fade the border"
 borderopacity tile 0 in 0.6s
 ```
 
-`color tile green` changes both colors together. `bind tile fillcolor from amount "T" blue violet` uses a parameter to blend between two colors. `bordercolor` works the same way, and the opacity properties take the parameter value directly. In Portuguese, the property names are `corpreenchimento`, `corborda`, `opacidadepreenchimento`, and `opacidadeborda`. In the visual **Steps** editor, a morph between two closed shapes also interpolates their fill and border styles.
+`color tile green` changes both colors together. Given a slider named `amount` with a parameter `T` from 0 to 1, `bind tile fillcolor from amount "T" blue violet` blends the fill from blue to violet. `bordercolor` blends the outline independently. Bind `fillopacity` or `borderopacity` to an expression from 0 to 1 to control transparency. In Portuguese, the property names are `corpreenchimento`, `corborda`, `opacidadepreenchimento` and `opacidadeborda`. In the visual **Steps** editor, a morph between closed shapes also interpolates their fill and border styles.
 
 ## Objects drawn by hand
 
 Right-click an object and choose **Name in the script…**. For a molecule, the name covers all of its atoms and bonds. The script can then use that name like any other. To give an object an entrance without a script, right-click it, choose **Appear at step N**, and turn on **Enter being written or drawn**.
 
-Images, videos, orbital drawings, interacting orbitals and particle simulations only fade in and out. When a script asks for more than that from one of them, **Apply** shows a warning with the line number.
+Use `appear` and `disappear` to fade in or out images, videos, orbital drawings, interacting orbitals and particle simulations. The Page script editor warns by line when it cannot render a requested effect on those objects. Specialized 3D models can use the [spatial cues](#spatial-drawings-and-matrices), and the visual **Steps** panel supports moving media and live models.
 
 ## Presenting
 
@@ -166,13 +200,13 @@ An image of a scripted page (**Export image (PNG)**, **Copy page image** and the
 
 ## For AI assistants
 
-`get_page_script` returns the current script, the names on the page and this reference in compact form. `set_page_script` applies a whole script and reports the error line when it does not parse. `name_objects` names existing board objects so a script can animate them.
+`get_page_script` returns the current page script, its available object names and a compact syntax reference. `set_page_script` applies a whole page script and reports a failed compilation by line. `name_objects` gives existing objects names so the Page script can animate them. These are Page script tools. Use the Animation editor in the board to compile full `.chemboard` lessons. [Connector guide](../connectors/README.md)
 
 ## Combine page scripts and scene transitions
 
-Open **Menu → Animation script…** for a multi-page lesson. Put `page script` or `roteiro pagina` after a scene header to use the page commands on this page. Give a carried object the same name at the previous scene's final step and the next scene's opening. Here one click morphs the circle and counts to 100. The next click moves the resulting rectangle across the boundary.
+Open **Menu → Animation script…** for a multi-page lesson. Start a page with `scene "Title" [background #rrggbb]` or `cena "Título" [fundo #rrggbb]`. Put `page script` or `roteiro pagina` after its header to use the rich Page script commands on that scene. **Open file…** loads a plain-text `.chemboard` or `.txt` file. **Save script** saves the text as `.chemboard`. **Compile into new pages** builds the lesson after the current page. A board export with editable scripts stores each distinct full lesson script once, even when many pages share it.
 
-Multi-page lesson scripts can have up to 400,000 characters. A board export with editable scripts stores each distinct full lesson script once, even when many pages share it.
+For a handoff, write `transition MS NAME [NAME ...]` or `transicao MS NOME [NOME ...]` in the receiving scene before its first cue. Use a duration from 100 to 6,000 ms. Separate the names with spaces. Each named object must be visible in the previous scene's final state and in the receiving scene's opening state. The poses must be compatible for a continuous handoff. For a plain text label, for example, keep its text and font the same across the boundary. In the example below, one click morphs the circle and counts to 100. The next click carries the rectangle to its new location.
 
 ```text
 scene "Shape and measure" background #f3efe4
@@ -192,7 +226,7 @@ transition 1600 marker
 step "Hold here for discussion"
 ```
 
-Page-script effects preserve their timing within each cue. Formula poses that contain matching `\term{id}{…}` annotations preserve the identity of those terms.
+Page-script effects preserve their timing within each cue. Formula poses that contain matching `\term{id}{…}` annotations preserve the identity of those terms. Press **PgUp** to reverse a scene handoff. Open [Química em movimento](../examples/quimica-em-movimento.chemboard) for a seven-scene example with loops, color and geometry binding, reactions, a live 3D model, a lattice and an Arrhenius plot. The [same lesson as a board](../examples/quimica-em-movimento.json) opens through **Menu → Open board…**.
 
 ### Reuse a scene
 
@@ -212,6 +246,43 @@ with count value to 250 in 1.2s
 
 Refer to an earlier scene by its exact title. Each occurrence gets its own editable page and object IDs. To update the shared layout everywhere, change its original declaration and recompile the lesson. To carry an object from the immediately preceding scene, declare a new `transition` on the reused scene.
 
+## Compact motion syntax
+
+The Animation editor also reads scenes with a small set of Portuguese drawing and motion commands. Use a `scene` or `cena` header and place the declarations before the first `passo`. For lessons with loops, color animation, graphs or chemistry objects, use `page script` instead.
+
+```text
+scene "Two poses" background #121D2B
+circulo marker 450 600 80 8 #7CE2DB cheio
+retangulo target 940 500 240 200 8 #F3AE57 cheio
+linha guide 450 760 1060 760 6 #ABC2D0 oculto
+passo "Move and trace"
+  transformar marker target 1200
+  tracar guide 900 depois 250
+```
+
+| Declaration | Arguments after the object name |
+| --- | --- |
+| `texto` | `X Y SIZE #rrggbb "text" [negrito] [centro] [oculto]` |
+| `formula` | `X Y SIZE #rrggbb "LaTeX" [centro] [oculto]` |
+| `linha`, `seta` | `X1 Y1 X2 Y2 WIDTH #rrggbb [oculto]` |
+| `retangulo` | `X Y WIDTH HEIGHT STROKE #rrggbb [cheio] [oculto]` |
+| `circulo` | `CX CY RADIUS STROKE #rrggbb [cheio] [oculto]` |
+| `caminho` | `STROKE #rrggbb "x,y x,y …" [oculto]` |
+
+Use JSON strings for titles and text, with double quotes. In this syntax duplicate backslashes inside a LaTeX string, as in `"E=h\\nu"`. The `centro` option centers a text or formula horizontally. Path coordinates use decimal points. Objects declared with `oculto` wait for a show or trace cue.
+
+| Action | Meaning |
+| --- | --- |
+| `mostrar A` / `ocultar A` | Show a hidden object or hide a visible one. |
+| `tracar A [MS] [depois DELAY_MS]` | Trace an initially hidden compatible shape or ink stroke. `traçar` is also accepted. |
+| `mover A DX DY [MS] [depois DELAY_MS]` | Move a compatible shape, formula or ink stroke by the given offset. |
+| `girar A DEGREES [MS] [depois DELAY_MS]` | Rotate a compatible shape by a nonzero angle between −180° and 180°. |
+| `transformar A B [MS] [depois DELAY_MS]` | Animate A toward B. B serves as a hidden pose template throughout the script. Address the resulting pose as A in later steps. |
+
+Actions in a `passo` start together unless you use `depois` for an offset. Use one action per object per step. Timed actions default to 1,500 ms and accept a duration from 100 to 6,000 ms and an optional delay from 0 to 6,000 ms. Use a later step to show or trace an object again after hiding it.
+
+To work from a nonempty board page, select a shape before opening **Animation script…**. If you start from the editor's suggested motion script, it names up to 12 compatible shapes and formulas in the copy, starting with the selection. An explicit `objeto NAME NATIVE_ID` can name an as-yet unnamed object before the first step. In this mode a step caption is the rest of the line, as in `passo Move the shape`. Compiling creates a new page with the motion and preserves the source page.
+
 ## Shared parameters, paths and insets
 
 ```text
@@ -226,7 +297,18 @@ step "Sweep the same control you can drag"
 vary amount.T to 1 in 2s
 ```
 
-A standalone `slider` (`controle`) and a parameterized chart can both supply values to `bind` (`vincula`). Use the center coordinates `x` and `y`, `angle` in degrees, `scale`, shape `width` and `height`, free line endpoints `x1`, `y1`, `x2` and `y2`, `color` between two colors, or a text `value`. The color expression runs from 0 to 1. `inset` (`detalhe`) redraws a live rectangle of the board. Its `source` (`origem`) takes x, y, width and height. `marksource` (`marcar-origem`) outlines that rectangle on the main board.
+A standalone `slider` (`controle`) and a parameterized chart can both supply values to `bind` (`vincula`). Write `from chart.T` to read a parameter or `from chart "120 * T"` to evaluate an expression. An unqualified source name also works when the source has just one parameter. A binding takes effect at the cue where you declare it and responds to both manual and scripted slider changes.
+
+| Property | Target and interpretation |
+| --- | --- |
+| `x`, `y`, `angle`, `scale` | Center position, rotation in degrees or scale. |
+| `width`, `height` | Size of a simple closed shape. |
+| `x1`, `y1`, `x2`, `y2` | Coordinates of a free line or arrow. |
+| `color`, `fillcolor`, `bordercolor` | Blend between the two colors following the source. Independent fill or border bindings require closed shapes. |
+| `fillopacity`, `borderopacity` | Fill or outline opacity of a closed shape. |
+| `value` | First number in a text object. Add `decimals 2` to set precision. |
+
+Use 0 to 1 for color interpolation or opacity. `inset` (`detalhe`) redraws a live rectangle of the board. Its `source` (`origem`) takes x, y, width and height. `marksource` (`marcar-origem`) outlines that rectangle on the main board.
 
 ```text
 circle marker center 300 600 size 65 filled color blue
@@ -253,7 +335,7 @@ step "Refine again"
 vary curve.N to 32 in 1.6s
 ```
 
-`area` shades the region between a named curve and the baseline. Use `baseline` for a constant or `against "other"` for a second curve. Add `negative violet` to give negative contributions their own color. `riemann` takes a rectangle count and a sampling position (`left`, `midpoint` or `right`). A literal count is an integer between 1 and 256. Quoted expressions for bounds, count and opacity can use the chart's parameters. `value` shows the numerical integral or rectangle sum. To edit these overlays in the board, double-click the chart.
+`area` shades the region between a named curve and the baseline. Use `baseline` for a constant or `against "other"` for a second curve. Add `negative violet` to give negative contributions their own color. `riemann` takes a rectangle count and a sampling position (`left`, `midpoint` or `right`). A literal count is an integer between 1 and 256. Quoted expressions for bounds, count and opacity can use the chart's parameters. `value` shows the numerical integral or rectangle sum. Each chart accepts up to eight such overlays. To edit them on the board, double-click the chart.
 
 ## Spatial drawings and matrices
 
@@ -314,8 +396,14 @@ replica cubo 2 2 2 em 1.7s
 
 ### Symmetry elements, lattices and character tables
 
-The full IC677 scripts use three additional objects. Each object can reveal its annotations independently as the scene advances.
+The full IC677 scripts use three additional objects. Write each object's settings on consecutive lines after its declaration. Reference the IDs from those settings in later cues.
 
-- **Molecules.** Use `molecula3d` with `atomo ID ELEMENT X Y Z` in Å, `ligacao A B`, and `elemento C3 eixo 0 0 1 ordem 3 "C_3"`. Use `exibe nh3 base, eixos, C3` to show the moving basis and the fixed laboratory axes. `aplica nh3 C3 matriz M` turns the model and fills the matrix. A named symmetry element can also be a plane, an inversion center, or an improper axis. `projecao` defines a linked view along an axis, while `modo` and `vibra` define and animate a displacement pattern.
-- **Lattices.** Use `rede` with `celula a b c alpha beta gamma`, `centragem F` and a motif of `atomo ID fx fy fz` entries in fractional coordinates. Cues can change the cell, replicate it, reveal a slice or highlight neighbors and voids.
-- **Character tables.** Use `caracteres` with `grupo`, `classe`, `irrep` and `gama` definitions. A cue such as `traco M` highlights a matrix trace. `revela tc celula G C3 de M` transfers it to the character table. `reduz tc E` shows the terms of an irreducible-representation reduction.
+| Object | Settings and example cues |
+| --- | --- |
+| `molecula3d` / `molecule3d` | Use `atomo ID ELEMENT X Y Z` in Å, `ligacao A B [ordem N]`, and named symmetry elements such as `elemento C3 eixo 0 0 1 ordem 3 "C_3"`. An element can also be a plane, an inversion center or an improper axis. `exibe nh3 base, eixos, C3` shows the moving basis, fixed laboratory axes and named element. `aplica nh3 C3 potencia 2 matriz M` applies a power and updates M. `fixos nh3` highlights atoms left in place. `restaura nh3` returns to the reference state. |
+| `rede` / `lattice` | Use `celula a b c alpha beta gamma` in 3D or `celula a b gamma` in 2D. Set `centragem F` and define motifs with `atomo ID fx fy fz` in fractional coordinates. `celula L ...` animates new cell parameters, `replica L 2 2 2` repeats cells, and `camada L 1 1 1 periodo 3` colors successive families of planes. Use `translada L fx fy [fz]` to shift the lattice within its view. |
+| `caracteres` / `chartable` | Define `grupo`, `classe`, `irrep`, `gama` and optional `funcoes`. Use `revela tc fila A1` to reveal a row. `realca tc celula A1 C3` highlights an entry and `reduz tc E` shows the terms of a reduction. A cue such as `traco M` highlights a matrix trace and `revela tc celula G C3 de M` transfers it to a declared character table entry. |
+
+For a 3D molecule, `projecao` defines a linked 2D view along an axis. Add `orbital`, `esfera`, `vetor`, `giro` or `ponto` for annotations. Define a displacement with `modo ID "label" ATOM dx dy dz, ...`. Use `vibra MODEL ID [amplitude A]` and `vibra MODEL para` to start and stop it. In a lattice, `vizinhos` and `poliedro` define selectable nearest neighbors and tetrahedral or octahedral sites. `fantasma L` retains a reference pose while the timeline changes the lattice.
+
+For matrices, `preenche M coluna J com …`, `preenche M linha I com …`, `preenche M celula I J V` and `preenche M tudo com …` set values at a cue. `traco M`, `blocos M R0 C0 R1 C1, …` and `realca M diagonal` annotate the calculation. Start from the complete linked lessons for concrete declarations, matrix dimensions and compatible cue sequences.

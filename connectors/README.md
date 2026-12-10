@@ -1,19 +1,22 @@
 # Connect an AI assistant to ChemBoard
 
-The ChemBoard companion connects the open board to MCP clients and to the in-board assistant. Use your chat client to read and draw on the board, or press **J** in ChemBoard and choose a model configured on the companion.
+The ChemBoard companion connects the open board to MCP clients and to the in-board assistant. Use your chat client to read, draw, and control presentations, or press **J** in ChemBoard and choose a model configured on the companion.
+
+This guide covers ChemBoard **0.1.0** and companion **1.0.0**. The board supplies its own tool catalog at pairing, so a different app build can expose different tools through the same companion. [Application guide](../README.md) · [Guia do ChemBoard em português](../docs/README.pt-BR.md) · [Script language reference](../docs/scenes.md)
 
 | What you want to use | Connection |
 | --- | --- |
 | ChatGPT on the web | [Secure MCP Tunnel](#chatgpt-on-the-web) with custom MCP and write permissions in your workspace |
 | Claude Desktop, Claude Code, Codex, VS Code or Cursor | [Local MCP over stdio](#local-mcp-clients) |
 | An MCP client that accepts a URL and bearer token | [Loopback Streamable HTTP](#loopback-mcp-over-http) |
+| An agent in a browser that supports WebMCP | [WebMCP](#browser-agents-with-webmcp) |
 | OpenAI, Claude, Gemini, Ollama or a compatible model inside ChemBoard | [Optional model APIs](#use-a-model-inside-the-board) |
 
 ## Prepare the companion
 
 1. Clone or download the ChemBoard repository and open a terminal in its `connectors/` directory. Use Node.js 20.19 or later.
 2. Run `npm ci`.
-3. Copy `.env.example` to `.env`. Generate a pairing token with the command below and set `CHEMBOARD_PAIR_TOKEN` in `.env` to the output. The file is gitignored. Keep it on the computer running the companion.
+3. Copy `.env.example` to `.env`. Generate a pairing token with the command below and set `CHEMBOARD_PAIR_TOKEN` in `.env` to the output. The file is gitignored. Keep it on the computer running the companion. Pairing tokens are 24–128 characters and use letters, numbers, underscores or hyphens.
 
 ~~~sh
 node -p "require('node:crypto').randomBytes(24).toString('base64url')"
@@ -25,15 +28,15 @@ To run the companion yourself for the in-board assistant or an HTTP client, use 
 node --env-file=.env chemboard-bridge.mjs
 ~~~
 
-For a stdio client or tunnel, let that client launch the companion as shown below. Run one companion per port.
+For a stdio client or tunnel, let that client launch the companion as shown below. Run one companion per port. To use a different port, set `CHEMBOARD_PORT` in `.env` and use that value in the browser address and pairing settings. Choose a port from 1024 to 65535 for browser pairing.
 
 ## Pair the board
 
 1. Open `http://127.0.0.1:8765/` on the computer running the companion. Use your configured port if you changed `CHEMBOARD_PORT`.
 2. Press **J** and select **Set up connection**, or open **Preferences → AI agents**. Enter the token from `.env` and choose **Connect**.
-3. Keep the paired board open. Choose **Disconnect** before pairing another tab. Pair again after a page refresh.
+3. Keep the paired board open. One tab can be paired per companion. Choose **Disconnect** before pairing another tab. ChemBoard keeps the token in the tab’s memory, so a page refresh requires pairing again.
 
-You can also pair the [GitHub Pages board](https://henriquecsj.github.io/chemboard/) if your browser permits local-network access. If the browser blocks it, select **Open local board** in the connector settings. The loopback page and the published site each have their own browser storage. Export and reopen the board JSON to move a lecture between them.
+You can also pair the published board if your browser permits local-network access. If the browser blocks it, select **Open local board** in the connector settings. To use MCP with a board opened directly from a single HTML file (`file://`), first export the board JSON and reopen it on the companion’s loopback page. The loopback page, the published site and a local file can have separate browser storage. [Published ChemBoard](https://henriquecsj.github.io/chemboard/)
 
 ## Local MCP clients
 
@@ -62,37 +65,86 @@ Configure a **stdio** MCP server with the command `node` and the three arguments
 codex mcp add chemboard -- node "--env-file=/absolute/path/chemboard/connectors/.env" "/absolute/path/chemboard/connectors/chemboard-bridge.mjs" --stdio
 ~~~
 
-If the client reports an empty tool list, pair the board and refresh its tools. Try asking “Use ChemBoard to tell me the name of the current page,” followed by “Add a text label that says ‘MCP connected’.”
+Once the board is paired, refresh tool discovery in the client. Try asking “Use ChemBoard to tell me the name of the current page,” then “Add a text label that says ‘MCP connected’.”
 
 ## ChatGPT on the web
 
-Use OpenAI’s **Secure MCP Tunnel** to reach the companion on your machine. In the tunnel client, use the same `node` command and arguments as the local stdio example, including `--stdio`. Run the tunnel, open and pair the board, then in ChatGPT choose **Plugins → Add custom MCP server → Tunnel** and select the tunnel. Pairing before tool discovery lets ChatGPT see the board tools. Custom MCP access and write actions depend on your account and workspace permissions. [Secure MCP Tunnel setup](https://developers.openai.com/api/docs/guides/secure-mcp-tunnels) · [ChatGPT custom MCP setup](https://developers.openai.com/api/docs/guides/custom-mcp-server)
+Use OpenAI’s **Secure MCP Tunnel** to reach the companion on your machine. Configure `tunnel-client` to run the same `node` command and arguments as the local stdio example, including `--stdio`. Start the tunnel client, open and pair the board, then in ChatGPT choose **Plugins → Add custom MCP server** and select **Tunnel** as the connection. Associate the tunnel with the intended workspace. Platform tunnel permissions and ChatGPT workspace permissions both apply. [Secure MCP Tunnel setup](https://developers.openai.com/api/docs/guides/secure-mcp-tunnels) · [ChatGPT custom MCP setup](https://developers.openai.com/api/docs/guides/custom-mcp-server)
 
 Claude’s hosted custom connectors use a remotely reachable HTTPS server. For the loopback companion, use a local Claude client over stdio or a Claude model within ChemBoard. [Claude remote connector requirements](https://support.claude.com/en/articles/11175166-get-started-with-custom-connectors-using-remote-mcp)
 
 ## Loopback MCP over HTTP
 
-Run the companion yourself, pair the board, and configure your client for **Streamable HTTP** at `http://127.0.0.1:8765/mcp`. Set the `Authorization` header to `Bearer YOUR_PAIRING_TOKEN`. The endpoint is accessible on the same machine and is stateless. Refresh the tool list after pairing or disconnecting.
+Run the companion yourself, pair the board, and configure your client for **Streamable HTTP** at `http://127.0.0.1:8765/mcp`. Set the `Authorization` header to `Bearer YOUR_PAIRING_TOKEN`. The endpoint listens on the same machine and handles stateless JSON `POST` requests. Refresh the tool list after pairing or disconnecting, since a client can cache discovery results.
+
+## Browser agents with WebMCP
+
+If the browser offers `document.modelContext` or `navigator.modelContext` with `registerTool`, ChemBoard registers the same board operations under names prefixed with `lousa_`. View registration status in **Preferences → AI agents → Browser agents (WebMCP)**. WebMCP executes board operations in the browser using its agent permissions. Browser agents can use this path without the Node companion or a pairing token.
 
 ## Board capabilities
 
-Start with `get_board` for object IDs, the current selection, lock owners, and drawing defaults. The paired board advertises 81 tools through MCP. The in-board assistant uses the same catalog for drawing and reading text.
+ChemBoard 0.1.0 registers **81 MCP tools**. Use the paired board’s `tools/list` response for the JSON schemas and required arguments. Start with `get_board` to read world coordinates, object IDs, the selection, lock owners, and drawing defaults. Page, column and camera stop indices are zero-based. The world x-axis points right and the y-axis points down.
 
 | Task | Tools |
 | --- | --- |
-| Add or edit formatted labels and equations | `add_text`, `update_text` |
-| Draw exact shapes and freehand strokes | `add_shape` with `circle`, `square` or `equilateral_triangle`. `add_ink` accepts optional smoothing, pressure samples, and shape recognition. |
-| Draw carbon chains, complete H or saturate a bond | Use `add_carbon_chain` with a count of 2–80. `complete_hydrogens` keeps bond orders. `hydrogenate` reduces selected non-aromatic C=C/C≡C and completes H on their carbons. |
-| Compare elements on the board | `add_periodic_table` carries property labels with `color_by`. Use `update_periodic_table` to switch properties, emphasize one cell, or extract a movable tile. |
-| Rotate or lock objects | `rotate_objects` takes a signed angle in degrees. `set_object_lock` reports the owner of an inherited lock. |
-| Change Pen and Shapes defaults | `set_board` takes `pen_smoothing`, `shape_recognition`, and `constrain_shapes`. Use `add_ink` options to control a single tool-generated stroke. |
-| Open a sample lecture | `list_lectures` groups related examples in the parent lecture's `activities` array. Pass the lecture or activity ID to `insert_lecture`. Insertion reuses an existing copy unless `another_copy` is true. |
-| Inspect or navigate a presentation | `get_presentation`, `add_camera_stop`, `go_to_camera_stop`. Stop indices are zero-based. |
-| Read or edit a page script | `get_page_script` returns the script, object names, and syntax reference. `name_objects` names existing objects. `set_page_script` applies a complete script and reports syntax errors by line. |
+| Inspect the board and its pages | `get_board`, `get_board_image`, `list_pages` |
+| Navigate and manage pages | `go_to_page`, `add_page`, `rename_page`, `delete_page`, `clear_page`, `fit_view`, `undo`, `redo` |
+| Inspect elements and molecular geometry | `element_info`, `vsepr`, `show_3d` |
+| Draw and edit Lewis structures | `insert_structure`, `add_atom`, `connect`, `update_atom`, `update_bond`, `electron_action`, `fill_lone_pairs`, `formal_charges`, `optimize_geometry` |
+| Draw carbon chains, saturated bonds and rings | `add_carbon_chain`, `complete_hydrogens`, `hydrogenate`, `add_ring`, `ring_resonance` |
+| Add a metallic lattice model | `metallic`, `update_metallic_sea` |
+| Add or edit formatted text and equations | `add_text`, `update_text` |
+| Add tables, charts, sliders or particles | `add_table`, `table_set`, `add_chart`, `set_chart_parameters`, `add_particle_model` |
+| Add and control media and links | `add_image`, `add_link`, `media` |
+| Draw and edit board objects | `add_arrow`, `add_shape`, `add_ink`, `rotate_objects`, `set_object_lock`, `highlight`, `move_objects`, `delete_objects`, `set_color`, `select`, `point_at` |
+| Work with atomic orbitals and orbital overlap | `add_orbital`, `atom_orbitals`, `open_orbital_viewer`, `add_interacting_orbitals` |
+| Create and edit molecular orbital diagrams | `get_mo_diagram`, `add_mo_diagram`, `mo_add_level`, `mo_update_level`, `mo_remove_level`, `mo_fill`, `mo_link`, `mo_gap`, `mo_configure`, `mo_scale` |
+| Create and edit periodic tables | `add_periodic_table`, `update_periodic_table` |
+| Change board settings or open examples | `set_board`, `load_example`, `list_lectures`, `insert_lecture` |
+| Inspect, set up or run a presentation | `get_presentation`, `add_camera_stop`, `go_to_camera_stop`, `set_step`, `present_steps` |
+| Animate a reaction or act on mechanism arrows | `set_transformation`, `run_mechanism` |
+| Read, write and apply a Page script | `get_page_script`, `set_page_script`, `name_objects` |
 
-Object edits such as drawing, rotation, or locking support **Undo**. Inserting lecture pages and saving camera stops use the page controls and their separate persistence.
+### Working with the tools
 
-After updating ChemBoard, reload and pair the board again. Refresh the tool list if your MCP client holds a snapshot from an earlier connection.
+- `get_board` lists up to 400 objects by default or 2,000 with `{"detail":"full"}`. Check `truncated` and the object counts on crowded pages. `get_board_image` returns a still PNG, or an empty result if there is no content. Use it to inspect the layout in an MCP client that displays image results.
+- `add_shape` accepts exact forms such as `circle`, `square` and `equilateral_triangle`. `add_ink` accepts optional smoothing, pressure samples and shape recognition. Set defaults with `set_board` using `pen_smoothing`, `shape_recognition` and `constrain_shapes`.
+- `add_carbon_chain` accepts 2–80 carbons. `complete_hydrogens` fills open valences while keeping bond orders. The legacy `hydrogenate` tool lowers selected non-aromatic C=C/C≡C bond orders and completes H on those carbons. The editor’s **Remove H** action has a different purpose and is available in the board UI.
+- `add_periodic_table` sets a property or family with `color_by`. Use `update_periodic_table` to change the property, emphasize a cell, or extract a movable tile.
+- `load_example` inserts a new seven-scene copy of **Química em movimento**, preserves the existing board, and returns its opening page index. To reopen an existing copy, use `insert_lecture` with the ID `quimica-em-movimento`.
+- `list_lectures` reports built-in IDs, existing pages and related `activities`. `insert_lecture` adds pages after the current page or scene sequence and returns to an existing copy unless `another_copy` is true.
+- `get_presentation` returns positions and assignments plus playback state. `set_step` assigns appearance, disappearance or built-in animation. `set_transformation` maps already drawn reactant atoms onto product atoms and reports differences in element counts. The reaction builder in the board UI handles coefficients and layout.
+
+The current catalog exposes a subset of the editor. Use the board UI for **Align** and distribution, the calculator, the intermolecular interaction panel, visual morph editing and 2D-to-3D morph creation. Use `show_3d` to open a VSEPR-based view from a drawn molecule. Use `set_transformation` for a drawn 2D reaction. The Page script tools operate on the active page. Open **Menu → Animation script…** for multi-scene `.chemboard` files.
+
+### Example calls
+
+In a paired scratch board, call `get_board` with `{}` to read the active page name. Call `add_text` with these arguments to add an editable label.
+
+~~~json
+{"text":"MCP connected"}
+~~~
+
+For a script-driven animation, read `get_page_script` first. It returns the current script, named objects and an in-app syntax reference. To animate an existing molecule, use `name_objects` to give the atoms and bonds one name. Send the complete source to `set_page_script`. This example applies and presents one step.
+
+~~~json
+{
+  "script": "page \"MCP demo\"\ntext label \"Ready\" at 120 160 size 50\nstep \"Show the label\"\nwrite label",
+  "present": true
+}
+~~~
+
+Call `present_steps` with `{"action":"next"}` to play the next step, and inspect the result with `get_presentation`. An invalid script reports the line and leaves the saved page unchanged. Reapplying a valid script rebuilds objects created by the previous one. Named board objects and the compiler’s limits are covered in the language guide. [ChemBoard script language](../docs/scenes.md)
+
+## Permissions and troubleshooting
+
+- The companion binds to `127.0.0.1`. It checks the browser origin and requires the token to pair the WebSocket or authorize HTTP calls. A stdio client gets access through the companion process it started. Leave the board paired only while you want the client to have access.
+- Clients discover read-only, destructive and open-world annotations on tools. Client policies decide which calls require approval. The companion validates tool arguments against the paired board’s schema. Ordinary object edits, including scripts, can use **Undo**. Lecture insertion and camera stops use page persistence and sit outside object undo.
+- **Empty tool list.** Complete pairing and refresh tool discovery. After updating the app, reload the tab, pair it again and refresh the client.
+- **Pairing rejected or waiting.** Check that the companion is running, that the token and port match, and that the tab opened from a supported origin. Disconnect another board before pairing a new tab.
+- **Port already in use.** Reuse the running companion when connecting over HTTP, stop it before starting another client-managed copy, or choose a separate port.
+- **No AI models listed in the board.** A paired companion can serve MCP without any model profile. Configure the required provider variables and restart the companion to use its models in the board.
+- **Large or slow calls.** The bridge limits messages and HTTP request bodies to 16 MiB, accepts up to 512 tool definitions and uses a 60-second timeout for a board call. Client timeouts can be shorter. Inspect the board after cancellation before retrying an edit because completed changes remain.
 
 ## Use a model inside the board
 
@@ -106,12 +158,14 @@ The companion reads API keys and model IDs from `.env` or its server environment
 
 For **Gemini**, use `https://generativelanguage.googleapis.com/v1beta/openai/chat/completions`. For **Ollama**, use `http://127.0.0.1:11434/v1` and an installed model with tool support. Compatible URLs accept a `/v1` base or a full `/chat/completions` endpoint. Use HTTPS for remote endpoints. [Gemini compatibility](https://ai.google.dev/gemini-api/docs/openai) · [Ollama compatibility](https://docs.ollama.com/api/openai-compatibility)
 
-On a Claude-hosted page that offers sampling, **Claude (hosted page)** also appears. Configure API access separately from ChatGPT or Claude account subscriptions. When you choose **Draw**, the selected model receives your request and a summary of the active board. **Stop** cancels the remaining work. You can undo completed drawing edits on the board.
+On a Claude-hosted page that offers sampling, **Claude (hosted page)** also appears. Configure API access separately from ChatGPT or Claude account subscriptions. When you choose **Draw**, the selected model receives your request, a text summary of the active page, and recent requests and results from that session. It can receive additional text when it calls a board tool. The in-board assistant omits `get_board_image`. The companion’s model adapters limit each run to 8 model rounds, 24 tool calls overall and 120 seconds. **Stop** cancels remaining work. Use **Undo** to revert completed drawing edits.
 
 ## Resumo em português
 
 1. Na pasta `connectors/`, rode `npm ci` e copie `.env.example` para `.env`. Gere o código com o comando no início deste guia e preencha `CHEMBOARD_PAIR_TOKEN`.
 2. Para usar um modelo na própria lousa ou MCP por HTTP, rode `node --env-file=.env chemboard-bridge.mjs`. Para Claude Desktop, Claude Code ou Codex, configure o cliente com o comando e os argumentos do exemplo stdio e deixe o cliente iniciar o processo.
-3. Abra `http://127.0.0.1:8765/`, pressione **J**, selecione **Configurar conexão**, cole o código e clique em **Conectar**.
+3. Abra `http://127.0.0.1:8765/`, pressione **J**, selecione **Configurar conexão**, cole o código e clique em **Conectar**. Mantenha essa aba aberta. Se estiver usando o HTML offline, salve o quadro em JSON e abra esse JSON no endereço local para parear.
 4. Para ChatGPT na web, use **Secure MCP Tunnel** com o mesmo comando stdio. A disponibilidade das ferramentas de edição depende da sua conta e do workspace.
 5. Para usar OpenAI, Claude, Gemini ou Ollama no painel **Assistente de IA**, configure as variáveis do provedor no `.env`, reinicie o conector e escolha o modelo.
+
+Para conferir a conexão, peça ao cliente MCP o nome da página atual com `get_board`. Para animar uma página, use `get_page_script` e `set_page_script`. Edite e compile cenas inteiras pela interface em **Menu → Roteiro de animação…**. [Lista de ferramentas](#board-capabilities) · [Guia da lousa](../docs/README.pt-BR.md) · [Roteiros do ChemBoard](../docs/roteiros.pt-BR.md)

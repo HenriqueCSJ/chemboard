@@ -112,3 +112,43 @@ test('repairs metadata and fits the first valid camera stop on import', () => {
     { id: 'new-2', name: 'Page', objects: [], view: { ox: 100, oy: 50, s: 1 } }
   ] });
 });
+
+test('restores the shared color of legacy scripted bonds while preserving other styles', () => {
+  const color = '#253C4C';
+  const atom = (id, extra = {}) => ({ t: 'atom', id, sc: 1, nm: 'molecule', c: color, ...extra });
+  const bond = (id, b, extra = {}) => ({
+    t: 'bond', id, a: 'left', b, sc: 1, nm: 'molecule', scAuthored: ['t', 'id'], ...extra
+  });
+  const atoms = [
+    atom('left'), atom('right'), atom('different-color', { c: '#914B37' }),
+    atom('different-name', { nm: 'neighbor' }), atom('manual', { sc: 0 }),
+    atom('uncolored', { c: '' })
+  ];
+  const legacy = bond('legacy', 'right');
+  const otherBonds = [
+    bond('already-colored', 'right', { c: '#091D2F' }),
+    bond('authored-default', 'right', { scAuthored: ['t', 'id', 'c'] }),
+    bond('ordinary', 'right', { sc: 0 }),
+    bond('mixed-colors', 'different-color'),
+    bond('across-molecules', 'different-name'),
+    bond('manual-endpoint', 'manual'),
+    bond('uncolored-endpoint', 'uncolored'),
+    bond('missing-endpoint', 'absent')
+  ];
+  const expectedAtoms = structuredClone(atoms);
+  const expectedLegacy = { ...legacy, c: color, scAuthored: ['t', 'id', 'c'] };
+  const expectedOtherBonds = structuredClone(otherBonds);
+  const doc = { cur: 0, pages: [
+    { id: 'demo', name: 'Page', objects: [...atoms, legacy, ...otherBonds] }
+  ] };
+  const options = {
+    defaultView: () => ({ ox: 0, oy: 0, s: 1 }), defaultName: 'Page',
+    minScale: 0.2, maxScale: 5, makeId: () => 'demo'
+  };
+
+  normalizeBoardDocument(doc, options);
+  normalizeBoardDocument(doc, options);
+  assert.deepEqual(doc.pages[0].objects, [
+    ...expectedAtoms, expectedLegacy, ...expectedOtherBonds
+  ]);
+});

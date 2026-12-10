@@ -139,6 +139,27 @@ function validStop(stop) {
   return Number.isFinite(width) && width > 0 && Number.isFinite(height) && height > 0;
 }
 
+function restoreScriptedBondColors(objects) {
+  const coloredAtoms = new Map();
+  for (const atom of objects) {
+    if (atom.t === 'atom' && atom.sc && atom.nm && typeof atom.c === 'string' && atom.c) {
+      coloredAtoms.set(atom.id, atom);
+    }
+  }
+  if (!coloredAtoms.size) return;
+
+  for (const bond of objects) {
+    if (bond.t !== 'bond' || !bond.sc || !bond.nm || bond.c) continue;
+    const authored = Array.isArray(bond.scAuthored) ? bond.scAuthored : null;
+    if (authored?.includes('c')) continue;
+    const left = coloredAtoms.get(bond.a), right = coloredAtoms.get(bond.b);
+    if (left?.nm === bond.nm && right?.nm === bond.nm && left.c === right.c) {
+      bond.c = left.c;
+      authored?.push('c');
+    }
+  }
+}
+
 export function normalizeBoardDocument(doc, { defaultView, minScale, maxScale, defaultName, makeId, fitStop }) {
   doc.cur = Number.isSafeInteger(doc.cur) ? clamp(doc.cur, 0, doc.pages.length - 1) : 0;
   const pageIds = new Set();
@@ -154,5 +175,6 @@ export function normalizeBoardDocument(doc, { defaultView, minScale, maxScale, d
     pageIds.add(page.id);
     if (page.stops && !(Array.isArray(page.stops) && page.stops.every(validStop))) delete page.stops;
     if (fitStop && page.stops?.length) page.view = fitStop(...page.stops[0]);
+    restoreScriptedBondColors(page.objects);
   }
 }

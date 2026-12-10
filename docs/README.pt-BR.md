@@ -4,7 +4,11 @@
 
 Use a caneta de Lewis para construir uma estrutura diante da turma, abra um modelo molecular em 3D para discutir geometria ou avance por uma aula preparada, um painel de cada vez.
 
-**[Abrir ChemBoard ↗](https://henriquecsj.github.io/chemboard/)** · [Aulas de exemplo](#aulas-de-exemplo) · [IC677](#aulas-de-ic677) · [English README](../README.md)
+**[Abrir ChemBoard ↗](https://henriquecsj.github.io/chemboard/)** · [Aulas de exemplo](#aulas-de-exemplo) · [IC677](#aulas-de-ic677) · [Guia de roteiros](roteiros.pt-BR.md) · [English README](../README.md)
+
+Este guia descreve o **ChemBoard 0.1.0**. Confira a versão instalada em **Menu → Sobre o ChemBoard…**. O site público acompanha a branch `main`.
+
+[Uso offline](#uso-local-e-licença) · [Passos sem roteiro](#monte-passos-pela-interface) · [Roteiros](roteiros.pt-BR.md) · [Calculadora](#use-a-calculadora-científica) · [MCP](../connectors/README.md#resumo-em-português)
 
 ## Formação de ligações
 
@@ -36,10 +40,13 @@ Com **Selecionar e mover**, arraste um par isolado ao redor de seu átomo. Na **
 
 - Pressione **Z** e arraste no quadro. A prévia mostra o zigue-zague e a contagem de carbonos antes de soltar. Segure **Shift** para orientar a cadeia em passos de 15°. Arraste a partir de um carbono com valência livre para estender a estrutura ou use **Inserir por número…** para montar uma cadeia de 2 a 80 carbonos. As novas cadeias começam em fórmula de esqueleto.
 - Clique em **Completar H** para acrescentar os hidrogênios que faltam à seleção e manter as ordens de ligação. A cadeia nova já fica selecionada. Em uma molécula existente, use **Selecionar e mover** e dê um duplo clique em um átomo ou ligação para selecionar a molécula inteira.
-- Use **Remover H** para retirar os hidrogênios explícitos ligados aos átomos selecionados ou às extremidades das ligações selecionadas. As ordens das demais ligações são preservadas. Um único **Desfazer** reverte a operação.
+- Use **Remover H** para retirar os hidrogênios explícitos ligados aos átomos selecionados ou às extremidades das ligações selecionadas. As ordens das demais ligações e os H travados são preservados. Um único **Desfazer** reverte a operação.
+
+Pressione **R** para desenhar anéis. Clique em uma ligação para fundir o anel ou em um átomo para criar um anel espiro. Com a ferramenta Anéis, clique em um H explícito para trocá-lo pelo anel escolhido. Clique no centro do benzeno para alternar as formas de Kekulé e o círculo aromático. Use o estilo **Esqueleto** para ocultar os rótulos de C e seus H e **Otimizar (Q)** para organizar ligações e elétrons no desenho de Lewis.
 
 ## Desenhe e gire no quadro
 
+- **Preenchimento e borda.** Selecione uma forma fechada e escolha **Preenchimento e borda…** para editar cada cor e opacidade separadamente. Esses canais também podem variar ao transformar uma forma ou ao executar um roteiro. [Exemplo de animação de estilo](roteiros.pt-BR.md#primeiro-roteiro-de-página)
 - **Alinhamento rápido.** Selecione dois ou mais objetos com Shift e clique, ou arraste uma caixa de seleção. Abra **Alinhar** na barra de opções para alinhar por uma borda ou pelo centro. Com três ou mais objetos, você pode igualar os espaços horizontais ou verticais. Átomos e ligações selecionados se movem com a molécula inteira.
 - **Alinhamento e espaçamento.** Em **Selecionar e mover**, arraste uma forma, molécula, desenho, imagem ou seleção para perto de outros objetos. As guias rosas mostram bordas, centros ou linhas de base do texto alinhados. As medidas em verde-azulado indicam espaços iguais ao centralizar entre dois vizinhos ou prolongar uma fileira ou coluna. Dê um duplo clique em um átomo ou ligação para selecionar a molécula inteira. Pressione **N** para alternar o ímã ou segure **Alt** durante o arraste para posicionar livremente.
 - **Rotação.** Selecione um átomo para girar a molécula inteira. Você também pode girar desenhos, textos, imagens e vídeos, individualmente ou em grupo. Use **−90°**, **+90°** ou **Girar…** para indicar o ângulo exato. Arraste a alça circular em passos de 1° e mantenha **Shift** pressionado para usar passos de 15°. **Esc** cancela o arraste.
@@ -79,16 +86,25 @@ Pressione **T** e clique onde o texto deve ficar. O editor mostra uma prévia de
 
 Use **Aplicar** ou **Ctrl/⌘ + Enter** para confirmar a edição. Clicar no quadro também aplica a edição. Pressione **Esc** ou escolha **Cancelar** para descartar a edição.
 
+## Insira mídia, tabelas, gráficos e modelos
+
+- **Inserir → Imagem, vídeo ou arquivo… (I).** Arraste ao quadro uma imagem, um GIF, um vídeo compatível com o navegador (como MP4 ou WebM), uma estrutura MOL/SDF no formato MDL V2000 ou um quadro JSON. Você também pode colar imagens, textos e links. Dê um duplo clique na imagem para recortá-la. Use o menu de contexto para girar, inverter, retirar o fundo, alterar a opacidade ou travar.
+- **Inserir → Tabela / Gráfico… / Equação.** Dê um duplo clique em uma célula ou gráfico para editar. Tabelas aceitam alterações de linhas, colunas, cabeçalhos e destaques. Gráficos aceitam séries de dados, funções, limites dos eixos e legendas. Um parâmetro como `T = 300 [100; 2000] K` cria um controle que você pode arrastar ou animar.
+- **Inserir → Outros modelos…** reúne os modelos de partículas do sólido, líquido e gás, a nuvem eletrônica configurável e os orbitais interagindo (LCAO). No último, varie a separação para ilustrar a mudança de sobreposição e as combinações ligante e antiligante. [Modelo de interações intermoleculares](#explore-interações-intermoleculares)
+
 ## Conecte um assistente de IA
 
 Pressione **J** para abrir o assistente. O conector local serve ao ChatGPT via Secure MCP Tunnel e a clientes MCP como Claude Desktop, Claude Code e Codex. Para pedir desenhos na própria lousa, configure uma API OpenAI, Anthropic ou compatível com ferramentas, como Gemini ou Ollama. [Guia do conector](../connectors/README.md#resumo-em-português)
 
 ## Aulas de exemplo
 
+Use **Menu → Carregar exemplo** ou **Abrir um exemplo** na tela de boas-vindas para abrir **Química em movimento**. As sete cenas editáveis entram em páginas novas, preservando o quadro atual. Use **PgDn** para avançar e **PgUp** para voltar. Para consultar o exemplo anterior de uma página, use **Menu → Aulas prontas… → Abrir painel de ferramentas**.
+
 Abra **Menu → Aulas prontas** e escolha uma aula. As páginas entram depois da página atual e ficam editáveis. Na ficha de uma aula, abra **Atividades complementares** para inserir uma demonstração curta ou uma sequência de exercícios.
 
 | Aula | Experimente | Quadro editável |
 | --- | --- | --- |
+| **Química em movimento** · 7 cenas, 22 passos | Acompanhe uma reação com mapeamento de átomos, uma rotação de simetria, a dispersão de London, um gráfico de Arrhenius e uma rede cristalina. Abra em **Carregar exemplo** ou **Aulas prontas**. Use os arquivos para importar o quadro ou editar o roteiro à parte. | [Quadro JSON](../examples/quimica-em-movimento.json) · [Roteiro editável](../examples/quimica-em-movimento.chemboard) |
 | **Animações: exemplos** · 8 páginas | Vá à página de reações e, com a ferramenta Mão, dê um duplo clique no painel de combustão do metano. Pressione **→** para começar e avance dos reagentes aos produtos. | [Baixar JSON](https://henriquecsj.github.io/chemboard/examples/animation-examples.json) · [Vista geral da página de reações](images/reaction-lesson.png) |
 | **Interações intermoleculares** · 9 páginas | Compare os modelos de sólido, líquido e gás e avance para os exemplos de cada interação. | [Baixar JSON](https://henriquecsj.github.io/chemboard/examples/intermolecular-interactions.json) |
 | **O risco a lápis · Bohr–Rydberg** · 7 cenas | Investigue por que a marca de 550 nm cai entre duas linhas de Balmer. A atividade complementar inclui um gráfico interativo da série e problemas resolvidos de energia do fóton e deposição de cobre. | [Roteiro](../examples/bohr-rydberg.chemboard) · **Aulas prontas** |
@@ -122,57 +138,54 @@ Abra um quadro JSON em **Menu → Abrir quadro…**. Para ler ou editar um arqui
 - Use **→ / ←** para percorrer as paradas e os passos. A barra de apresentação permite recomeçar, pausar e alterar a velocidade. Pressione **Esc** para voltar ao quadro completo.
 - Pressione **F** para tela cheia ou **U** para ocultar a interface. Use **X** para o laser ou **O** para o holofote.
 - Clique com o botão direito e escolha **Travar** para proteger um objeto. Use **Destravar** quando quiser editá-lo de novo.
-- Use **Salvar quadro (.json)** para guardar as páginas, os passos e as animações em um arquivo. Marque **Incluir roteiros editáveis** para levar também o texto dos roteiros. **Exportar imagem (PNG)** captura a página atual.
+- Use **Salvar quadro (.json)** para guardar as páginas, os passos, as animações e as mídias locais incorporadas. Marque **Incluir roteiros editáveis** para levar também o texto dos roteiros. **Exportar imagem (PNG)** captura a página atual ou os objetos selecionados.
 
-Para mover uma fórmula ou forma durante a aula, selecione a posição inicial e depois a final. Clique com o botão direito em um dos objetos e escolha **Mover entre passos…**. Em duas fórmulas, clique no termo de origem e no correspondente de destino nas prévias. Na apresentação, **→** ou **PgDn** aciona o movimento no passo escolhido.
-
-O JSON do quadro pode ter até 64 MiB. Para aulas maiores, divida o quadro em arquivos ou reduza o tamanho das mídias incorporadas. Se o arquivo ultrapassar o limite de tamanho ou de passos, o quadro atual continua aberto. O histórico de desfazer prioriza as alterações mais recentes de todas as páginas. Quando uma animação detalhada ultrapassa o limite de reprodução, o ChemBoard usa uma dissolução entre as poses.
+A caneta e o marca-texto criam anotações no passo atual durante a sessão. Use **Ctrl+Z** ou a barra de passos para apagá-las. O JSON do quadro aceita até 64 MiB. Para aulas maiores, divida o quadro ou reduza a mídia incorporada. Uma importação recusada mantém o quadro aberto. O histórico de desfazer é compartilhado entre as páginas e preserva as edições recentes.
 
 ### Monte passos pela interface
 
-Abra **Menu → Passos…** e selecione os objetos no quadro. Use **Aparecer** ou **Sumir** para adicionar um passo. Para mover uma molécula 2D inteira, um desenho a caneta, uma imagem ou um modelo 3D vivo, use **Mover seleção…** e clique no destino. Segure **Shift** para adicionar objetos à seleção. Para animar dois estados compatíveis de uma forma, fórmula, traço, imagem ou modelo 3D vivo, selecione o estado inicial, segure **Shift** e selecione o destino. Use **Mover entre passos…**. O painel associa contornos entre desenhos à mão livre e formas nativas, inclusive quando o preenchimento muda. Também associa caracteres entre textos e fórmulas. Você pode ajustar os termos correspondentes entre duas fórmulas. Para transformar uma estrutura 2D em 3D, selecione um átomo e use **Ver em 3D → Inserir modelo 3D**. Em Passos, selecione o átomo e, com Shift, clique no modelo vivo. Quando átomos e ligações correspondem, cada um se move até sua posição na projeção 3D. O modelo continua interativo ao final do passo. Para objetos sem geometria comum, o diálogo oferece uma dissolução com alinhamento. Selecione a seta e use **Transformar reação**. O painel mostra a equação detectada e a contagem de átomos. Com uma única seta, o ChemBoard pode incluir automaticamente fileiras próximas quando o desenho completo fecha o balanço. Você também pode selecionar a seta e suas estruturas ou contornar a reação com um retângulo. Para uma equação compacta ou desenhada em parte, cópias equivalentes ocupam uma única linha em **Coeficientes da reação**. Se as estruturas determinarem uma única proporção, o ChemBoard preenche os coeficientes inteiros. Confirme as quantidades para criar uma página de animação separada e editável que preserva os tamanhos relativos dos desenhos originais. Reações grandes são animadas em grupos de produtos. As setas da lista reorganizam passos adjacentes e independentes de entrada e saída. Use **Ensaiar com PgDn / PgUp** para começar do início da página. Os passos vão junto com o quadro JSON. O painel também lista passos de roteiros para ensaio.
+1. Abra **Menu → Passos…**. Selecione objetos destravados e use **Aparecer** ou **Sumir** para criar um passo na parada de câmera atual. Use **Mover seleção…** e clique no destino do centro da seleção. Uma molécula 2D, vários traços, uma imagem ou um modelo 3D vivo podem se mover como um conjunto.
+2. Para transformar dois estados, clique no objeto inicial, segure **Shift** e clique no destino. Em **Mover entre passos…**, confira o sentido, escolha o passo da transição e confirme. Um contorno fechado a caneta pode virar uma forma preenchida. Textos e fórmulas podem compartilhar caracteres e você pode ajustar os termos correspondentes entre duas fórmulas. Para testar uma imagem, duplique-a e mova ou redimensione a cópia. Para mudar a pose de um modelo, use duas cópias do mesmo modelo vivo.
+3. Para transformar uma estrutura 2D em 3D, selecione um átomo e use **Ver em 3D → Inserir modelo 3D**. Em **Passos…**, selecione o átomo original e, com **Shift**, clique no modelo. Com elementos, conectividade, tipos e ordens de ligação compatíveis, os átomos e as ligações se movem até suas posições na projeção 3D. O modelo continua interativo ao fim do passo. Se faltar geometria correspondente ou o par ultrapassar o limite de reprodução, o ChemBoard oferece uma dissolução alinhada.
+4. Para uma reação, desenhe os dois lados como moléculas editáveis, selecione a seta e use **Transformar reação**. Se a detecção não pegar todas as fileiras, selecione a seta e as estruturas, ou desenhe uma moldura em volta da equação. Um desenho expandido e balanceado pode ser animado na própria página. Quando há só uma estrutura por espécie ou faltam cópias, abre-se **Coeficientes da reação**. Cópias equivalentes ocupam a mesma linha. O ChemBoard preenche a proporção inteira quando ela é determinada pelas estruturas. Confira as quantidades e o balanço de átomos e cargas antes de criar a página editável. Ela preserva os tamanhos relativos das estruturas desenhadas. Reações grandes podem aparecer em grupos de produtos.
+5. Escolha **Ensaiar com PgDn / PgUp**. Use as setas da lista para reorganizar passos adjacentes e independentes de entrada e saída. Passos criados por roteiro aparecem para ensaio e são editados no próprio roteiro. Salve o quadro em JSON para preservar os passos.
+
+Para testar a detecção de coeficientes, desenhe um benzeno e um oxigênio à esquerda e um dióxido de carbono e uma água à direita. Mostre todos os átomos, inclusive os H do benzeno. O resultado esperado é 2 C₆H₆ + 15 O₂ → 12 CO₂ + 6 H₂O. **Criar página da reação** monta as cópias nas quantidades calculadas.
+
+### Combine ações no mesmo passo
+
+Em **Passo de destino**, escolha um passo existente para acrescentar uma ação ao mesmo clique. Selecione o objeto ou grupo no quadro e, em **Tempos da próxima ação…**, defina o atraso, a duração e a aceleração. Deixe a duração em branco para usar o tempo usual do efeito. No mesmo passo, você pode mover um gráfico, revelar uma fórmula, recolorir uma molécula ou animar o parâmetro de um gráfico. Para formas fechadas, a cor pode mudar só no preenchimento ou só na borda.
+
+Use o ícone de configuração ao lado de um passo para editar os tempos das ações já criadas. **Ensaiar com PgDn / PgUp** percorre a mesma sequência nos dois sentidos. Salve o quadro em JSON para manter os efeitos e tempos editáveis.
+
+### Exporte um vídeo
+
+Escolha **Menu → Exportar vídeo (WebM)…** e selecione a página atual ou todas as páginas. Defina a resolução (720p a 30 FPS ou 480p a 24 FPS) e a pausa entre passos. O navegador grava a apresentação automaticamente e precisa ficar com a guia visível. O vídeo é silencioso, com até três minutos, e requer um navegador com codificador VP8 via WebCodecs. Páginas com vídeos inseridos ou imagens externas bloqueadas podem precisar ser exportadas separadamente, após ajustar a mídia.
 
 ### Roteiro da página
 
-Use **Menu → Roteiro da página…** para escrever efeitos em português ou inglês. Você pode nomear um desenho no menu de contexto, posicionar objetos uns em relação aos outros, transformar formas, animar números e vinculá-los a gráficos. **Aplicar** registra uma edição que pode ser desfeita com **Ctrl+Z**, incluindo os objetos, o roteiro e o enquadramento. Durante a apresentação, a caneta e o marca-texto anotam apenas o passo atual. Use a barra de passos para limpar essas anotações durante a sessão. [Referência de comandos](scenes.md)
+Abra **Menu → Roteiro da página…** para criar objetos e ações na página atual em português ou inglês. Nomeie um desenho no menu de contexto para usá-lo no roteiro. Use **Aplicar e apresentar** para ensaiar ou **Ctrl+Z** para desfazer a aplicação. O roteiro tem `for`, `while`, variáveis numéricas e expressões, e pode animar a cor ou a opacidade do preenchimento e da borda de maneira independente. Controles deslizantes e parâmetros de gráfico podem comandar essas propriedades durante a aula. [Guia prático em português](roteiros.pt-BR.md) · [Referência de comandos](scenes.md)
 
 ### Roteiro de animação
 
-Abra **Menu → Roteiro de animação…** para criar uma aula do zero. Cada `cena` define uma página de 2400 × 1350 unidades, com origem no canto superior esquerdo. Declare o fundo, os textos, as fórmulas e o diagrama antes do primeiro `passo`. Cada passo espera **→** ou **PgDn**. Use **←** ou **PgUp** para voltar. As ações começam juntas, exceto quando uma usa `depois` para aguardar alguns milissegundos.
-
-Use `cena "Revisão" de "Abertura"` para repetir uma cena anterior ou `cena "Exercício" usando "Abertura"` para reutilizar seus objetos com novos passos. [Referência de reutilização](scenes.md#reuse-a-scene)
-
-```text
-cena "Energia do fóton" fundo #101c30
-texto titulo 140 140 88 #f5f7fc "Energia do fóton" negrito
-formula energia 140 420 110 #f5f7fc "E=h\\nu" oculto
-linha marca 140 650 950 650 8 #ff847d oculto
-
-passo "Apresentar a relação"
-  mostrar energia
-  traçar marca 950
-```
-
-Desenhe com `linha`, `seta`, `retangulo`, `circulo` ou `caminho`. Escreva textos e LaTeX entre aspas no formato JSON, duplicando cada barra invertida do LaTeX. Use `oculto` para que um objeto comece invisível. `mostrar` e `ocultar` controlam a visibilidade. `traçar` desenha progressivamente. `mover`, `girar` e `transformar` animam objetos compatíveis. Em fórmulas, use o mesmo identificador em `\\term{id}{…}` para acompanhar um termo entre expressões.
-
-Para levar um objeto à página seguinte, use o mesmo nome nas duas cenas e inclua `transicao 1600 eixo marcador` na cena de destino, antes do primeiro `passo`. Cada objeto listado deve estar visível no fim da cena anterior e na abertura da próxima. O avanço anima a passagem em 1600 ms. A tecla de retorno refaz o caminho ao contrário. Use formas compatíveis, caminhos com a mesma contagem de pontos, rótulos de texto iguais ou fórmulas LaTeX com termos associados.
-
-Acrescente `roteiro pagina` logo após `cena` para usar os efeitos do roteiro de página dentro de uma aula com transições entre cenas. [Exemplo combinado](scenes.md#combine-page-scripts-and-scene-transitions)
-
-**Abrir arquivo…** carrega um roteiro. **Compilar em novas páginas** insere uma cópia editável após a página atual. **Salvar roteiro** exporta um arquivo `.chemboard`. Consulte o [roteiro completo de Bohr–Rydberg](../examples/bohr-rydberg.chemboard) para ver várias cenas em sequência. Para animar uma forma que já está no quadro, selecione-a antes de abrir o editor.
+Abra **Menu → Roteiro de animação…** para montar uma aula com várias páginas. Uma `cena` pode reutilizar objetos e passos de uma cena anterior, ou levar um objeto de uma página à seguinte. Use `roteiro pagina` para escrever comandos de roteiro de página dentro da cena. **Abrir arquivo…** carrega o texto, **Compilar em novas páginas** o transforma em uma cópia editável e **Salvar roteiro** exporta o arquivo `.chemboard`. [Transições e reutilização em português](roteiros.pt-BR.md#aula-com-transição-entre-páginas) · [Roteiro completo de Bohr–Rydberg](../examples/bohr-rydberg.chemboard)
 
 ## Use a calculadora científica
 
 Pressione **C** para abrir a calculadora. **MODE → 1** abre COMP para cálculos comuns. **MODE → 2** abre STAT. Escolha o tipo de cálculo, confirme cada valor com **=** e pressione **AC** para chegar à tela de cálculo. Use **SHIFT → 1** para obter médias, desvios padrão, coeficientes de regressão e estimativas.
 
-**MODE → 3** abre TABLE. Digite **f(X)**, usando **ALPHA → )** para inserir X. Pressione **=** para avançar por **Início**, **Fim** e **Passo**. A tabela mostra até 30 valores. Use **AC** para voltar à função.
+**MODE → 3** abre TABLE. Digite **f(X)**, usando **ALPHA → )** para inserir X. Pressione **=** para avançar por **Início**, **Fim** e **Passo**. O início deve ser menor que o fim e o passo deve ser positivo. A tabela mostra até 30 linhas. Um traço marca um valor indefinido. Use **AC** para voltar à função.
 
-Abra **SHIFT → MODE** para configurar a calculadora. A primeira página reúne MathO, LineO, LineIO, unidades de ângulo e os formatos Fix, Sci e Norm. Pressione **▼** para configurar frações, a coluna de frequências de STAT, o separador decimal e o contraste. **SHIFT → 9** abre o menu de restauração.
+Abra **SHIFT → MODE** para configurar a calculadora. **MthIO** oferece MathO (entrada e saída naturais) e LineO (entrada natural e saída linear). **LineIO** usa entrada e saída lineares. Na mesma página, escolha Deg/Rad/Gra e Fix/Sci/Norm (1 ou 2). Pressione **▼** para escolher fração mista ou imprópria, coluna de frequência de STAT, separador decimal e contraste. **SHIFT → 9** restaura a configuração, a memória ou ambas.
+
+STAT oferece estatística de uma variável e regressões linear, quadrática, logarítmica, exponencial, potencial e inversa. Ative **FREQ** na configuração antes de inserir dados ponderados. Alternar a frequência em STAT limpa a tabela. Use **Constantes** para inserir um valor físico-químico. **Levar para o quadro** insere um valor isolado como número e uma operação como expressão e resultado.
 
 ## Uso local e licença
 
 Abra [`index.html`](../index.html) em um navegador de computador. A caneta e as aulas embutidas funcionam a partir do HTML local. A busca online de moléculas, as mídias remotas e as fontes web usam a internet. O renderizador das aulas espaciais usa WebGL quando disponível e tem uma alternativa em Canvas. O navegador salva o quadro no endereço usado para abri-lo. Exporte JSON para fazer backup ou trocar de computador.
 
-Consulte a versão do aplicativo e o contato em **Menu → Sobre o ChemBoard…**.
+O aplicativo, as aulas embutidas e **Química em movimento** cabem em um HTML. A cópia de distribuição do 0.1.0 também traz os dois JSON de IC677 para baixar sem internet. No repositório, esses materiais ficam em [examples/](../examples/). O MCP depende do conector Node e de uma origem HTTP ou HTTPS compatível. [Guia do conector](../connectors/README.md#resumo-em-português)
+
+Consulte a versão em **Menu → Sobre o ChemBoard…**. Criado por **Henrique C. S. Junior**. [Contato](mailto:henriquecsj@ufrrjj.br)
 
 [Apache 2.0](../LICENSE). O Three.js incorporado usa a licença MIT, incluída em `index.html`. [Relatar um problema](https://github.com/HenriqueCSJ/chemboard/issues/new)

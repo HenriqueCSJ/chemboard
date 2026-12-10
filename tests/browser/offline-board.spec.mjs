@@ -131,6 +131,67 @@ test('shows the app version, author, and contact in the offline About dialog', a
   await expectAbout('About ChemBoard', 'Close');
 });
 
+test('Carregar exemplo opens the offline showcase and reuses it without replacing board work', async ({ page }) => {
+  await importBoard(page);
+  const pageLabel = page.locator('#pgLabel');
+  await expect(pageLabel).toHaveText('1 / 2');
+  const before = await docState(page);
+  const openExample = async () => {
+    await page.locator('#brandBtn').click();
+    await page.getByRole('menuitem', { name: 'Carregar exemplo', exact: true }).click();
+  };
+
+  await openExample();
+  await expect(pageLabel).toHaveText('2 / 9');
+  const after = await docState(page);
+  const showcase = after.pages.slice(1, -1);
+  expect(showcase).toHaveLength(7);
+  expect(showcase[0].name).toBe('Química em movimento');
+  expect(showcase.reduce((total, scene) => total + scene.scriptCues.length, 0)).toBe(22);
+  expect(showcase[0].motionLesson.source).toContain('scene "Química em movimento"');
+  const reaction = showcase[1].objects;
+  const reactionBonds = reaction.filter(o => o.t === 'bond');
+  expect(reactionBonds).toHaveLength(7);
+  for (const bond of reactionBonds) {
+    expect(bond.c).toMatch(/^#[0-9a-f]{6}$/i);
+    expect(bond.c).toBe(reaction.find(o => o.id === bond.a).c);
+  }
+  expect([after.pages[0].objects, after.pages.at(-1).objects]).toEqual(before.pages.map(p => p.objects));
+
+  const cue = page.locator('#stepBar .sblab');
+  await expect(cue).toHaveText('0 / 1');
+  await page.keyboard.press('PageDown');
+  await expect(cue).toHaveText('1 / 1');
+  await expect(cue).toHaveAttribute('title', 'Abra a sequência seguindo o ponto');
+
+  await page.locator('#pgPrev').click();
+  await expect(pageLabel).toHaveText('1 / 9');
+  await openExample();
+  const existing = page.getByRole('dialog', { name: 'Esta aula já está no quadro', exact: true });
+  await existing.getByRole('button', { name: 'Ir para a aula', exact: true }).click();
+  await expect(pageLabel).toHaveText('2 / 9');
+  await expect(cue).toHaveText('0 / 1');
+  expect((await docState(page)).pages.map(p => p.id)).toEqual(after.pages.map(p => p.id));
+});
+
+test('Abrir um exemplo in the welcome dialog starts the offline showcase', async ({ browser }) => {
+  const context = await browser.newContext({ offline: true });
+  try {
+    await context.route(/^https?:\/\//, route => route.abort('internetdisconnected'));
+    const page = await context.newPage();
+    await page.goto(pathToFileURL(standaloneHtml).href);
+    const welcome = page.locator('.welcome-modal');
+    await welcome.getByRole('button', { name: 'Português (Brasil)', exact: true }).click();
+    await welcome.getByRole('button', { name: 'Abrir um exemplo', exact: true }).click();
+    await expect(page.locator('#stepBar .sblab')).toHaveText('0 / 1');
+    const { pages, cur } = await docState(page);
+    expect(pages[cur].name).toBe('Química em movimento');
+    expect(pages.filter(p => p.lec === 'quimica-em-movimento')).toHaveLength(7);
+  } finally {
+    await context.close();
+  }
+});
+
 test('draws a pen stroke and reverses it with real undo and redo controls', async ({ page }) => {
   await page.locator('[data-tool="pen"]').click();
   const before = await docState(page);
@@ -314,7 +375,7 @@ test('authors a show, motion and hide sequence visually and restores it from JSO
   const authored = (await docState(page)).pages[0];
   expect(authored.script).toBeUndefined();
   expect(authored.motionLesson).toBeUndefined();
-  expect(authored.objects[1].stMorph).toEqual({ from: initial[0].id });
+  expect(authored.objects[1].stMorph).toMatchObject({ from: initial[0].id, t: 0, ease: 'smooth', visualAction: expect.any(String) });
 
   await panel.getByRole('button', { name: 'Ensaiar com PgDn / PgUp' }).click();
   await expect(panel).toBeHidden();
@@ -720,7 +781,7 @@ test('morphs two independently sampled freehand loops with different directions 
   const saved = await saveBoard(page);
   expect(saved.doc.pages[0].objects[0].pts).toEqual(square.pts);
   expect(saved.doc.pages[0].objects[1].pts).toEqual(circle.pts);
-  expect(saved.doc.pages[0].objects[1].stMorph).toEqual({ from: 'square' });
+  expect(saved.doc.pages[0].objects[1].stMorph).toMatchObject({ from: 'square', t: 0, ease: 'smooth', visualAction: expect.any(String) });
 });
 
 async function createVisualMorph(page, from, to) {
@@ -810,7 +871,7 @@ test('automatically matches formula terms and accepts a morph without manual pai
   const panel = await createVisualMorph(page, [240, 263], [685, 263]);
   await expect(page.getByText('Os termos em comum são associados automaticamente', { exact: false })).toBeVisible();
   await page.getByRole('button', { name: 'Aplicar ao passo' }).click();
-  expect((await docState(page)).pages[0].objects[1].stMorph).toEqual({ from: 'left' });
+  expect((await docState(page)).pages[0].objects[1].stMorph).toMatchObject({ from: 'left', t: 0, ease: 'smooth', visualAction: expect.any(String) });
   await panel.getByRole('button', { name: 'Ensaiar com PgDn / PgUp' }).click();
   await observeGlyphsCrossing(page);
 });
@@ -2229,4 +2290,187 @@ test('edits shape fill and border in the board and animates their separate opaci
     return {fill, intermediate: border[0] > visibleBorder[0] + 15 && border[0] < background[0] - 15};
   }, {intervals: [40]}).toEqual({fill: solidFill, intermediate: true});
   await expect.poll(colors).toEqual([background, solidFill]);
+});
+
+
+test('combines delayed visual actions in one clicker step and preserves them in JSON', async ({ page }) => {
+  const originalColor = '#1555cc', destinationColor = '#d92c3f';
+  const objects = [
+    atomGlyph('left-atom', 260, 255),
+    atomGlyph('right-atom', 365, 255),
+    { id: 'link-bond', t: 'bond', k: 'cov', o: 1, a: 'left-atom', b: 'right-atom' },
+    { ...motionText('equation', 215, 'x+1', true), y: 440 },
+    { id: 'plot', t: 'chart', x: 590, y: 235, w: 265, h: 175, fs: 18, title: 'Test plot',
+      xl: 'x', yl: 'y', series: [{ name: 'Data', c: originalColor, pts: [[0, 0], [1, 2]], line: true }] }
+  ];
+  await importBoard(page, manualFixture(objects));
+  await expect.poll(async () => (await docState(page)).pages[0].objects.length).toBe(objects.length);
+  const panel = await openVisualSteps(page);
+  const setTiming = async (duration, delay, ease) => {
+    await panel.getByRole('button', { name: 'Tempos da próxima ação…', exact: true }).click();
+    const dialog = page.getByRole('dialog', { name: 'Tempos da próxima ação', exact: true });
+    await dialog.getByLabel('Duração (s)', { exact: true }).fill(String(duration));
+    await dialog.getByLabel('Atraso (s)', { exact: true }).fill(String(delay));
+    await dialog.getByRole('combobox', { name: /^Aceleração/ }).selectOption(ease);
+    await dialog.getByRole('button', { name: 'Aplicar', exact: true }).click();
+  };
+
+  await page.mouse.click(248, 463);
+  await setTiming(0.45, 0.15, 'in');
+  await panel.getByRole('button', { name: 'Aparecer', exact: true }).click();
+  await panel.getByRole('combobox', { name: /^Passo de destino/ }).selectOption('1');
+
+  await page.mouse.click(260, 255);
+  await setTiming(0.9, 0.35, 'linear');
+  await moveSelectionTo(page, panel, 570, 535);
+
+  await page.mouse.click(675, 255);
+  await setTiming(0.45, 0.75, 'out');
+  await panel.getByRole('button', { name: 'Mudar cor…', exact: true }).click();
+  const paint = page.getByRole('dialog', { name: 'Mudar cor', exact: true });
+  await paint.getByLabel('Nova cor', { exact: true }).fill(destinationColor);
+  await paint.getByRole('button', { name: 'Aplicar', exact: true }).click();
+
+  await expect(panel.getByRole('listitem')).toHaveCount(1);
+  await panel.getByRole('button', { name: 'Editar tempos do passo 1', exact: true }).click();
+  const timing = page.getByRole('dialog', { name: 'Tempos do passo', exact: true });
+  const chartTiming = timing.getByRole('group', { name: /· Cor · Test plot$/ });
+  await chartTiming.getByLabel('Duração (s)', { exact: true }).fill('0.5');
+  await timing.getByRole('button', { name: 'Aplicar', exact: true }).click();
+
+  const authored = (await docState(page)).pages[0];
+  const [left, right, bond, equation, plot] = authored.objects;
+  const [move] = left.fxDo, [color] = plot.fxDo;
+  expect(equation.stIn).toEqual([0, 1]);
+  expect(equation.fxIn).toMatchObject({ k: 'fade', t: 0.15, d: 0.45, ease: 'in' });
+  expect(move).toMatchObject({ k: 'mv', boardMove: true, at: [0, 1], t: 0.35, d: 0.9, ease: 'linear' });
+  expect(right.fxDo).toEqual([move]);
+  expect(bond).toEqual(objects[2]);
+  expect(color).toMatchObject({ k: 'col', c: destinationColor, at: [0, 1], t: 0.75, d: 0.5, ease: 'out' });
+  const actionIds = [equation.fxIn.visualAction, move.visualAction, color.visualAction];
+  expect(actionIds.every(Boolean)).toBe(true);
+  expect(new Set(actionIds).size).toBe(3);
+
+  // Freeze the app clock so sampled frames measure authored timing rather than host speed.
+  const pauseTime = on => page.evaluate(value => window.lousaAnim.animSetPaused(value), on);
+  const sampleAt = milliseconds => page.evaluate(elapsed => {
+    const app = window.lousaAnim;
+    app.ACLK.t = app.STEP.t0 + elapsed;
+    const objects = app.animDisplay().list;
+    const get = id => objects.find(o => o.id === id);
+    const ctx = document.createElement('canvas').getContext('2d');
+    ctx.fillStyle = get('plot').series[0].c;
+    return {
+      formulaVisible: Boolean(get('equation')),
+      leftX: get('left-atom').x,
+      spacing: get('right-atom').x - get('left-atom').x,
+      color: ctx.fillStyle
+    };
+  }, milliseconds);
+  const step = page.locator('#stepBar .sblab');
+  const rehearse = async panel => {
+    await panel.getByRole('button', { name: 'Ensaiar com PgDn / PgUp' }).click();
+    await expect(step).toHaveText('0 / 1');
+    await pauseTime(true);
+    await page.keyboard.press('PageDown');
+    await expect(step).toHaveText('1 / 1');
+  };
+
+  await rehearse(panel);
+  expect(await sampleAt(100)).toEqual({ formulaVisible: false, leftX: left.x, spacing: 105, color: originalColor });
+  const halfway = await sampleAt(800);
+  expect(halfway.formulaVisible).toBe(true);
+  expect(halfway.leftX).toBeCloseTo(left.x + move.dx / 2, 3);
+  expect(halfway.spacing).toBeCloseTo(105, 3);
+  expect(halfway.color).not.toBe(originalColor);
+  expect(halfway.color).not.toBe(destinationColor);
+  const finished = await sampleAt(1500);
+  expect(finished.leftX).toBeCloseTo(left.x + move.dx, 3);
+  expect(finished.color).toBe(destinationColor);
+
+  await page.keyboard.press('PageUp');
+  await expect(step).toHaveText('0 / 1');
+  const rewinding = await sampleAt(350);
+  expect(rewinding.leftX).toBeGreaterThan(left.x);
+  expect(rewinding.leftX).toBeLessThan(finished.leftX);
+  expect(rewinding.color).not.toBe(destinationColor);
+  expect(await sampleAt(1500)).toEqual({ formulaVisible: false, leftX: left.x, spacing: 105, color: originalColor });
+  await pauseTime(false);
+  await page.keyboard.press('Escape');
+
+  const saved = await saveBoard(page);
+  expect(saved.doc.pages[0].objects).toEqual(authored.objects);
+  await importBoard(page, saved);
+  await page.getByRole('button', { name: 'Substituir o quadro atual', exact: true }).click();
+  const reopened = await openVisualSteps(page);
+  await expect(reopened.getByRole('listitem')).toHaveCount(1);
+  await rehearse(reopened);
+  expect(await sampleAt(1500)).toEqual(finished);
+  await pauseTime(false);
+});
+
+
+test('exports a playable offline WebM using the authored cue and preserves the board', async ({ page }) => {
+  const fixture = manualFixture([{
+    id:'video-shape', t:'shape', s:'rect', x1:100, y1:160, x2:200, y2:260, c:'#e42322', w:4, fill:'solid',
+    fxDo:[{at:[0,1], k:'mv', boardMove:true, dx:350, dy:0, visualAction:'video-move', t:0, d:0.3, ease:'linear'}]
+  }]);
+  fixture.doc.pages[0].stops = [[0,0,854,480]];
+  await importBoard(page,fixture);
+  await expect.poll(async () => (await docState(page)).pages[0].objects.length).toBe(1);
+  await page.locator('#stepBar .sbstart').click();
+  const board = await docState(page);
+  await page.locator('#brandBtn').click();
+  await page.getByRole('menuitem',{name:'Exportar vídeo (WebM)…',exact:true}).click();
+  const dialog = page.getByRole('dialog',{name:'Exportar vídeo (WebM)',exact:true});
+  await dialog.getByRole('combobox',{name:'Resolução',exact:true}).selectOption('480');
+  await dialog.getByRole('combobox',{name:'Pausa por passo',exact:true}).selectOption('500');
+  const downloading = page.waitForEvent('download');
+  await dialog.getByRole('button',{name:'Exportar vídeo',exact:true}).click();
+  const download = await downloading;
+  expect(download.suggestedFilename()).toMatch(/\.webm$/i);
+  expect(await download.failure()).toBeNull();
+  const encoded = (await readFile(await download.path())).toString('base64');
+  const result = await page.evaluate(async encoded => {
+    const bytes = Uint8Array.from(atob(encoded), ch => ch.charCodeAt(0));
+    const url = URL.createObjectURL(new Blob([bytes],{type:'video/webm'}));
+    const video = document.createElement('video');
+    video.muted = true;
+    const wait = name => new Promise((resolve,reject) => {
+      video.addEventListener(name,resolve,{once:true});
+      video.addEventListener('error',() => reject(new Error(video.error?.message || 'Video decode error')),{once:true});
+    });
+    try {
+      const loaded = wait('loadeddata');
+      video.src = url;
+      await loaded;
+      const canvas = document.createElement('canvas');
+      canvas.width = video.videoWidth;
+      canvas.height = video.videoHeight;
+      const context = canvas.getContext('2d');
+      const colors = () => {
+        context.drawImage(video,0,0);
+        return [150,500].map(x => {
+          const [r,g,b] = context.getImageData(x,210,1,1).data;
+          return r > 150 && g < 90 && b < 90;
+        });
+      };
+      const frameAt = async time => {
+        const sought = wait('seeked');
+        video.currentTime = time;
+        await sought;
+        return colors();
+      };
+      const first = await frameAt(0.16), later = await frameAt(1.1);
+      return {width:canvas.width,height:canvas.height,first,later};
+    } finally {
+      video.removeAttribute('src');
+      video.load();
+      URL.revokeObjectURL(url);
+    }
+  }, encoded);
+  expect(result).toEqual({width:854,height:480,first:[true,false],later:[false,true]});
+  await expect(dialog).toBeHidden();
+  expect(await docState(page)).toEqual(board);
+  await expect(page.locator('#stepBar .sblab')).toHaveText('0 / 1');
 });

@@ -8,10 +8,15 @@
   <a href="https://henriquecsj.github.io/chemboard/"><strong>Open ChemBoard ↗</strong></a> ·
   <a href="#teaching-examples">Sample lectures</a> ·
   <a href="#ic677-lectures">IC677</a> ·
+  <a href="docs/scenes.md">Script reference</a> ·
   <a href="docs/README.pt-BR.md">Português</a>
 </p>
 
 ChemBoard is a browser whiteboard for chemistry instructors. Draw Lewis structures as you explain them, open 3D models to discuss geometry, and guide the class through saved panels. No account or installation is required.
+
+This guide covers **ChemBoard 0.1.0**. Check **Menu → About ChemBoard…** for the installed version. The hosted site follows `main`, so a local checkout may have more recent tools.
+
+[Run offline](#run-locally) · [Build visual steps](#build-steps-without-a-script) · [Write scripts](#write-a-page-script) · [Calculator](#use-the-scientific-calculator) · [MCP and AI](connectors/README.md)
 
 ## Show how bonds form
 
@@ -43,10 +48,13 @@ Drag a lone pair with **Select** to move it around its atom. With the **Lewis pe
 
 - Press **Z** and drag on the board. The zigzag preview shows the carbon count before you release. Hold **Shift** to snap the direction in 15° steps. Drag from a carbon with an available valence to extend the structure, or choose **Insert by count…** for a chain of 2–80 carbons. New chains use skeletal notation by default.
 - Click **Complete H** to add the missing hydrogens to the selection while preserving bond orders. The new chain is selected after drawing. Double-click an atom or bond with **Select** to select an existing molecule.
-- Use **Remove H** to remove explicit hydrogens attached to selected atoms or the endpoints of selected bonds. The remaining bonds keep their order. A single **Undo** reverses the edit.
+- Use **Remove H** to remove explicit hydrogens attached to selected atoms or the endpoints of selected bonds. Locked H and the remaining bond orders are preserved. A single **Undo** reverses the edit.
+
+Press **R** for rings. Click a bond to fuse a ring or an atom to make a spiro ring. With the rings tool, click an explicit H to replace it with the chosen ring. Click the center of a benzene ring to cycle its two alternating-bond drawings and the aromatic circle. Use the **Skeletal** style to hide carbon labels and attached H, and **Optimize (Q)** to space bonds and electrons in a Lewis drawing.
 
 ## Draw and rotate on the board
 
+- **Outline and fill.** Select a closed shape and open **Fill and border…**. Edit the two colors and opacities independently. The same channels can change over time in a morph or script. [Style animation reference](docs/scenes.md#animate-fill-and-border)
 - **Quick align.** Select two or more objects with Shift-click or drag a selection box. Open **Align** in the selection toolbar to match an edge or center. With three or more objects, you can make the horizontal or vertical gaps equal. Selected atoms and bonds move with their whole molecule.
 - **Align and space.** With **Select and move**, drag a shape, molecule, drawing, image, or selection toward other objects. Pink guides mark matching edges, centers, or text baselines. Teal measurements mark equal gaps when centering an object between two neighbors or extending a row or column. Double-click an atom or bond to select its whole molecule. Press **N** to toggle the magnet or hold **Alt** during a drag to place freely.
 - **Rotate.** Select one atom to rotate its whole molecule. You can also rotate drawings, text, images and videos, individually or as a selection. Use **−90°**, **+90°**, or **Rotate…** for an exact angle. Drag the round handle for 1° steps and hold **Shift** to snap to 15°. Press **Esc** to cancel the drag.
@@ -89,16 +97,25 @@ Press **T** and click where the text should go. The editor previews multiline te
 
 Use **Apply** or **Ctrl/⌘ + Enter** to keep your edit. Clicking the board also applies it. Press **Esc** or choose **Cancel** to discard the edit.
 
+## Add media, tables, charts and models
+
+- **Insert → Image, video or file… (I).** Drop an image, GIF, browser-supported video (such as MP4 or WebM), MDL V2000 MOL/SDF structure, or board JSON on the board. You can also paste text, images and links. Double-click an image to crop it. Its context menu offers rotation, flip, opacity, background removal and locking. A supported local video plays on the board. Remote media needs a connection.
+- **Insert → Table / Chart… / Equation.** Double-click cells or a chart to edit their contents. Tables support rows, columns, headers and highlighting. Plot data series or functions and set axis limits and the legend. A parameter such as `T = 300 [100; 2000] K` gives the chart a slider that can be dragged or played.
+- **Insert → Other models…** houses the solid, liquid and gas particle models, a configurable electron cloud and interacting orbitals (LCAO). The latter illustrates bonding and antibonding combinations and how separation affects overlap. [Intermolecular interaction tool](#explore-intermolecular-interactions)
+
 ## Connect an AI assistant
 
-Press **J** to open the assistant. The local companion works with ChatGPT through Secure MCP Tunnel and with local MCP clients such as Claude Desktop, Claude Code and Codex. To draw from inside the board, configure an OpenAI, Anthropic, or compatible API such as Gemini or Ollama. [Connector setup](connectors/README.md)
+Press **J** to open the assistant. The local companion works with ChatGPT through Secure MCP Tunnel and with local MCP clients such as Claude Desktop, Claude Code and Codex. To draw from inside the board, configure an OpenAI, Anthropic, or compatible API such as Gemini or Ollama. [Connector setup and tool catalog](connectors/README.md)
 
 ## Teaching examples
+
+Choose **Menu → Load example**, or **Open an example** on the welcome screen, to start **Química em movimento**. It adds seven editable scenes and leaves existing pages in place. Press **PgDn** to advance and **PgUp** to go back. The previous one-page sample is available through **Menu → Ready-made lectures… → Open tool gallery**.
 
 Open **Menu → Ready-made lectures** (**Aulas prontas**) and insert a lecture after the current page. Expand **Related activities** within a lecture to insert a shorter activity or a set of exercises. All teaching material is editable and in Portuguese.
 
 | Lecture | A place to start | Editable board |
 | --- | --- | --- |
+| **Química em movimento** · 7 scenes, 22 cues | Follow atom mapping, a molecular symmetry rotation, the London model, an Arrhenius graph, and a crystal lattice. Open it from **Load example** or **Ready-made lectures**. The files let you import the board or edit its script separately. | [Board JSON](examples/quimica-em-movimento.json) · [Editable script](examples/quimica-em-movimento.chemboard) |
 | **Animations: examples** · 8 pages | Open the reaction page, double-click the methane combustion panel with the Hand tool, then press **→** to begin. Advance through the reactants and products. Later pages build MO diagrams and animate orbital overlap and curved-arrow mechanisms. | [Download JSON](https://henriquecsj.github.io/chemboard/examples/animation-examples.json) · [Reaction page overview](docs/images/reaction-lesson.png) |
 | **Intermolecular interactions** · 9 pages | Start with the moving solid, liquid, and gas models. Advance to compare ion–dipole, dipole–dipole, induced-dipole, London dispersion, and hydrogen-bonding examples. | [Download JSON](https://henriquecsj.github.io/chemboard/examples/intermolecular-interactions.json) |
 | **O risco a lápis · Bohr–Rydberg** · 7 scenes | Ask why 550 nm sits between two Balmer lines. The spectrum, pencil mark, and energy caliper carry across scenes. The related activity adds a draggable Balmer graph and worked problems on photon energy and copper deposition. | [Scene source](examples/bohr-rydberg.chemboard) · **Ready-made lectures** |
@@ -134,21 +151,37 @@ Open a board JSON in **Menu → Open board…**. To read or edit a standalone `.
 | Present | Use **→ / ←** to navigate saved views and reveals. Use the step toolbar to restart, pause, or change speed. Press **Esc** to return to the full board. |
 | Direct attention | Press **F** for full screen, **U** to hide the controls, **X** for the laser pointer, or **O** for the spotlight. |
 | Protect a finished drawing | Right-click an object and choose **Lock**, or use the lock icon on a selection. Right-click a locked object and choose **Unlock** when you need to edit it. |
-| Share the lesson | **Save board (.json)** keeps the pages, cues, and animations in one file. **Include editable scripts** also saves the source text. **Export image (PNG)** captures the current page. |
+| Share the lesson | **Save board (.json)** keeps the pages, cues, animations and embedded local media in one file. **Include editable scripts** also saves the source text. **Export image (PNG)** captures the page or selection as a still image. |
 
-To animate a formula or a shape in a teaching step, select its initial and final poses in that order. Right-click either object and choose **Move between steps…**. For formulas, click the starting term and its corresponding term in the two previews. Press **→** or **Page Down** to advance to the chosen step while presenting.
-
-Board JSON files can be up to 64 MiB. For larger lessons, split the board into files or reduce the size of embedded media. Opening a board that exceeds the file or timeline limit keeps your current board open. Undo keeps recent edits within a shared limit across pages. When a detailed animation exceeds the playback budget, ChemBoard fades between the poses.
+Board JSON files can be up to 64 MiB. For larger lessons, split the board into files or reduce embedded media. A rejected import keeps the current board open. Undo keeps recent edits within a shared limit across pages.
 
 While presenting, use Pen or Highlighter to annotate the current cue. The marks stay with that cue for the session. The step toolbar clears them, and **Ctrl+Z** undoes the last annotation on the current cue.
 
 ### Build steps without a script
 
-Open **Menu → Steps…** and select objects on the board. Choose **Show** or **Hide** to add a step. Use **Move selection…** and click the destination to move an entire 2D molecule, a group of pen strokes, an image, or a live 3D model. Hold **Shift** to add to the selection. To animate between compatible poses of a shape, formula, pen stroke, image, or live 3D model, select the initial pose, hold **Shift** and select the target, then choose **Move between steps…**. The panel matches contours between pen drawings and native shapes, including a change of fill. It also matches characters across text and formulas. You can override term matches in a formula pair. For a 2D-to-3D morph, select an atom, open **View in 3D**, and choose **Insert live 3D model**. In Steps, select the 2D atom and Shift-click the live model. When the atoms and bonds match, they move individually into their projected 3D positions. The model remains interactive after the step. The dialog offers an aligned dissolve for a pair with no shared geometry. Select a reaction arrow and choose **Transform reaction**. The panel shows the detected equation and atom counts. Nearby rows can be included automatically when a single arrow is present and the full drawing balances. You can also select the arrow and its structures or enclose them in a frame. For a compact or partially drawn equation, equivalent copies share one row in **Reaction coefficients**. ChemBoard fills in a unique whole-number ratio when the structures determine one. Confirm the counts to create a separate editable animation page that preserves the relative sizes of the original drawings. Large reactions advance in waves of product molecules. Use the arrows in the list to reorder adjacent, independent show and hide steps. Choose **Rehearse with PgDn / PgUp** to start at the beginning of the page. The steps are saved with the board JSON. The panel lists existing scripted steps for rehearsal.
+1. Open **Menu → Steps…**. Select unlocked objects and choose **Show** or **Hide** to add a cue at the current camera stop. With **Move selection…**, click where the center of the selection should end. A connected molecule, multiple pen strokes, an image or a live model can move as a unit.
+2. To morph two poses, select the starting object and Shift-click the destination. In **Move between steps…**, check the direction, choose the transition step and confirm. A closed pen outline can become a filled native shape. Plain text and formulas can carry shared glyphs. For a pair of formulas, you can adjust the term matches. To test an image, duplicate it and move or resize its copy. To test two poses of a model, use two copies of the same live model.
+3. For a Lewis-to-3D morph, select an atom and use **View in 3D → Insert live 3D model**. Select the original 2D atom, Shift-click the live model and choose **Move between steps…**. Matching elements, connectivity and bond types and orders let atoms and bonds move into their projected positions. The model stays rotatable after the cue. For a pair with no compatible geometry, or a detailed pair that exceeds the playback budget, ChemBoard offers an aligned dissolve.
+4. For a reaction, draw the reactants and products as editable molecules, select the arrow and choose **Transform reaction**. If automatic detection misses off-axis rows, select the structures with the arrow or draw a frame around the equation. A balanced expanded drawing can animate on the current page. A compact or incomplete drawing opens **Reaction coefficients**, where equivalent species share a row. A unique whole-number ratio is filled in automatically when the structures determine one. Check the coefficients and atom and charge counts, then create the separate editable reaction page. It keeps the relative sizes of the original species. Large reactions can play in waves of product molecules.
+5. Choose **Rehearse with PgDn / PgUp**. The list can reorder adjacent, independent show and hide steps. Scripted cues appear in the list for rehearsal and are edited in the script editor. Save the board as JSON to keep the authored steps.
+
+To try coefficient detection, draw one molecule each of benzene and oxygen on the left and carbon dioxide and water on the right. Show all atoms, including the H on benzene. The dialog should fill 2 C₆H₆ + 15 O₂ → 12 CO₂ + 6 H₂O. **Create reaction page** lays out the required copies.
+
+### Combine actions in one step
+
+Choose an existing step under **Destination step** to add another action to the same click. Select the object or group on the board, then choose **Next action timing…** to set a delay, duration and easing. Leave duration empty for the effect’s usual timing. You can move a chart, reveal a formula, recolor a molecule or animate an existing chart parameter, all from one step. For closed shapes, you can recolor the fill or border separately.
+
+The settings icon beside a step edits the timing for that step’s authored actions. **Rehearse with PgDn / PgUp** plays the same cue forward and backward. Save the board as JSON to keep the effects and timing editable.
+
+### Export a video
+
+Choose **Menu → Export video (WebM)…** for the current page or the whole board. Choose 720p at 30 FPS or 480p at 24 FPS and set how long each step stays on screen. The browser records the existing presentation automatically. Keep its tab visible. The file is silent. Export supports up to three minutes and requires a browser with a WebCodecs VP8 encoder. Boards with inserted video or blocked cross-origin media may require exporting another page or using local images.
 
 ### Write a page script
 
 Open **Menu → Page script…** to author a single page in English or Portuguese. Name an existing drawing from its context menu to animate it in the script. You can place objects relative to one another, trace or morph shapes and equations, count numbers, and bind displayed values to live chart sliders. **Apply** edits the page and **Undo** restores its script, objects, and frame. [Page script reference](docs/scenes.md)
+
+The language supports `for` and `while`, nested repetition, numeric variables, and expressions in names, labels and coordinates. A step can animate fill, border and their opacities independently. A live slider or chart parameter can also drive those properties continuously. The compiler bounds generated work and reports the line if a loop or object expansion is too large. [Loops](docs/scenes.md#repeat-instructions) · [Fill and border](docs/scenes.md#animate-fill-and-border) · [Portuguese guide](docs/roteiros.pt-BR.md)
 
 ### Write a scene
 
@@ -179,13 +212,15 @@ Add `roteiro pagina` immediately after a `cena` line to use English or Portugues
 
 Press **C** to open the calculator. **MODE → 1** is COMP for ordinary calculations. **MODE → 2** opens STAT. Choose a calculation type, enter the values with **=**, and press **AC** to reach the calculation screen. Use **SHIFT → 1** for statistics commands such as mean, standard deviation, regression coefficients, and estimates.
 
-**MODE → 3** opens TABLE. Enter **f(X)**, using **ALPHA → )** for X. Press **=** to advance through **Start**, **End**, and **Step**. The table shows up to 30 values. Use **AC** to return to the function.
+**MODE → 3** opens TABLE. Enter **f(X)**, using **ALPHA → )** for X. Press **=** to advance through **Start**, **End**, and **Step**. Use **Start < End** and a positive **Step**. The table shows up to 30 rows. An undefined value is shown as a dash. Use **AC** to return to the function.
 
-Open **SHIFT → MODE** for SETUP. The first page covers MathO, LineO, and LineIO, angle units, and Fix, Sci, and Norm. Press **▼** for fraction style, the STAT frequency column, decimal mark, and contrast. **SHIFT → 9** opens the reset menu.
+Open **SHIFT → MODE** for SETUP. **MthIO** offers MathO (natural input and output) and LineO (natural input, linear output). **LineIO** uses linear input and output. The same page sets Deg/Rad/Gra and Fix/Sci/Norm (1 or 2). Press **▼** for mixed/improper fractions, STAT frequency, decimal mark, and contrast. **SHIFT → 9** resets setup, memory, or both.
+
+STAT supports one-variable summaries and linear, quadratic, logarithmic, exponential, power and inverse fits. Enable the **FREQ** column in SETUP before entering weighted data. Toggling it in STAT clears the data grid. **Constants** inserts a physical or chemical constant. **Send to board** places a literal or a constant as a single number and a calculation as an expression and its result.
 
 ## Run locally
 
-Open [`index.html`](index.html) from a downloaded copy of the repository, or serve the checkout over HTTP:
+Open the current checkout's [`index.html`](index.html) directly to use the whiteboard offline. A portable distribution can include the app, built-in lectures and a bundled showcase in a single HTML file. Open the HTML itself in a browser, and use separate board JSON files to share your work. To preview the app over loopback HTTP, run:
 
 ```sh
 git clone https://github.com/HenriqueCSJ/chemboard.git
@@ -197,6 +232,8 @@ Then visit [localhost:8000](http://127.0.0.1:8000/). ChemBoard is a static HTML,
 
 The current board autosaves in the browser under the address where it was opened. Use JSON to make a backup, move between computers, or switch between the hosted and local versions.
 
+The current app HTML includes the application, built-in lectures and **Química em movimento**. The separately packaged 0.1.0 distribution also embeds two IC677 JSON downloads. From a source checkout, those example files are in [examples/](examples/). For MCP, run the companion and open the board at its matching loopback origin, or pair the published site if the browser permits it. [Pair the board](connectors/README.md#pair-the-board)
+
 ## Report a problem or contribute
 
 Include the ChemBoard version from **Menu → About ChemBoard…**, your browser and its version, the board or lecture page, and the action that led to the problem. A shareable JSON board or a short screen recording can make an intermittent issue reproducible. [Open an issue](https://github.com/HenriqueCSJ/chemboard/issues/new)
@@ -205,10 +242,10 @@ The app entry point is [`index.html`](index.html). The [example boards](examples
 
 The app version lives in [`package.json`](package.json). Use `npm version <version> --no-git-tag-version` to update the package and lockfile, then run `npm run build` to embed the version in the offline HTML. Tag the checked commit with the matching `v<version>`.
 
-The board JSON codec lives in [`src/board-file.mjs`](src/board-file.mjs), and the reaction coefficient solver lives in [`src/reaction-balance.mjs`](src/reaction-balance.mjs). The calculator tools are bundled from [`src/calculator-tools.mjs`](src/calculator-tools.mjs). Run `npm ci` and `npm run build` to refresh the embedded modules in `index.html`. Run `npm run check:offline` to check that the committed HTML matches the source. `npm test` checks JSON, coefficient balancing, calculator behavior, and the intermolecular model. `npm run test:browser` opens the HTML directly with networking disabled and uses Edge on Windows or Playwright Chromium elsewhere. For Chromium, run `npx playwright install chromium` once.
+The board JSON codec lives in [`src/board-file.mjs`](src/board-file.mjs), and the reaction coefficient solver lives in [`src/reaction-balance.mjs`](src/reaction-balance.mjs). The calculator tools are bundled from [`src/calculator-tools.mjs`](src/calculator-tools.mjs). Run `npm ci` and `npm run build` to refresh the embedded modules and example source in `index.html`. Run `npm run check:offline` to check that the committed HTML matches the source. `npm test` checks JSON, coefficient balancing, calculator behavior, and the intermolecular model. `npm run test:browser` opens the HTML directly with networking disabled and uses Edge on Windows or Playwright Chromium elsewhere. For Chromium, run `npx playwright install chromium` once.
 
 The Pages check runs after each push to `main` and daily. It compares the public homepage, lesson downloads and media with the current branch, allowing time for deployment to propagate. [Pages verification runs](https://github.com/HenriqueCSJ/chemboard/actions/workflows/verify-pages.yml)
 
 ## License
 
-[Apache 2.0](LICENSE). The [bundled Three.js](https://github.com/mrdoob/three.js) is MIT-licensed, with its notice included in `index.html`.
+Created by **Henrique C. S. Junior**. [Contact](mailto:henriquecsj@ufrrjj.br) · [Apache 2.0](LICENSE). The [bundled Three.js](https://github.com/mrdoob/three.js) is MIT-licensed, with its notice included in `index.html`.
