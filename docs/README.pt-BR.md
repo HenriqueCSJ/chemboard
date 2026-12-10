@@ -136,7 +136,7 @@ Abra um quadro JSON em **Menu → Abrir quadro…**. Para ler ou editar um arqui
 
 - Use **+** ao lado do contador para criar páginas. Enquadre um painel, clique com o botão direito em uma área vazia e escolha **Guardar esta vista como parada**.
 - Use **→ / ←** para percorrer as paradas e os passos. A barra de apresentação permite recomeçar, pausar e alterar a velocidade. Pressione **Esc** para voltar ao quadro completo.
-- Pressione **F** para tela cheia ou **U** para ocultar a interface. Use **X** para o laser ou **O** para o holofote.
+- Pressione **F** para tela cheia ou **U** para ocultar a interface. Use **X** para o laser ou **O** para o holofote. Repita o atalho ou clique de novo no botão ativo para voltar à ferramenta anterior.
 - Clique com o botão direito e escolha **Travar** para proteger um objeto. Use **Destravar** quando quiser editá-lo de novo.
 - Use **Salvar quadro (.json)** para guardar as páginas, os passos, as animações e as mídias locais incorporadas. Marque **Incluir roteiros editáveis** para levar também o texto dos roteiros. **Exportar imagem (PNG)** captura a página atual ou os objetos selecionados.
 

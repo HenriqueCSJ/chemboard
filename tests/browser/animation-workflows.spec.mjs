@@ -116,6 +116,11 @@ test('inserted water retains visible lone pairs and orbits inside its frame', as
   await pairs.click();
   await expect(pairs).toHaveAttribute('aria-pressed','false');
   await expect.poll(() => violetPixels(page,before)).toBeLessThan(visiblePixels-100);
+  await pairs.click();
+  await expect(pairs).toHaveAttribute('aria-pressed','true');
+  expect((await liveModel(page)).lonePairMode).toBe('central');
+  await page.locator('#b-undo').click();
+  await expect(pairs).toHaveAttribute('aria-pressed','false');
   await page.locator('#b-undo').click();
   await expect(pairs).toHaveAttribute('aria-pressed','true');
 
@@ -133,6 +138,105 @@ test('inserted water retains visible lone pairs and orbits inside its frame', as
   await page.keyboard.press('Escape');
   await expect(orbit).toHaveAttribute('aria-pressed','false');
   expect(await selection(page)).toEqual([before.id]);
+});
+
+test('the same 3D viewer controls turn overlays and the panel on and off', async ({page}) => {
+  await page.addInitScript(() => {
+    const getContext = HTMLCanvasElement.prototype.getContext;
+    HTMLCanvasElement.prototype.getContext = function(type,...args) {
+      return type.startsWith('webgl') ? null : getContext.call(this,type,...args);
+    };
+    const fillText = CanvasRenderingContext2D.prototype.fillText;
+    CanvasRenderingContext2D.prototype.fillText = function(text,...args) {
+      if (this.canvas.id === 'v3Canvas' && /°$/.test(text)) window.drawnViewerAngles++;
+      return fillText.call(this,text,...args);
+    };
+    window.drawnViewerAngles = 0;
+  });
+  await page.reload();
+  await page.waitForFunction(() => !!window.lousaAnim?.S.doc);
+  await openFixture(page,water());
+  await page.mouse.click(285,290);
+  const launcher = page.locator('#rb-cube');
+  const viewer = page.locator('#v3Panel');
+  await launcher.click();
+  await expect(launcher).toHaveAttribute('aria-expanded','true');
+  await expect(viewer).toBeVisible();
+  await expect.poll(() => page.evaluate(() => window.drawnViewerAngles)).toBeGreaterThan(0);
+  for (const [label,initial] of [['Ângulos',true],['Rótulos',false],['Medir',false],['Girar',true],['Ampliar',false],['Todos os pares',false],['Pares isolados',true]]) {
+    const control = viewer.getByRole('button',{name:label,exact:true});
+    await expect(control).toHaveAttribute('aria-pressed',String(initial));
+    await control.click();
+    await expect(control).toHaveAttribute('aria-pressed',String(!initial));
+    if (label === 'Ângulos'){
+      const drawn = await page.evaluate(() => new Promise(resolve => {
+        window.drawnViewerAngles = 0;
+        requestAnimationFrame(() => requestAnimationFrame(() => resolve(window.drawnViewerAngles)));
+      }));
+      expect(drawn).toBe(0);
+    }
+    if (label === 'Pares isolados') await expect(viewer.getByRole('button',{name:'Todos os pares',exact:true})).toBeDisabled();
+    await control.click();
+    await expect(control).toHaveAttribute('aria-pressed',String(initial));
+  }
+  await launcher.click();
+  await expect(launcher).toHaveAttribute('aria-expanded','false');
+  await expect(viewer).toBeHidden();
+});
+
+test('atomic-orbital overlays can be hidden and restored with the same toolbar buttons', async ({page}) => {
+  await page.setViewportSize({width:1800,height:850});
+  await openFixture(page,water());
+  await page.mouse.click(285,290);
+  const attachedOrbitals = async () => (await currentPage(page)).objects.filter(o => o.t === 'orb');
+  const more = page.locator('#optbar').getByRole('button',{name:'Mais opções da ferramenta'});
+  await more.click();
+  const pOrbital = page.getByRole('button',{name:'p ⟂',exact:true});
+  const hybrids = page.getByRole('button',{name:'Híbridos',exact:true});
+  await expect(pOrbital).toHaveAttribute('aria-pressed','false');
+  await pOrbital.click();
+  await expect(pOrbital).toHaveAttribute('aria-pressed','true');
+  const [perp] = await attachedOrbitals();
+  expect(perp).toMatchObject({at:'oxygen',atomOrbRole:'perp'});
+  await hybrids.click();
+  await expect(hybrids).toHaveAttribute('aria-pressed','true');
+  const combined = await attachedOrbitals();
+  expect(combined.filter(o => o.atomOrbRole === 'hybrid')).toHaveLength(4);
+  await hybrids.click();
+  await expect(hybrids).toHaveAttribute('aria-pressed','false');
+  expect((await attachedOrbitals()).filter(o => !o.atomOrbHidden)).toEqual([perp]);
+  await pOrbital.click();
+  await expect(pOrbital).toHaveAttribute('aria-pressed','false');
+  expect((await attachedOrbitals()).every(o => o.atomOrbHidden)).toBe(true);
+  await hybrids.click();
+  await pOrbital.click();
+  expect(await attachedOrbitals()).toEqual(combined);
+});
+
+test('partial-charge and orbital checks stay open so a second click reverses them', async ({page}) => {
+  await openFixture(page,water());
+  await page.mouse.click(285,290,{button:'right'});
+  const menu = page.getByRole('menu');
+  const positive = menu.getByRole('menuitemcheckbox',{name:'Carga parcial δ+',exact:true});
+  const negative = menu.getByRole('menuitemcheckbox',{name:'Carga parcial δ−',exact:true});
+  const oxygen = async () => (await currentPage(page)).objects.find(o => o.id === 'oxygen');
+  await positive.click();
+  await expect(positive).toHaveAttribute('aria-checked','true');
+  expect((await oxygen()).pc).toBe('+');
+  await negative.click();
+  await expect(positive).toHaveAttribute('aria-checked','false');
+  await expect(negative).toHaveAttribute('aria-checked','true');
+  expect((await oxygen()).pc).toBe('-');
+  await negative.click();
+  await expect(negative).toHaveAttribute('aria-checked','false');
+  expect((await oxygen()).pc).toBeUndefined();
+  const sOrbital = menu.getByRole('menuitemcheckbox',{name:'Orbital s',exact:true});
+  await sOrbital.click();
+  await expect(sOrbital).toHaveAttribute('aria-checked','true');
+  await sOrbital.click();
+  await expect(sOrbital).toHaveAttribute('aria-checked','false');
+  const orb = (await currentPage(page)).objects.find(o => o.t === 'orb');
+  expect(orb).toMatchObject({at:'oxygen',atomOrbRole:'s',atomOrbHidden:true});
 });
 
 test('legacy live models recover and save lone pairs in the Canvas renderer', async ({page}) => {

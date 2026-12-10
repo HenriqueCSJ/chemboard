@@ -84,6 +84,133 @@ test.beforeEach(async ({ page, context }) => {
   await expect(page.locator('#board')).toBeVisible();
 });
 
+test('tool switches toggle twice in place, including inside the narrow toolbar overflow', async ({page}) => {
+  await page.setViewportSize({width:460,height:760});
+  await page.locator('[data-tool="shape"]').click();
+  const more = page.locator('#optbar .strip-more');
+  await expect(more).toBeVisible();
+  await more.click();
+  const dash = page.locator('#optbar-more').getByRole('button',{name:'Tracejado',exact:true});
+  const initial = await dash.getAttribute('aria-pressed');
+  await dash.click();
+  await expect(page.locator('#optbar .strip-more')).toHaveAttribute('aria-expanded','true');
+  await expect(dash).toHaveAttribute('aria-pressed',initial === 'true' ? 'false' : 'true');
+  await expect(dash).toBeFocused();
+  await dash.click();
+  await expect(dash).toHaveAttribute('aria-pressed',initial);
+  await page.mouse.click(240,500);
+  await expect(page.locator('#optbar-more')).toHaveCount(0);
+});
+
+test('laser and spotlight leave the previous tool available on a second click', async ({page}) => {
+  const pen = page.locator('[data-tool="pen"]');
+  await pen.click();
+  const laser = page.locator('[data-tool="laser"]');
+  const spot = page.locator('[data-tool="spot"]');
+  await laser.click();
+  await expect(laser).toHaveAttribute('aria-pressed','true');
+  await laser.click();
+  await expect(laser).toHaveAttribute('aria-pressed','false');
+  await expect(pen).toHaveClass(/\bon\b/);
+  await laser.press('Space');
+  await spot.click();
+  await expect(laser).toHaveAttribute('aria-pressed','false');
+  await expect(spot).toHaveAttribute('aria-pressed','true');
+  await page.keyboard.press('KeyO');
+  await expect(spot).toHaveAttribute('aria-pressed','false');
+  await expect(pen).toHaveClass(/\bon\b/);
+});
+
+test('the same toolbar button opens and closes its menu, including from overflow', async ({ page }) => {
+  const popup = page.getByRole('menu');
+  for (const [selector, item] of [
+    ['#brandBtn', 'Novo quadro'],
+    ['#pgLabel', 'Renomear página'],
+    ['#b-theme', 'Quadro branco'],
+    ['#b-grid', 'Sem grade'],
+    ['#rb-plus', 'Outros modelos…'],
+  ]){
+    const button = page.locator(selector);
+    await button.click();
+    await expect(popup.getByRole('menuitem',{name:item,exact:true})).toBeVisible();
+    await expect(button).toHaveAttribute('aria-expanded','true');
+    await button.click();
+    await expect(popup).toHaveCount(0);
+    await expect(button).toHaveAttribute('aria-expanded','false');
+  }
+  const insert = page.locator('#rb-plus');
+  await insert.click();
+  await popup.getByRole('menuitem',{name:'Outros modelos…',exact:true}).click();
+  await expect(popup.getByRole('menuitem',{name:'Nuvem eletrônica',exact:true})).toBeVisible();
+  await insert.click();
+  await expect(popup).toHaveCount(0);
+
+  await page.setViewportSize({width:260,height:800});
+  const more = page.locator('#topright .strip-more');
+  const grid = page.locator('#b-grid');
+  await expect(grid).toBeHidden();
+  await more.click();
+  await grid.click();
+  await expect(popup.getByRole('menuitem',{name:'Sem grade',exact:true})).toBeVisible();
+  await expect(grid).toBeVisible();
+  await expect(more).toHaveAttribute('aria-expanded','true');
+  await grid.click();
+  await expect(popup).toHaveCount(0);
+  await expect(grid).toHaveAttribute('aria-expanded','false');
+  await expect(more).toHaveAttribute('aria-expanded','true');
+  await grid.click();
+  await more.click();
+  await expect(popup).toHaveCount(0);
+  await expect(more).toHaveAttribute('aria-expanded','false');
+});
+
+test('calculator, constants, periodic table and its pin toggle with the same controls', async ({ page }) => {
+  const calc = page.locator('#rb-calc'), calcPanel = page.locator('#calcPanel');
+  const constants = calcPanel.getByRole('button',{name:'Constantes',exact:true});
+  await calc.click();
+  await expect(calc).toHaveAttribute('aria-expanded','true');
+  await expect(calcPanel).toBeVisible();
+  await constants.click();
+  await expect(constants).toHaveAttribute('aria-expanded','true');
+  await expect(page.locator('#calcConstants')).toBeVisible();
+  await constants.click();
+  await expect(constants).toHaveAttribute('aria-expanded','false');
+  await expect(page.locator('#calcConstants')).toBeHidden();
+  await calc.click();
+  await expect(calcPanel).toBeHidden();
+  await expect(calc).toHaveAttribute('aria-expanded','false');
+
+  const table = page.locator('#rb-table'), tablePanel = page.locator('#ptPanel'), pin = page.locator('#ptPin');
+  await table.click();
+  await expect(table).toHaveAttribute('aria-expanded','true');
+  await expect(tablePanel).toBeVisible();
+  await pin.click();
+  await expect(pin).toHaveAttribute('aria-pressed','true');
+  await pin.click();
+  await expect(pin).toHaveAttribute('aria-pressed','false');
+  await table.click();
+  await expect(tablePanel).toBeHidden();
+  await expect(table).toHaveAttribute('aria-expanded','false');
+});
+
+test('a context-menu switch updates the object and stays available for the second click', async ({page}) => {
+  await importBoard(page);
+  await expect(page.locator('#pgLabel')).toHaveText('1 / 2');
+  await page.locator('[data-tool="select"]').click();
+  await page.mouse.click(360,280,{button:'right'});
+  const highlight = page.getByRole('menuitemcheckbox',{name:'Destacar',exact:true});
+  await expect(highlight).toHaveAttribute('aria-checked','false');
+  await highlight.click();
+  await expect(highlight).toHaveAttribute('aria-checked','true');
+  expect((await docState(page)).pages[0].objects.find(o => o.id === 'always').glow).toBeTruthy();
+  await highlight.click();
+  await expect(highlight).toHaveAttribute('aria-checked','false');
+  expect((await docState(page)).pages[0].objects.find(o => o.id === 'always').glow).toBeNull();
+  await page.keyboard.press('Control+z');
+  await expect(highlight).toHaveCount(0);
+  expect((await docState(page)).pages[0].objects.find(o => o.id === 'always').glow).toBeTruthy();
+});
+
 test('opens locally offline, imports and exports a board through the browser UI', async ({ page }) => {
   expect(page.url()).toMatch(/^file:\/\//);
   expect(await page.evaluate(() => navigator.onLine)).toBe(false);
@@ -323,9 +450,11 @@ test('plays cues forward and backward without changing authored objects', async 
 });
 
 async function openVisualSteps(page) {
-  await page.locator('#brandBtn').click();
-  await page.getByRole('menuitem', { name: 'Passos…', exact: true }).click();
   const panel = page.getByRole('complementary', { name: 'Passos' });
+  if (!(await panel.isVisible())) {
+    await page.locator('#brandBtn').click();
+    await page.getByRole('menuitem', { name: 'Passos…', exact: true }).click();
+  }
   await expect(panel).toBeVisible();
   return panel;
 }
@@ -597,6 +726,56 @@ async function imageAsset() {
   return { kind: 'image', mime: 'image/png', data: 'data:image/png;base64,' + image.toString('base64') };
 }
 const imageObject = (id, x, y) => ({ id, t: 'img', asset: 'icon', x, y, w: 100, h: 100 });
+
+test('image toggles refresh their active state on both clicks', async ({ page }) => {
+  const data = boardFixture();
+  const image = imageObject('toggle-image',300,300);
+  data.doc.pages[0].objects = [image];
+  data.assets = {icon:await imageAsset()};
+  await importBoard(page,data);
+  await expect(page.locator('#pgLabel')).toHaveText('1 / 2');
+  await page.keyboard.press('v');
+  await page.mouse.click(350,350);
+  for (const [label,key] of [['Sem fundo','nobg'],['Inverter','inv']]){
+    const chip = page.getByRole('button',{name:label,exact:true});
+    if (!await chip.isVisible()) await page.locator('#optbar .strip-more').click();
+    await chip.click();
+    await expect(chip).toHaveClass(/\bon\b/);
+    expect((await docState(page)).pages[0].objects[0][key]).toBe(true);
+    await chip.click();
+    await expect(chip).not.toHaveClass(/\bon\b/);
+    expect((await docState(page)).pages[0].objects[0][key]).toBeUndefined();
+  }
+  await page.mouse.click(350,350,{button:'right'});
+  const flip = page.getByRole('menuitemcheckbox',{name:'Espelhar',exact:true});
+  await flip.click();
+  await expect(flip).toHaveAttribute('aria-checked','true');
+  expect((await docState(page)).pages[0].objects[0].fx).toBe(true);
+  await flip.click();
+  await expect(flip).toHaveAttribute('aria-checked','false');
+  expect((await docState(page)).pages[0].objects[0].fx).toBeUndefined();
+});
+
+test('boolean table formatting stays open for a second click', async ({ page }) => {
+  const data = boardFixture();
+  data.doc.pages[0].objects = [{id:'toggle-table',t:'table',x:300,y:300,fs:24,rows:[['A','B'],['1','2']],head:true,c:'p0',ac:'p1'}];
+  await importBoard(page,data);
+  await expect(page.locator('#pgLabel')).toHaveText('1 / 2');
+  await page.keyboard.press('v');
+  await page.mouse.click(318,320,{button:'right'});
+  const all = page.getByRole('menu');
+  for (const [label,key,initial] of [['Primeira linha é cabeçalho','head',true],['Linhas alternadas','zebra',false]]){
+    const toggle = all.getByRole('menuitemcheckbox',{name:label,exact:true});
+    await toggle.click();
+    await expect(toggle).toHaveAttribute('aria-checked',String(!initial));
+    await expect(toggle).toBeFocused();
+    expect((await docState(page)).pages[0].objects[0][key]).toBe(!initial);
+    await toggle.click();
+    await expect(toggle).toHaveAttribute('aria-checked',String(initial));
+    expect((await docState(page)).pages[0].objects[0][key]).toBe(initial);
+  }
+});
+
 const liveModel = (id, x, y, camera) => ({
   id, t: 'spatial', x, y, w: 150, h: 150, unit: 29, c: 'p0', style3d: 'bs', camera,
   sites: [
@@ -2068,13 +2247,19 @@ test('intermolecular London animation runs on the board and can be paused in pla
   const original = await pixels();
   await expect.poll(pixels).not.toEqual(original);
   await page.mouse.click(x+width/2,y+height/2,{button:'right'});
-  await page.getByRole('menuitem',{name:'Pausar dipolos',exact:true}).click();
+  const dipoles = page.getByRole('menuitemcheckbox',{name:'Animação dos dipolos',exact:true});
+  await expect(dipoles).toHaveAttribute('aria-checked','true');
+  await dipoles.click();
+  await expect(dipoles).toHaveAttribute('aria-checked','false');
   await expect.poll(async () => (await docState(page)).pages[0].objects[0].interaction.animated).toBe(false);
   // Wait for a settled paint, then compare two captures across several animation frames.
   await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
   const paused = await pixels();
   await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
   expect(await pixels()).toBe(paused);
+  await dipoles.click();
+  await expect(dipoles).toHaveAttribute('aria-checked','true');
+  expect((await docState(page)).pages[0].objects[0].interaction.animated).toBe(true);
 });
 
 test('reuses an Animation scene layout generated by Page script loops', async ({ page }) => {
@@ -2544,4 +2729,89 @@ test('exports a playable offline WebM using the authored cue and preserves the b
   await expect(dialog).toBeHidden();
   expect(await docState(page)).toEqual(board);
   await expect(page.locator('#stepBar .sblab')).toHaveText('0 / 1');
+});
+
+test('the Steps menu reuses its launcher to close the open sidebar', async ({page}) => {
+  const launcher = async () => {
+    await page.locator('#brandBtn').click();
+    await page.getByRole('menuitem',{name:'Passos…',exact:true}).click();
+  };
+  const panel = page.getByRole('complementary',{name:'Passos',exact:true});
+  await launcher();
+  await expect(panel).toBeVisible();
+  await launcher();
+  await expect(panel).toBeHidden();
+});
+
+test('atomic orbital visibility and placement reverse on the same controls', async ({page}) => {
+  const launcher = page.locator('#rb-orbital');
+  await launcher.click();
+  await expect(launcher).toHaveAttribute('aria-expanded','true');
+  const rotation = page.locator('#orbBar').getByRole('button',{name:'Girar',exact:true});
+  const initiallyRotating = await rotation.getAttribute('aria-pressed');
+  await rotation.click();
+  await expect(rotation).toHaveAttribute('aria-pressed',String(initiallyRotating !== 'true'));
+  await rotation.click();
+  await expect(rotation).toHaveAttribute('aria-pressed',initiallyRotating);
+  const placement = page.getByRole('button',{name:'Colocar num átomo',exact:true});
+  await expect(placement).toHaveAttribute('aria-pressed','false');
+  await placement.click();
+  await expect(placement).toHaveAttribute('aria-pressed','true');
+  await placement.click();
+  await expect(placement).toHaveAttribute('aria-pressed','false');
+  await placement.click();
+  await page.keyboard.press('Escape');
+  await expect(placement).toHaveAttribute('aria-pressed','false');
+  await placement.click();
+  await launcher.click();
+  await expect(launcher).toHaveAttribute('aria-expanded','false');
+  await launcher.click();
+  await expect(placement).toHaveAttribute('aria-pressed','false');
+  expect((await docState(page)).pages[0].objects).toHaveLength(0);
+});
+
+test('the interacting orbital play control pauses at its current distance and resumes', async ({page}) => {
+  const fixture = boardFixture();
+  const orbital = {n:1,l:0,m:0,z:1,E:-13.61};
+  const diagram = {
+    id:'lcao-switch',t:'lcao',x:320,y:180,w:580,h:420,fs:20,R:1.4,R0:9,
+    mode:'both',A:orbital,B:orbital,ne:2,
+  };
+  fixture.doc.pages = [{...fixture.doc.pages[0],scriptCues:[],objects:[diagram]}];
+  await importBoard(page,fixture);
+  await expect.poll(async () => (await docState(page)).pages[0].objects[0]?.id).toBe(diagram.id);
+  await page.evaluate(() => {
+    const draw = CanvasRenderingContext2D.prototype.fillText;
+    CanvasRenderingContext2D.prototype.fillText = function(text,...args){
+      if (/^R = [\d.,]+ a₀$/.test(text)) window.orbitalDistance = Number(text.slice(4,-3).replace(',','.'));
+      return draw.call(this,text,...args);
+    };
+  });
+  const play = () => page.mouse.click(diagram.x+27.6,diagram.y+diagram.h-22.5);
+  const distance = () => page.evaluate(() => window.orbitalDistance);
+  const frame = () => page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
+  const pauseAll = page.getByRole('button',{name:'Pausa das animações',exact:true});
+  await play();
+  await expect(pauseAll).toBeVisible();
+  await expect.poll(distance).toBeLessThan(8.6);
+  await play();
+  await expect(pauseAll).toBeHidden();
+  await frame();
+  const frozen = await distance();
+  expect(frozen).toBeGreaterThan(diagram.R);
+  await frame();
+  expect(await distance()).toBe(frozen);
+  await play();
+  await expect(pauseAll).toBeVisible();
+  await frame();
+  expect(await distance()).toBeLessThanOrEqual(frozen);
+  await expect.poll(distance).toBeLessThan(frozen-0.1);
+  await page.mouse.click(diagram.x+diagram.w/2,diagram.y+diagram.h/2,{button:'right'});
+  const approach = page.getByRole('menuitemcheckbox',{name:'Animação de aproximação',exact:true});
+  await expect(approach).toHaveAttribute('aria-checked','true');
+  await approach.click();
+  await expect(approach).toHaveAttribute('aria-checked','false');
+  await approach.click();
+  await expect(approach).toHaveAttribute('aria-checked','true');
+  await expect(approach).toHaveAttribute('aria-checked','false',{timeout:6000});
 });

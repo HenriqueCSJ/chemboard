@@ -156,6 +156,7 @@ body.dropping #dropHint{ display: grid; }
 /* menus */
 .menu, .popover{ position: fixed; z-index: 70; min-width: 220px; background: var(--ui-solid); color: var(--ui-fg); border: 1px solid var(--ui-line); border-radius: 12px; box-shadow: var(--shadow); padding: 6px; }
 .mi{ width: 100%; display: flex; align-items: center; gap: 10px; padding: 7px 10px; border-radius: 8px; font-size: 13.5px; text-align: left; }
+.mi[hidden]{ display: none; }
 .mi:hover{ background: var(--ui-hover); }
 .mi.on{ color: var(--accent); font-weight: 600; }
 :root[data-ui="light"] .mi.on{ background: var(--accent-soft); }
@@ -428,6 +429,7 @@ body.dropping #dropHint{ display: grid; }
 .cfoot{ display: flex; gap: 6px; margin-top: 12px; }
 .ctool{ flex: 1; height: 30px; border-radius: 8px; font-size: 12px; color: #dfe3e8; background: rgba(255,255,255,.07); border: 1px solid rgba(255,255,255,.08); }
 .ctool:hover{ background: rgba(255,255,255,.14); }
+.ctool[aria-expanded="true"]{ background: rgba(255,255,255,.14); }
 .cconsts{ display: none; flex-direction: column; gap: 2px; margin-top: 8px; max-height: 240px; overflow: auto; }
 .calc.consts-open .cconsts{ display: flex; }
 .cc{ display: grid; grid-template-columns: 34px 1fr; gap: 0 6px; text-align: left; padding: 5px 8px; border-radius: 8px; font-size: 12px; color: #e9ecef; }
@@ -683,14 +685,14 @@ body.animation-preview-active #visualStepsPanel{ visibility: hidden; }
 <canvas id="board" tabindex="0" aria-label="Quadro"></canvas>
 <div id="chrome">
   <div id="topbar">
-    <div id="brand" class="pill"><button id="brandBtn" class="ibtn" title="Menu" aria-label="Menu" data-menu-anchor></button><span class="bname">Chem<b>Board</b></span></div>
+    <div id="brand" class="pill"><button id="brandBtn" class="ibtn" title="Menu" aria-label="Menu" aria-haspopup="menu" aria-expanded="false" data-menu-anchor></button><span class="bname">Chem<b>Board</b></span></div>
     <div id="optwrap"><div id="optbar" class="pill"></div></div>
     <div id="topright" class="pill"></div>
   </div>
   <nav id="toolrail" class="pill" aria-label="Ferramentas"></nav>
   <div id="hint"></div>
   <div id="zoomBox" class="pill"><button id="zoomOut" class="ibtn sm" title="Afastar" aria-label="Afastar"></button><button id="zoomPct" class="zp" title="Enquadrar tudo (Shift+1)">100%</button><button id="zoomIn" class="ibtn sm" title="Aproximar" aria-label="Aproximar"></button></div>
-  <div id="pageBox" class="pill"><button id="pgPrev" class="ibtn sm" title="Página anterior (PgUp)" aria-label="Página anterior"></button><button id="pgLabel" class="zp" title="Páginas" data-menu-anchor>1 / 1</button><button id="pgNext" class="ibtn sm" title="Próxima página (PgDn)" aria-label="Próxima página"></button><button id="pgAdd" class="ibtn sm" title="Nova página" aria-label="Nova página"></button></div>
+  <div id="pageBox" class="pill"><button id="pgPrev" class="ibtn sm" title="Página anterior (PgUp)" aria-label="Página anterior"></button><button id="pgLabel" class="zp" title="Páginas" aria-haspopup="menu" aria-expanded="false" data-menu-anchor>1 / 1</button><button id="pgNext" class="ibtn sm" title="Próxima página (PgDn)" aria-label="Próxima página"></button><button id="pgAdd" class="ibtn sm" title="Nova página" aria-label="Nova página"></button></div>
 </div>
 <button id="uiRestore" class="pill ibtn" title="Mostrar interface (U)" aria-label="Mostrar interface"></button>
 <div id="flash" role="status"></div>
@@ -5695,6 +5697,7 @@ const S = {
   settings: deep(DEFAULT_SETTINGS),
   doc: null,
   tool: 'lewis',
+  toolBeforePointer: 'select',
   sel: new Set(),
   index: new Map(),
   lockOwners: new Map(),
@@ -5891,6 +5894,7 @@ function restoreAnimationPageHistory(state,dir){
   return true;
 }
 function undo(){
+  closeMenus();
   if (stepActive()){ presentationInkHistory(-1); return; }
   if (P?.mode === 'erase' || P?.mode === 'rotate' || P?.mode === 'chain' || P?.mode === 'charge' || P?.mode === 'pair') cancelGesture();
   if (S.crop) S.crop = null;
@@ -5902,6 +5906,7 @@ function undo(){
   restoreHistory(target);
 }
 function redo(){
+  closeMenus();
   if (stepActive()){ presentationInkHistory(1); return; }
   if (P?.mode === 'erase' || P?.mode === 'rotate' || P?.mode === 'chain' || P?.mode === 'charge' || P?.mode === 'pair') cancelGesture();
   const id = page().id, st = S.redo[id];
@@ -5956,6 +5961,7 @@ function removeIds(ids, beforeRemove){
     if (ids.length) flashHint('Destrave o objeto antes de editar.');
     return 0;
   }
+  closeMenus();
   beforeRemove?.();
   // remover átomo remove ligações, colchetes e orbitais presos a ele
   for (const o of objs()){
@@ -10958,6 +10964,7 @@ const TOOLS = [
   ['text', 'Texto químico', 'T'], ['eraser', 'Borracha', 'E'], ['laser', 'Laser', 'X'], ['spot', 'Holofote', 'O'],
 ];
 const TOOL_KEYS = Object.fromEntries(TOOLS.map(t => [t[2].toLowerCase(), t[0]]));
+const isPointerTool = t => t === 'laser' || t === 'spot';
 
 const HINTS = {
   select: [['Clique', 'seleciona'], ['Arraste', 'move'], ['Arraste uma ligação', 'move a molécula'], ['Arraste um par isolado', 'reposiciona o par no átomo'], ['Duplo clique', 'molécula inteira'], ['Shift', 'adiciona à seleção'], ['↻', 'Arraste a alça circular para girar. Shift usa passos de 15°.']],
@@ -10981,24 +10988,31 @@ function buildChrome(){
   // trilho de ferramentas
   const rail = $('#toolrail'); rail.innerHTML = '';
   for (const [id, name, key] of TOOLS){
-    rail.appendChild(h('button', {class: 'rbtn', 'data-tool': id, title: `${tt(name)} (${key})`, 'aria-label': tt(name), html: icon(id) + `<kbd>${key}</kbd>`, onclick: () => setTool(id)}));
+    rail.appendChild(h('button', {class: 'rbtn', 'data-tool': id, title: `${tt(name)} (${key})`, 'aria-label': tt(name), html: icon(id) + `<kbd>${key}</kbd>`, onclick: () => chooseTool(id)}));
     if (id === 'hand' || id === 'eraser') rail.appendChild(h('div', {class: 'rsep'}));
   }
   rail.appendChild(h('div', {class: 'rsep'}));
   const extra = [
     ['table', 'Tabela periódica (Tab ou clique do meio)', () => togglePTable()],
     ['calc', 'Calculadora (C)', () => toggleCalc()],
-    ['cube', 'Ver em 3D (D)', () => open3DFromSelection()],
+    ['cube', 'Ver em 3D (D)', toggle3DFromSelection],
     ['orbital', 'Orbitais atômicos (W)', () => toggleOrbitals()],
     ['flask', 'Modelos e gerador de Lewis (K)', () => openGenerator()],
     ['plus', 'Inserir: imagem, vídeo, tabela, gráfico, equação, modelo de partículas', e => openInsertMenu(e.currentTarget)],
   ];
-  for (const [ic, name, fn] of extra) rail.appendChild(h('button', {class: 'rbtn', title: name, 'aria-label': name, html: icon(ic), onclick: fn, id: 'rb-' + ic}));
+  for (const [ic, name, fn] of extra){
+    const menuAttrs = ic === 'plus' ? anchoredMenuAttrs() : {};
+    const panelId = {table:'ptPanel',calc:'calcPanel',cube:'v3Panel',orbital:'orbPanel'}[ic];
+    const panelOpen = {table:PT.open,calc:CALC.open,cube:V3.open,orbital:ORB.open}[ic];
+    const panelAttrs = panelId ? {'aria-controls':panelId,'aria-expanded':String(panelOpen)} : {};
+    rail.appendChild(h('button', {class: 'rbtn' + (panelOpen ? ' on' : ''), title: name, 'aria-label': name, html: icon(ic), onclick: fn, id: 'rb-' + ic, ...menuAttrs, ...panelAttrs}));
+  }
 
   // barra superior direita
   closeToolbarOverflow();
   const tr = $('#topright'); tr.innerHTML = '';
-  const tbtn = (ic, title, fn, id) => h('button', {class: 'ibtn', title, 'aria-label': title, html: icon(ic, 19), onclick: fn, id});
+  const tbtn = (ic, title, fn, id) => h('button', {class: 'ibtn', title, 'aria-label': title, html: icon(ic, 19), onclick: fn, id,
+    ...(['theme','grid'].includes(ic) ? anchoredMenuAttrs() : {})});
   tr.append(
     h('button', {class: 'optbtn', id: 'b-opt', 'aria-label': 'Otimizar (Q)', title: 'Otimizar (Q): arruma a geometria das estruturas: os vizinhos e os pares de cada átomo bem repartidos (2 em linha, 3 a 120°, 4 em cruz) e as ligações no comprimento padrão. Com algo selecionado, age só nas moléculas selecionadas.', onclick: optimizeDrawing, html: icon('wand', 18) + '<span>Otimizar</span>'}),
     h('div', {class: 'tsep'}),
@@ -11059,6 +11073,7 @@ function initUI(){
   $('#pgNext').onclick = () => gotoPage(S.doc.cur + 1);
   $('#pgAdd').onclick = addPage;
   $('#pgLabel').onclick = e => openPageMenu(e.currentTarget);
+  document.addEventListener('fullscreenchange', syncFullscreenButton);
 
   $('#fileInput').addEventListener('change', async e => {
     for (const f of e.target.files) await handleFile(f, centerWorld());
@@ -11075,22 +11090,31 @@ function initUI(){
     if (!e.target.closest('.menu, .popover, [data-menu-anchor]')) closeMenus();
   }, true);
   document.fonts?.addEventListener('loadingdone', fitTopToolbars);
+  document.addEventListener('fullscreenchange',syncTopButtons);
   syncTopButtons();
   applyThemeUI();
   setTool(S.tool);
 }
 
+function chooseTool(t){
+  setTool(isPointerTool(t) && S.tool === t ? S.toolBeforePointer : t);
+}
 function setTool(t){
   if (t !== S.tool && S.stepPlacement) cancelStepPlacement();
   if (t !== S.tool && (P?.sp || P?.liveInk || P?.mode === 'erase' || P?.mode === 'rotate' || P?.mode === 'chain' || P?.mode === 'charge' || P?.mode === 'pair')) cancelGesture();
   if (S.editing) commitTextEdit();
   if (S.crop && t !== 'select') endCrop(true);
+  if (isPointerTool(t) && !isPointerTool(S.tool)) S.toolBeforePointer = S.tool;
   S.tool = t;
   if (t !== 'select') S.spOrbitId = null;
   if (t !== 'spot') S.spotRect = null;
   if (t !== 'ring') S.ringPreview = null;
   if (t !== 'mo'){ MO.sel = null; S.moHover = null; }
-  $$('#toolrail .rbtn[data-tool]').forEach(b => b.classList.toggle('on', b.dataset.tool === t));
+  $$('#toolrail .rbtn[data-tool]').forEach(b => {
+    const on = b.dataset.tool === t;
+    b.classList.toggle('on',on);
+    if (isPointerTool(b.dataset.tool)) b.setAttribute('aria-pressed',String(on));
+  });
   renderOptBar();
   renderHint();
   S.dirty = true;
@@ -11148,6 +11172,12 @@ function seg(options, current, onPick, cls = ''){
 }
 function chip(label, title, fn, on = false, ic){
   return h('button', {class: 'chip' + (on ? ' on' : ''), title: title || '', onclick: fn, html: (ic ? icon(ic, 16) : '') + (label ? `<span>${label}</span>` : '')});
+}
+function toggleChip(label,title,fn,on,ic,id){
+  const button = chip(label,title,fn,on,ic);
+  button.setAttribute('aria-pressed',String(!!on));
+  if (id) button.dataset.toggleId = id;
+  return button;
 }
 const sizeDots = (cur, sizes, onPick) => seg(sizes.map(s => [s, `<i class="dot" style="width:${Math.min(18, 3 + s * 0.9)}px;height:${Math.min(18, 3 + s * 0.9)}px"></i>`, s + ' px']), cur, onPick, 'sizes');
 
@@ -11225,24 +11255,34 @@ function fitTopToolbars(){
   fitToolbar($('#topright'));
   fitToolbar($('#optbar'));
 }
-function openToolbarOverflow(bar, more, label){
+function toolbarToggleKey(button){
+  if (!button?.hasAttribute('aria-pressed')) return '';
+  return button.dataset.toggleId || button.id || button.textContent.trim() || button.getAttribute('aria-label') || button.title;
+}
+function openToolbarOverflow(bar, more, label, focusButton = null){
   if (toolbarOverflow?.bar === bar){ closeToolbarOverflow(true); return; }
   closeMenus();
   const overflow = [...bar.children].filter(el => el !== more && el.hidden);
   if (!overflow.length) return;
   const panel = h('div', {id: bar.id + '-more', class: 'popover toolbar-overflow', role: 'group', 'aria-label': label});
   for (const item of overflow){ item.hidden = false; panel.appendChild(item); }
-  toolbarOverflow = {bar, more, panel};
+  const state = toolbarOverflow = {bar, more, panel};
   more.setAttribute('aria-expanded', 'true');
   panel.addEventListener('click', e => {
-    if (e.target.closest('button') && toolbarOverflow?.panel === panel) closeToolbarOverflow(true);
+    state.toggleKey = toolbarToggleKey(e.target.closest('button'));
+    setTimeout(() => { state.toggleKey = ''; },0);
+  }, true);
+  panel.addEventListener('click', e => {
+    const button = e.target.closest('button');
+    if (button && !button.matches('[aria-pressed], [data-menu-anchor]') && toolbarOverflow?.panel === panel) closeToolbarOverflow(true);
   });
   placeMenu(panel, ...anchorBelow(more));
-  panel.querySelector('button:not(:disabled), input:not(:disabled)')?.focus({preventScroll: true});
+  (focusButton || panel.querySelector('button:not(:disabled), input:not(:disabled)'))?.focus({preventScroll:true});
 }
 function closeToolbarOverflow(focus = false){
   if (!toolbarOverflow) return false;
   const {bar, more, panel} = toolbarOverflow;
+  if (activeMenuAnchor && panel.contains(activeMenuAnchor)) closeMenus(true);
   toolbarOverflow = null;
   for (const item of [...panel.children]){ item.hidden = true; bar.insertBefore(item, more); }
   panel.remove();
@@ -11253,8 +11293,12 @@ function closeToolbarOverflow(focus = false){
 
 function renderOptBar(){
   const bar = $('#optbar');
-  const focusedInOverflow = toolbarOverflow?.bar === bar && toolbarOverflow.panel.contains(document.activeElement);
-  if (toolbarOverflow?.bar === bar) closeToolbarOverflow();
+  const overflow = toolbarOverflow?.bar === bar ? toolbarOverflow : null;
+  const focusedInOverflow = overflow?.panel.contains(document.activeElement);
+  const toggleKey = overflow?.toggleKey ||
+    (bar.contains(document.activeElement) ? toolbarToggleKey(document.activeElement) : '');
+  if (overflow) closeToolbarOverflow();
+  if (activeMenuAnchor && bar.contains(activeMenuAnchor)) closeMenus(true);
   bar.innerHTML = '';
   const T = S.settings.tools;
   const add = (...els) => els.forEach(e => bar.appendChild(e));
@@ -11273,13 +11317,15 @@ function renderOptBar(){
       }
       els.appendChild(h('button', {class: 'elc more', title: 'Tabela periódica (Tab)', 'aria-label': 'Tabela periódica', html: icon('table', 16), onclick: () => togglePTable(true)}));
       const [completeH, removeH] = hydrogenChips();
+      const style = chip('Estilo', 'Estilo das estruturas de Lewis', e => openLewisStyle(e.currentTarget), false, 'style');
+      for (const [name,value] of Object.entries(anchoredMenuAttrs())) style.setAttribute(name,value);
       add(els, sep(),
         seg([[1, '<span class="edot">•</span>', 'Cada toque = 1 elétron'], [2, '<span class="edot">••</span>', 'Cada toque = 1 par']], L.eMode, v => { L.eMode = v; saveSettings(); renderOptBar(); }),
         chip('Pares', 'Completar pares isolados pela contagem de elétrons (nos selecionados ou em todos)', fillPairs, false, 'zap'),
         completeH,
-        chip('Estilo', 'Estilo das estruturas de Lewis', e => openLewisStyle(e.currentTarget), false, 'style'),
+        style,
         formalChargeChip(),
-        chip('Verificar', 'Mostrar contagem de elétrons e octetos', () => { L.check = !L.check; saveSettings(); renderOptBar(); S.dirty = true; }, L.check, 'check'),
+        toggleChip('Verificar', 'Mostrar contagem de elétrons e octetos', () => { L.check = !L.check; saveSettings(); renderOptBar(); S.dirty = true; }, L.check, 'check','lewis-check'),
         removeH,
       );
       break;
@@ -11296,7 +11342,7 @@ function renderOptBar(){
     case 'pen':
       add(swatchRow(T.pen.c, c => { if (!applyColorToSelection(c)) {} set('pen', 'c', c); }), sep(),
         sizeDots(T.pen.w, [2, 3, 5, 8, 12], v => set('pen', 'w', v)), sep(),
-        chip('Suavizar', 'Suaviza o traço livre, preservando as pontas e a pressão da caneta', () => set('pen', 'smooth', !T.pen.smooth), !!T.pen.smooth, 'pen'), sep(),
+        toggleChip('Suavizar', 'Suaviza o traço livre, preservando as pontas e a pressão da caneta', () => set('pen', 'smooth', !T.pen.smooth), T.pen.smooth, 'pen'), sep(),
         h('span', {class: 'olabel'}, tt('Formas')),
         seg([['off', tt('Desligado'), tt('Manter todos os traços como tinta')], ['hold', tt('Segurar'), tt('Desenhe e segure a ponta por meio segundo para converter')], ['auto', tt('Auto'), tt('Converter formas ao soltar a caneta')]], shapeRecognitionMode(), setShapeRecognitionMode));
       break;
@@ -11308,28 +11354,28 @@ function renderOptBar(){
     }
     case 'shape':
       add(seg([['rect', '▭', 'Retângulo'], ['rrect', '▢', 'Retângulo arredondado'], ['ellipse', '◯', 'Elipse'], ['tri', '△', 'Triângulo'], ['diamond', '◇', 'Losango'], ['line', '╱', 'Linha'], ['brackets', '[ ]', 'Colchetes'], ['cloud', '◍', 'Nuvem eletrônica (botão direito: polarizar, rótulo)']], T.shape.kind, v => set('shape', 'kind', v), 'glyphs'), sep());
-      if (fixedShapeAspect(T.shape.kind)) add(chip('Proporção fixa',
+      if (fixedShapeAspect(T.shape.kind)) add(toggleChip('Proporção fixa',
         'Círculos, quadrados e triângulos equiláteros. Também funciona com Shift durante o arraste.',
         () => set('shape', 'constrain', !T.shape.constrain), !!T.shape.constrain), sep());
       add(swatchRow(T.shape.c, c => { applyColorToSelection(c); set('shape', 'c', c); }), sep(),
         sizeDots(T.shape.w, [2, 3, 5, 8], v => set('shape', 'w', v)), sep(),
         seg([['none', 'Vazado'], ['soft', 'Translúcido'], ['solid', 'Sólido']], T.shape.fill, v => set('shape', 'fill', v)),
-        chip('Tracejado', '', () => set('shape', 'dash', !T.shape.dash), T.shape.dash));
+        toggleChip('Tracejado', '', () => set('shape', 'dash', !T.shape.dash), T.shape.dash));
       break;
     case 'arrow':
       add(seg(ARROW_KINDS.map(([k, g, n]) => [k, arrowIcon(k), n]), T.arrow.kind, v => set('arrow', 'kind', v), 'glyphs arrows'), sep(),
-        chip('Traço livre', 'Desenhe o caminho da seta à mão; ela segue o traço (dá para ajustar pelos pontos)', () => set('arrow', 'free', !T.arrow.free), !!T.arrow.free, 'pen'), sep(),
+        toggleChip('Traço livre', 'Desenhe o caminho da seta à mão; ela segue o traço (dá para ajustar pelos pontos)', () => set('arrow', 'free', !T.arrow.free), T.arrow.free, 'pen'), sep(),
         swatchRow(T.arrow.c, c => { applyColorToSelection(c); set('arrow', 'c', c); }), sep(),
         sizeDots(T.arrow.w, [2, 3, 5, 8], v => set('arrow', 'w', v)),
-        chip('Tracejada', '', () => set('arrow', 'dash', !T.arrow.dash), T.arrow.dash));
+        toggleChip('Tracejada', '', () => set('arrow', 'dash', !T.arrow.dash), T.arrow.dash));
       break;
     case 'text':
       add(swatchRow(T.text.c, c => { applyColorToSelection(c); set('text', 'c', c); }), sep(),
         seg((LANG === 'en' ? ['S', 'M', 'L', 'XL'] : ['P', 'M', 'G', 'GG']).map((l, i) => [[20, 30, 44, 64][i], l]), T.text.fs, v => set('text', 'fs', v)), sep(),
         seg([['sans', '<span style="font-family:IBM Plex Sans">Aa</span>', 'Sem serifa'], ['serif', '<span style="font-family:Source Serif 4,serif">Aa</span>', 'Serifada'], ['hand', '<span style="font-family:Kalam,cursive">Aa</span>', 'Manuscrita'], ['mono', '<span style="font-family:IBM Plex Mono,monospace">Aa</span>', 'Monoespaçada']], T.text.font, v => set('text', 'font', v)),
-        chip(LANG === 'en' ? '<b>B</b>' : '<b>N</b>', 'Negrito', () => set('text', 'bold', !T.text.bold), T.text.bold),
-        chip('H₂O', 'Formatação química automática: índices, cargas, setas', () => set('text', 'chem', !T.text.chem), T.text.chem),
-        chip('∑', 'Equação: frações, índices e letras gregas como no LaTeX. Ex.: E_p \\propto -\\frac{\\mu_1 \\mu_2}{r^3}', () => set('text', 'math', !T.text.math), !!T.text.math));
+        toggleChip(LANG === 'en' ? '<b>B</b>' : '<b>N</b>', 'Negrito', () => set('text', 'bold', !T.text.bold), T.text.bold),
+        toggleChip('H₂O', 'Formatação química automática: índices, cargas, setas', () => set('text', 'chem', !T.text.chem), T.text.chem),
+        toggleChip('∑', 'Equação: frações, índices e letras gregas como no LaTeX. Ex.: E_p \\propto -\\frac{\\mu_1 \\mu_2}{r^3}', () => set('text', 'math', !T.text.math), T.text.math));
       break;
     case 'eraser':
       add(h('span', {class: 'olabel'}, 'Tamanho'), sizeDots(T.eraser.w, [10, 18, 30, 48], v => set('eraser', 'w', v)));
@@ -11398,7 +11444,7 @@ function renderOptBar(){
         if (!onlyMedia) add(swatchRow(first && first.c, c => applyColorToSelection(c)), sep());
         if (ids.some(id => shapePaintable(getObj(id))))
           add(chip(stepsText('Preenchimento e borda…','Fill and border…'),'',() => shapePaintDialog(ids.map(getObj)),false,'theme'),sep());
-        add(chip('Destacar', 'Brilho pulsante para chamar atenção', toggleGlow, first && !!first.glow, 'glow'));
+        add(toggleChip('Destacar', 'Brilho pulsante para chamar atenção', toggleGlow, selectionGlows(), 'glow'));
         if (!onlyMedia) add(chip('Otimizar', 'Arruma a geometria das moléculas selecionadas (Q)', optimizeDrawing, false, 'wand'));
         add(
           chip('', 'Trazer para frente', () => bringToFront(Array.from(S.sel)), false, 'front'),
@@ -11407,9 +11453,13 @@ function renderOptBar(){
           chip('', 'Copiar como imagem', () => copyImage(true), false, 'copy'));
         if (Array.from(S.sel).some(id => (getObj(id) || {}).t === 'atom')){
           const selAtoms = () => Array.from(S.sel).map(getObj).filter(o => o && o.t === 'atom');
-          add(chip('3D', 'Ver em 3D', open3DFromSelection, false, 'cube'),
-            chip('p ⟂', 'Orbitais p perpendiculares nos átomos selecionados (sistema π)', () => atomOrbAction('perp', selAtoms()), false, 'orbital'),
-            chip('Híbridos', 'Orbitais híbridos de cada átomo selecionado, apontando para as ligações e os pares', () => atomOrbAction('hyb', selAtoms()), false, 'orbital'));
+          const modelToggle = toggleChip('3D','Ver em 3D',toggle3DFromSelection,V3.open,'cube','molecule-3d');
+          modelToggle.dataset.v3Toggle = '';
+          add(modelToggle,
+            toggleChip('p ⟂', 'Orbitais p perpendiculares nos átomos selecionados (sistema π)', () => atomOrbAction('perp', selAtoms()),
+              atomOrbitalOverlayShown('perp',selAtoms()), 'orbital','atom-orbital-perp'),
+            toggleChip('Híbridos', 'Orbitais híbridos de cada átomo selecionado, apontando para as ligações e os pares', () => atomOrbAction('hyb', selAtoms()),
+              atomOrbitalOverlayShown('hyb',selAtoms()), 'orbital','atom-orbital-hybrids'));
           if (selAtoms().filter(a => isMetal(a.el)).length >= 2) add(chip('Metálica', 'Ligação metálica: os metais selecionados viram cátions num mar de elétrons', () => { pushUndo(); const s2 = makeMetallic(selAtoms()); afterChange(); if (s2) toast(metallicMessage(s2), 'chem'); }, false, 'zap'));
           if (selAtoms().some(hasAtomOrbitals)) add(chip('', 'Remover os orbitais dos átomos selecionados', () => atomOrbAction('clear', selAtoms()), false, 'eye'));
         }
@@ -11418,8 +11468,8 @@ function renderOptBar(){
           add(sep(), chip('Recortar', 'Recortar (duplo clique na imagem)', () => startCrop(med[0]), false, 'crop'));
           if (med.some(o => o.t === 'img')){
             const imgs = med.filter(o => o.t === 'img');
-            add(chip('Sem fundo', 'Fundo transparente: a cor do fundo da imagem some e aparece o quadro', () => toggleMediaFlag(imgs, 'nobg'), imgs.every(o => o.nobg), 'nobg'),
-              chip('Inverter', 'Inverte claro e escuro mantendo as cores (bom para figuras brancas no quadro escuro)', () => toggleMediaFlag(imgs, 'inv'), imgs.every(o => o.inv), 'invert'));
+            add(toggleChip('Sem fundo', 'Fundo transparente: a cor do fundo da imagem some e aparece o quadro', () => toggleMediaFlag(imgs, 'nobg'), imgs.every(o => o.nobg), 'nobg'),
+              toggleChip('Inverter', 'Inverte claro e escuro mantendo as cores (bom para figuras brancas no quadro escuro)', () => toggleMediaFlag(imgs, 'inv'), imgs.every(o => o.inv), 'invert'));
           }
         }
         const txts = Array.from(S.sel).map(getObj).filter(o => o && o.t === 'text');
@@ -11433,8 +11483,12 @@ function renderOptBar(){
   }
   bar.classList.toggle('empty', !bar.children.length);
   if (!bar.classList.contains('empty')){
-    const more = addToolbarOverflow(bar, 'Mais opções da ferramenta');
-    if (focusedInOverflow) (more.hidden ? bar.querySelector('button:not([hidden])') : more)?.focus({preventScroll: true});
+    const label = 'Mais opções da ferramenta';
+    const more = addToolbarOverflow(bar,label);
+    const toggle = toggleKey ? [...bar.querySelectorAll('button[aria-pressed]')].find(b => toolbarToggleKey(b) === toggleKey) : null;
+    if (toggle?.closest('[hidden]')) openToolbarOverflow(bar,more,label,toggle);
+    else if (toggle) toggle.focus({preventScroll:true});
+    else if (focusedInOverflow) (more.hidden ? bar.querySelector('button:not([hidden])') : more)?.focus({preventScroll:true});
   }
 }
 function updateSelectionUI(){
@@ -11564,12 +11618,21 @@ function editFormalCharge(atom,q){
   atom.q = q;
   delete atom.showFormalCharge;
 }
+function selectionGlows(){
+  return S.sel.size > 0 && [...S.sel].every(id => !!getObj(id)?.glow);
+}
 function toggleGlow(){
-  if (!S.sel.size) return;
+  setObjectsGlow([...S.sel].map(getObj).filter(Boolean),!selectionGlows());
+}
+function setObjectsGlow(list,on){
+  if (!list.length) return;
   pushUndo();
-  const any = Array.from(S.sel).some(id => (getObj(id) || {}).glow);
-  for (const id of S.sel){ const o = getObj(id); if (o) o.glow = any ? null : 'glow'; }
-  afterChange(); renderOptBar();
+  for (const o of list) o.glow = on ? o.glow || 'glow' : null;
+  afterChange();
+  if (S.tool === 'select' && list.some(o => S.sel.has(o.id))) renderOptBar();
+}
+function highlightMenuItem(o){
+  return {label:'Destacar',icon:'glow',checked:!!o.glow,setChecked:on => setObjectsGlow([o],on)};
 }
 function duplicateSel(){
   if (!S.sel.size) return;
@@ -11578,42 +11641,83 @@ function duplicateSel(){
 }
 
 /* ---------- menus e popovers ---------- */
-function closeMenus(){ closeToolbarOverflow(); $$('.menu, .popover').forEach(m => m.remove()); }
+let activeMenuAnchor = null;
+const anchoredMenuAttrs = () => ({'data-menu-anchor':true,'aria-haspopup':'menu','aria-expanded':'false'});
+function closeMenus(keepToolbarOverflow = false){
+  if (keepToolbarOverflow !== true) closeToolbarOverflow();
+  for (const popup of $$('.menu, .popover')){
+    if (keepToolbarOverflow !== true || popup !== toolbarOverflow?.panel) popup.remove();
+  }
+  activeMenuAnchor?.setAttribute('aria-expanded','false');
+  activeMenuAnchor = null;
+}
 function placeMenu(m, x, y){
-  document.body.appendChild(m);
+  if (!m.isConnected) document.body.appendChild(m);
   const r = m.getBoundingClientRect();
   const z = uiZoom();
   m.style.left = clamp(x, 8, innerWidth - r.width - 8) / z + 'px';
   m.style.top = clamp(y, 8, innerHeight - r.height - 8) / z + 'px';
 }
-function menu(items, x, y){
-  closeMenus();
+function menu(items, x, y, keepToolbarOverflow = false){
+  closeMenus(keepToolbarOverflow);
   const m = h('div', {class: 'menu', role: 'menu'});
+  const syncItems = [];
+  m.syncItems = () => syncItems.forEach(update => update());
   for (const it of items){
     if (it === '-'){ m.appendChild(h('div', {class: 'msep'})); continue; }
     if (it.palette){ m.appendChild(it.palette); continue; }
     if (it.label && it.header){ m.appendChild(h('div', {class: 'mhead'}, it.label)); continue; }
     const leading = it.icon ? h('span', {class: 'mi-icon', 'aria-hidden': 'true', html: icon(it.icon, 16)}) : h('span', {class: 'mi-sp'});
-    const b = h('button', {class: 'mi' + (it.on ? ' on' : '') + (it.danger ? ' danger' : ''), role: 'menuitem'},
+    const check = typeof it.setChecked === 'function';
+    let checked = Boolean(it.checked);
+    const readChecked = typeof it.checked === 'function' ? it.checked : () => checked;
+    const b = h('button', {class: 'mi' + (it.on ? ' on' : '') + (it.danger ? ' danger' : ''), role: check ? 'menuitemcheckbox' : 'menuitem'},
       leading, h('span', {}, it.label), it.key ? h('kbd', {}, it.key) : null);
-    b.onclick = () => { closeMenus(); it.fn && it.fn(); };
+    if (check || it.visible){
+      const sync = () => {
+        if (check){
+          const active = Boolean(readChecked());
+          b.classList.toggle('on',active);
+          b.setAttribute('aria-checked',String(active));
+        }
+        if (it.visible) b.hidden = !it.visible();
+      };
+      syncItems.push(sync);
+      sync();
+    }
+    if (check){
+      b.onclick = () => {
+        const next = !readChecked();
+        if (it.setChecked(next) === false) return;
+        checked = next;
+        m.syncItems();
+        if (m.isConnected && items.some(item => item.visible)) placeMenu(m,x,y);
+      };
+    } else b.onclick = () => { closeMenus(); it.fn && it.fn(); };
     m.appendChild(b);
   }
   placeMenu(m, x, y);
   return m;
 }
 function anchorBelow(el){ const r = el.getBoundingClientRect(); return [r.left, r.bottom + 6]; }
+function toggleAnchoredMenu(anchor,items,x,y){
+  const keepToolbarOverflow = !!toolbarOverflow?.panel.contains(anchor);
+  if (activeMenuAnchor === anchor){ closeMenus(keepToolbarOverflow); return null; }
+  const popup = menu(items,x,y,keepToolbarOverflow);
+  activeMenuAnchor = anchor;
+  anchor.setAttribute('aria-expanded','true');
+  return popup;
+}
 function openQuickAlign(anchor){
   if (S.crop || stepActive()) return;
   const count = alignmentItems([...S.sel]).length;
   if (count < 2) return;
-  if ($('#quickAlignMenu')){ closeMenus(); return; }
   const position = anchorBelow(anchor), owner = page();
   const item = (label,icon,axis,mode) => ({label,icon,fn:() => {
     if (page() === owner) applyQuickAlignment(SNAP_AXES[axis],mode);
     canvas.focus({preventScroll:true});
   }});
-  const popup = menu([
+  const popup = toggleAnchoredMenu(anchor,[
     item('Alinhar à esquerda','alignLeft',0,'lo'),
     item('Centralizar na horizontal','alignCenterX',0,'center'),
     item('Alinhar à direita','alignRight',0,'hi'),
@@ -11626,6 +11730,7 @@ function openQuickAlign(anchor){
       item('Igualar espaços na vertical','spaceY',1,'space')
     ] : [])
   ],...position);
+  if (!popup) return;
   popup.id = 'quickAlignMenu';
   popup.setAttribute('aria-label',tt('Alinhar'));
   const buttons = [...popup.querySelectorAll('[role="menuitem"]')];
@@ -11638,7 +11743,7 @@ function openQuickAlign(anchor){
     if (e.key === 'Escape' || e.key === 'Tab'){
       e.stopPropagation();
       if (e.key === 'Escape') e.preventDefault();
-      closeMenus();
+      closeMenus(!!toolbarOverflow?.panel.contains(anchor));
       const button = anchor.hidden ? $('#optbar .strip-more') : anchor;
       (button?.isConnected ? button : canvas).focus({preventScroll:true});
     } else if (next != null || e.key === 'ArrowLeft' || e.key === 'ArrowRight'){
@@ -11651,11 +11756,11 @@ function openQuickAlign(anchor){
 }
 function openThemeMenu(anchor){
   const [x, y] = anchorBelow(anchor);
-  menu(THEME_ORDER.map(k => ({label: THEMES[k].nome, on: S.settings.theme === k, fn: () => setTheme(k)})), x - 120, y);
+  toggleAnchoredMenu(anchor,THEME_ORDER.map(k => ({label: THEMES[k].nome, on: S.settings.theme === k, fn: () => setTheme(k)})), x - 120, y);
 }
 function openGridMenu(anchor){
   const [x, y] = anchorBelow(anchor);
-  menu([['none', 'Sem grade'], ['dots', 'Pontos'], ['squares', 'Quadriculado'], ['lines', 'Pautado']].map(([k, l]) => ({label: l, on: S.settings.grid === k, fn: () => { S.settings.grid = k; saveSettings(); S.dirty = true; syncTopButtons(); }})), x - 100, y);
+  toggleAnchoredMenu(anchor,[['none', 'Sem grade'], ['dots', 'Pontos'], ['squares', 'Quadriculado'], ['lines', 'Pautado']].map(([k, l]) => ({label: l, on: S.settings.grid === k, fn: () => { S.settings.grid = k; saveSettings(); S.dirty = true; syncTopButtons(); }})), x - 100, y);
 }
 function setTheme(k){
   S.settings.theme = k;
@@ -11683,10 +11788,22 @@ function setShapeRecognitionMode(mode){
 }
 function toggleAutoShape(){ setShapeRecognitionMode(shapeRecognitionMode() === 'auto' ? 'hold' : 'auto'); }
 function syncTopButtons(){
-  $('#b-magnet') && $('#b-magnet').classList.toggle('on', S.settings.magnet);
+  const magnet = $('#b-magnet'), fullscreen = $('#b-full');
+  magnet?.classList.toggle('on', S.settings.magnet);
+  magnet?.setAttribute('aria-pressed',String(!!S.settings.magnet));
+  fullscreen?.classList.toggle('on',!!document.fullscreenElement);
+  fullscreen?.setAttribute('aria-pressed',String(!!document.fullscreenElement));
   $('#b-wand') && $('#b-wand').classList.toggle('on', S.settings.autoShape);
   $('#b-grid') && $('#b-grid').classList.toggle('on', S.settings.grid !== 'none');
+  syncFullscreenButton();
   updateBridgeIndicator();
+}
+function syncFullscreenButton(){
+  const button = $('#b-full');
+  if (!button) return;
+  const active = Boolean(document.fullscreenElement);
+  button.setAttribute('aria-pressed',String(active));
+  button.classList.toggle('on',active);
 }
 function toggleFullscreen(){
   try {
@@ -11705,11 +11822,15 @@ function toggleUI(){
   if (stop && S.uiHidden) $('#flash').classList.remove('show');
 }
 
-function openLewisStyle(anchor, bounds = anchor.getBoundingClientRect()){
-  closeMenus();
+function openLewisStyle(anchor, bounds = anchor.getBoundingClientRect(), refresh = false){
+  const keepOverflow = !!toolbarOverflow?.panel.contains(anchor);
+  if (activeMenuAnchor === anchor && !refresh){ closeMenus(keepOverflow); return; }
+  closeMenus(keepOverflow);
+  activeMenuAnchor = anchor;
+  anchor.setAttribute('aria-expanded','true');
   const L = S.settings.lewis;
   const p = h('div', {class: 'popover lewis-style'});
-  const upd = (k, v) => { L[k] = v; saveSettings(); _clearElColors(); clearMeasureCache(); S.dirty = true; renderOptBar(); openLewisStyle(anchor, bounds); };
+  const upd = (k, v) => { L[k] = v; saveSettings(); _clearElColors(); clearMeasureCache(); S.dirty = true; openLewisStyle(anchor, bounds, true); };
   const row = (label, ctrl) => h('div', {class: 'prow'}, h('span', {}, label), ctrl);
   const tog = (k, label, title) => h('label', {class: 'tog', title: title || ''}, h('input', {type: 'checkbox', checked: !!L[k], onchange: e => upd(k, e.target.checked)}), h('i'), h('span', {}, label));
   p.append(
@@ -11731,7 +11852,7 @@ function openLewisStyle(anchor, bounds = anchor.getBoundingClientRect()){
 
 function openMainMenu(anchor){
   const [x, y] = anchorBelow(anchor);
-  menu([
+  toggleAnchoredMenu(anchor,[
     {label: 'Novo quadro', icon: 'plus', fn: newBoard},
     {label: 'Abrir quadro…', icon: 'open', key: 'Ctrl+O', fn: () => $('#openInput').click()},
     {label: 'Salvar quadro (.json)', icon: 'save', key: 'Ctrl+S', fn: saveBoard},
@@ -11742,7 +11863,7 @@ function openMainMenu(anchor){
     '-',
     {label: 'Ocultar a interface', icon: 'eye', key: 'U', fn: toggleUI},
     {label: 'Aulas prontas…', icon: 'book', fn: openLectures},
-    {label: stepsText('Passos…', 'Steps…'), icon: 'play', fn: openVisualSteps},
+    {label: stepsText('Passos…', 'Steps…'), icon: 'play', on: !!$('#visualStepsPanel'), fn: toggleVisualSteps},
     {label: 'Roteiro da página…', icon: 'play', fn: openSceneScript},
     {label: LANG === 'en' ? 'Animation script…' : 'Roteiro de animação…', icon: 'zap', fn: openMotionScript},
     ...(ic677SymmetryChapters().length ? [{label: LANG === 'en' ? 'Lecture chapters…' : 'Capítulos da aula…',
@@ -11759,7 +11880,7 @@ function openMainMenu(anchor){
 }
 function openInsertMenu(anchor){
   const r = anchor.getBoundingClientRect(), at = () => centerWorld();
-  menu([
+  toggleAnchoredMenu(anchor,[
     {label:'Imagem, vídeo ou arquivo…',icon:'image',key:'I',fn:() => $('#fileInput').click()},
     '-',
     {label:'Tabela',icon:'tbl',fn:() => insertTable(at())},
@@ -11772,7 +11893,7 @@ function openInsertMenu(anchor){
 }
 function openOtherModels(anchor){
   const r = anchor.getBoundingClientRect(), at = () => centerWorld();
-  menu([
+  toggleAnchoredMenu(anchor,[
     {label:'Modelo de partículas: sólido',icon:'dots',fn:() => insertPbox(at(),'s')},
     {label:'Modelo de partículas: líquido',icon:'dots',fn:() => insertPbox(at(),'l')},
     {label:'Modelo de partículas: gás',icon:'dots',fn:() => insertPbox(at(),'g')},
@@ -11784,7 +11905,8 @@ function openPageMenu(anchor){
   const r = anchor.getBoundingClientRect();
   const items = S.doc.pages.map((pg, i) => ({label: `${i + 1}. ${tt(pg.name)}`, on: i === S.doc.cur, fn: () => gotoPage(i)}));
   items.push('-', {label: 'Renomear página', fn: renamePage}, {label: 'Duplicar página', icon: 'dup', fn: duplicatePage}, {label: 'Excluir página', icon: 'trash', danger: true, fn: deletePage});
-  const m = menu(items, r.left, r.top - 10);
+  const m = toggleAnchoredMenu(anchor,items,r.left,r.top - 10);
+  if (!m) return;
   const mr = m.getBoundingClientRect();
   m.style.top = Math.max(8, r.top - mr.height - 8) / uiZoom() + 'px';
 }
@@ -11815,8 +11937,13 @@ function showContextMenu(x, y, hit, wx, wy){
       {label: 'Carga +1', key: '+', fn: () => { pushUndo(); editFormalCharge(a,(a.q || 0) + 1); afterChange(); }},
       {label: 'Carga −1', key: '−', fn: () => { pushUndo(); editFormalCharge(a,(a.q || 0) - 1); afterChange(); }},
       {label: 'Zerar carga', fn: () => { pushUndo(); editFormalCharge(a,0); afterChange(); }},
-      {label: 'Carga parcial δ+', on: a.pc === '+', fn: () => { pushUndo(); if (a.pc === '+') delete a.pc; else a.pc = '+'; afterChange(); }},
-      {label: 'Carga parcial δ−', on: a.pc === '-', fn: () => { pushUndo(); if (a.pc === '-') delete a.pc; else a.pc = '-'; afterChange(); }},
+      ...[['+', 'Carga parcial δ+'], ['-', 'Carga parcial δ−']].map(([value,label]) => ({
+        label, checked: () => a.pc === value, setChecked: on => {
+          pushUndo();
+          if (on) a.pc = value; else delete a.pc;
+          afterChange();
+        },
+      })),
       ...[['formal', 'Posição automática da carga formal'], ['partial', 'Posição automática da carga parcial']]
         .filter(([kind]) => chargeOffset(a, kind))
         .map(([kind, label]) => ({label, fn: () => setChargeOffset(a, kind, null)})),
@@ -11836,12 +11963,12 @@ function showContextMenu(x, y, hit, wx, wy){
         else if (selM.length < 2) out.push({label: 'Ligação metálica: arraste até outro metal', disabled: true, fn: () => flashHint(tt('Arraste deste átomo até outro metal (ou selecione vários metais)'))});
         return out.length ? [...out, '-'] : [];
       })() : []),
-      {label: 'Orbitais híbridos', icon: 'orbital', fn: () => atomOrbAction('hyb', [a])},
-      {label: 'Orbital p ⟂ (sistema π)', icon: 'orbital', fn: () => atomOrbAction('perp', [a])},
-      {label: 'Orbital s', fn: () => atomOrbAction('s', [a])},
-      ...(hasAtomOrbitals(a) ? [{label: 'Remover orbitais deste átomo', fn: () => atomOrbAction('clear', [a])}] : []),
+      ...[['hyb','Orbitais híbridos','orbital'],['perp','Orbital p ⟂ (sistema π)','orbital'],['s','Orbital s']]
+        .map(([kind,label,orbIcon]) => ({label,icon:orbIcon,checked:() => atomOrbitalOverlayShown(kind,[a]),
+          visible:() => atomOrbitalAvailable(kind,a),setChecked:on => atomOrbAction(kind,[a],on)})),
+      {label: 'Remover orbitais deste átomo', visible: () => hasAtomOrbitals(a), fn: () => atomOrbAction('clear', [a])},
       '-',
-      {label: a.glow ? 'Remover destaque' : 'Destacar', icon: 'glow', fn: () => { pushUndo(); a.glow = a.glow ? null : 'glow'; afterChange(); }},
+      highlightMenuItem(a),
       {label: 'Selecionar molécula', fn: () => { setTool('select'); selectMolecule(a.id); }},
       {label: 'Ver molécula em 3D', icon: 'cube', fn: () => open3D(moleculeIds(a.id, ['cov', 'dat', 'ion']))},
     );
@@ -11866,7 +11993,7 @@ function showContextMenu(x, y, hit, wx, wy){
       {label: 'Interação iônica', on: b.k === 'ion', fn: setK('ion', 1)},
       {label: 'Ligação de hidrogênio', on: b.k === 'hb', fn: setK('hb', 1)},
       '-',
-      {label: b.glow ? 'Remover destaque' : 'Destacar', icon: 'glow', fn: () => { pushUndo(); b.glow = b.glow ? null : 'glow'; afterChange(); }},
+      highlightMenuItem(b),
       ...animMenuItems(hit),
       palRow(c => { pushUndo(); b.c = c; afterChange(); }, b.c),
       {label: 'Travar', icon: 'lock', fn: () => toggleLock([b.id], true)},
@@ -11886,8 +12013,7 @@ function showContextMenu(x, y, hit, wx, wy){
       if (cell){
         const e = cell.e, marked = ptabMarked(o, e.Z);
         items.push({label: e.sym + ' · ' + tt(e.nome), header: true},
-          {label: ptabElementLabel(marked ? 'Remover destaque de {symbol}' : 'Destacar {symbol}', e),
-            icon: 'glow', fn: () => setPTabMark(o, e.Z, !marked)});
+          {label: ptabElementLabel('Destacar {symbol}',e),icon:'glow',checked:marked,setChecked:on => setPTabMark(o,e.Z,on)});
         if (ptabCanExtract(o)){
           items.push({label: ptabElementLabel(o.mode === 'crop' ? 'Separar {symbol} do recorte' : 'Copiar {symbol} para a lousa', e),
             icon: 'copy', fn: () => selectPTabTile(extractPTabElement(o, e.Z))});
@@ -11903,7 +12029,8 @@ function showContextMenu(x, y, hit, wx, wy){
     if (o.t === 'sea') items.push(...seaContextItems(o));
     if (o.t === 'mo') items.push(...moContextItems(o, wx, wy));
     if (o.t === 'text') items.push({label: 'Editar texto', fn: () => startTextEdit(o)}, {label: 'Formatar texto…', fn: () => formatBoardText(o)}, {label: 'Formatar como química (H2O → H₂O)', fn: () => chemifyTexts([o])},
-      {label: 'Equação (frações e índices, como no LaTeX)', on: !!o.math, fn: () => { pushUndo(); if (o.math) delete o.math; else o.math = true; afterChange(); }});
+      {label: 'Equação (frações e índices, como no LaTeX)', checked: !!o.math,
+        setChecked: on => { pushUndo(); if (on) o.math = true; else delete o.math; afterChange(); }});
     if (o.t === 'table') items.push(...tableContextItems(o, wx, wy));
     if (o.t === 'chart') items.push(...chartContextItems(o));
     if (o.t === 'pbox') items.push(...pboxContextItems(o));
@@ -11916,7 +12043,7 @@ function showContextMenu(x, y, hit, wx, wy){
     items.push(...animMenuItems(hit));
     items.push({label: 'Travar', icon: 'lock', fn: () => toggleLock([o.id], true)});
     items.push(
-      {label: o.glow ? 'Remover destaque' : 'Destacar', icon: 'glow', fn: () => { pushUndo(); o.glow = o.glow ? null : 'glow'; afterChange(); }},
+      highlightMenuItem(o),
       {label: 'Trazer para frente', icon: 'front', fn: () => bringToFront([o.id])},
       {label: 'Enviar para trás', icon: 'back', fn: () => sendToBack([o.id])},
       {label: 'Duplicar', icon: 'dup', key: 'Ctrl+D', fn: duplicateSel},
@@ -11958,6 +12085,7 @@ function updatePageBar(){
 }
 function gotoPage(i, opts = {}){
   if (i < 0 || i >= S.doc.pages.length) return;
+  closeMenus();
   if (i !== S.doc.cur){
     if (P?.mode === 'erase' || P?.mode === 'rotate' || P?.mode === 'chain' || P?.mode === 'charge' || P?.mode === 'pair') cancelGesture();
     stopViewAnim(); STEP.bridge = null; MO.sel = null; S.moHover = null; S.moPreview = null;
@@ -12345,8 +12473,9 @@ function initKeyboard(){
     if (k === 'Escape' && S.stepPlacement){ e.preventDefault(); cancelStepPlacement(); return; }
     if (k === 'Escape' && closeToolbarOverflow(true)){ e.preventDefault(); return; }
     if (tgt?.closest?.('#visualStepsPanel') && k === 'Escape'){ e.preventDefault(); closeVisualSteps(true); return; }
-    const toolbar = tgt?.closest?.('#topbar, .toolbar-overflow, #visualStepsPanel');
+    const toolbar = tgt?.closest?.('#topbar, #toolrail, .toolbar-overflow, #visualStepsPanel');
     if (toolbar && (k === 'Tab' || k === ' ' || k === 'Enter')) return;
+    if ((k === ' ' || k === 'Enter') && tgt?.closest?.('.menu button')) return;
     if (S.crop && (k === 'Enter' || k === 'Escape')){ e.preventDefault(); endCrop(k === 'Enter'); return; }
     if (k === ' '){ if (!S.spaceDown){ S.spaceDown = true; canvas.style.cursor = 'grab'; } e.preventDefault(); return; }
     if (mod){
@@ -12371,11 +12500,12 @@ function initKeyboard(){
       closeMenus();
       if (P) cancelGesture();
       else if (stepActive()) animEscape();
+      else if (cancelOrbitalPlacement(true)) e.preventDefault();
       else if (S.spOrbitId) spSetOrbitMode(null,tgt?.hasAttribute('data-sp-orbit'));
       else if (S.tool === 'mo' && MO.sel){ MO.sel = null; renderOptBar(); S.dirty = true; }
       else if (S.sel.size){ S.sel.clear(); updateSelectionUI(); }
       else if (animEscape()) {}
-      else if (S.tool === 'spot' || S.tool === 'laser') setTool('lewis');
+      else if (isPointerTool(S.tool)) chooseTool(S.tool);
       else if (S.uiHidden) toggleUI();
       return;
     }
@@ -12415,11 +12545,11 @@ function initKeyboard(){
     if (k === '?' || k === 'F1'){ e.preventDefault(); openHelp(); return; }
     const kl = k.toLowerCase();
     if (e.shiftKey && kl === 'g'){ return; }
-    if (TOOL_KEYS[kl] && !e.altKey){ setTool(TOOL_KEYS[kl]); return; }
+    if (TOOL_KEYS[kl] && !e.altKey){ if (!e.repeat || !isPointerTool(TOOL_KEYS[kl])) chooseTool(TOOL_KEYS[kl]); return; }
     switch (kl){
       case 'c': toggleCalc(); break;
       case 'q': optimizeDrawing(); break;
-      case 'd': open3DFromSelection(); break;
+      case 'd': toggle3DFromSelection(); break;
       case 'k': openGenerator(); break;
       case 'j': openAssistant(); break;
       case 'w': toggleOrbitals(); break;
@@ -13108,7 +13238,14 @@ function buildPTable(){
   const modeSeg = h('div', {class: 'seg', id: 'ptMode'});
   const cmSeg = h('div', {class: 'seg small', id: 'ptCm'});
   const actions = h('div', {class: 'ptactions', id: 'ptActions'});
-  const pin = h('button', {class: 'ibtn', id: 'ptPin', title: 'Manter aberta após escolher um elemento', html: '<svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 17v5M9 3h6l-1 6 3 3v2H7v-2l3-3z"/></svg>', onclick: () => { PT.pinned = !PT.pinned; pin.classList.toggle('on', PT.pinned); }});
+  const pin = h('button', {class: 'ibtn' + (PT.pinned ? ' on' : ''), id: 'ptPin', title: 'Manter aberta após escolher um elemento',
+    'aria-pressed':String(PT.pinned),
+    html: '<svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 17v5M9 3h6l-1 6 3 3v2H7v-2l3-3z"/></svg>',
+    onclick: () => {
+      PT.pinned = !PT.pinned;
+      pin.classList.toggle('on',PT.pinned);
+      pin.setAttribute('aria-pressed',String(PT.pinned));
+    }});
   const close = h('button', {class: 'ibtn', title: 'Fechar (Tab)', 'aria-label': 'Fechar', html: '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg>', onclick: () => togglePTable(false)});
   head.append(title, modeSeg, cmSeg, h('div', {class: 'grow'}), pin, close);
   const grid = h('div', {class: 'ptgrid', id: 'ptGrid'});
@@ -13254,7 +13391,12 @@ function togglePTable(force){
   const p = $('#ptPanel');
   p.classList.toggle('open', PT.open);
   if (PT.open){ refreshPTable(); showDetail(EL[S.settings.lewis.element] || ELEMENTS[0]); }
-  $('#rb-table') && $('#rb-table').classList.toggle('on', PT.open);
+  else { S.replaceAtom = null; PT.paint = null; }
+  const button = $('#rb-table');
+  if (button){
+    button.classList.toggle('on',PT.open);
+    button.setAttribute('aria-expanded',String(PT.open));
+  }
 }
 function ptabCellAt(o, x, y){
   const {cells, cs} = ptabLayout(o);
@@ -13459,8 +13601,10 @@ function buildCalc(){
     keys.appendChild(r);
   });
   const toBoard = h('button', {class: 'ctool', id:'calcToBoard', title: 'Escrever a conta e o resultado no quadro', onclick: calcToBoard}, 'Levar para o quadro');
-  const constBtn = h('button', {class: 'ctool', title: 'Constantes físico-químicas', onclick: () => p.classList.toggle('consts-open')}, 'Constantes');
-  const constList = h('div', {class: 'cconsts'});
+  const constBtn = h('button', {class: 'ctool', title: 'Constantes físico-químicas',
+    'aria-controls':'calcConstants','aria-expanded':'false',
+    onclick: () => constBtn.setAttribute('aria-expanded',String(p.classList.toggle('consts-open')))}, 'Constantes');
+  const constList = h('div', {class: 'cconsts', id:'calcConstants'});
   for (const [sym, name, m, ex, unit] of CONSTS){
     const b = h('button', {class: 'cc', title: name, html: `<b>${sym}</b><span>${decSep(m)}${ex ? ' × 10' + toSup(ex) : ''}</span><small>${unit}</small>`});
     b.onclick = () => { calcInsertNumber(m, ex); p.focus(); };
@@ -13478,9 +13622,13 @@ function toggleCalc(force){
   CALC.open = force == null ? !CALC.open : force;
   const p = $('#calcPanel');
   p.classList.toggle('open', CALC.open);
-  if (CALC.open) setTimeout(() => p.focus(), 30);
+  if (CALC.open) setTimeout(() => { if (CALC.open) p.focus(); }, 30);
   else canvas.focus();
-  $('#rb-calc') && $('#rb-calc').classList.toggle('on', CALC.open);
+  const button = $('#rb-calc');
+  if (button){
+    button.classList.toggle('on',CALC.open);
+    button.setAttribute('aria-expanded',String(CALC.open));
+  }
 }
 function calcInsertNumber(m, ex){
   if (CALC.menu || CALC.error || CALC.table?.screen === 'result') return;
@@ -14921,16 +15069,20 @@ function build3DPanel(){
 function render3DBar(){
   const bar = $('#v3Bar'); bar.innerHTML = '';
   const rebuild = () => { V3.needBuild = true; render3DBar(); };
+  const canShowPairs = V3.style !== 'sf';
+  const pairs = toggleChip('Pares isolados', 'Nuvens dos pares isolados do átomo central', () => { V3.showLP = !V3.showLP; rebuild(); }, canShowPairs && V3.showLP);
+  const allPairs = toggleChip('Todos os pares', 'Também os pares dos átomos terminais', () => { V3.allLP = !V3.allLP; rebuild(); }, canShowPairs && V3.showLP && V3.allLP);
+  pairs.disabled = !canShowPairs;
+  allPairs.disabled = !canShowPairs || !V3.showLP;
   bar.append(
     seg([['bs', 'Bolas e varetas'], ['sf', 'Espaço preenchido'], ['st', 'Varetas']], V3.style, v => { V3.style = v; rebuild(); }, 'small'),
-    chip('Pares isolados', 'Nuvens dos pares isolados do átomo central', () => { V3.showLP = !V3.showLP; rebuild(); }, V3.showLP),
-    chip('Todos os pares', 'Também os pares dos átomos terminais', () => { V3.allLP = !V3.allLP; rebuild(); }, !!V3.allLP),
-    chip('Ângulos', 'Arcos com os ângulos de ligação', () => { V3.showAngles = !V3.showAngles; render3DBar(); }, V3.showAngles),
-    chip('Rótulos', '', () => { V3.showLabels = !V3.showLabels; render3DBar(); }, V3.showLabels),
-    chip('Girar', 'Rotação automática', () => { V3.auto = !V3.auto; render3DBar(); }, V3.auto),
-    chip('Medir', 'Clique em 2 átomos para distância ou 3 para ângulo', () => { V3.measure = !V3.measure; V3.picks = []; if (V3.model) V3.model.measureTxt = ''; render3DBar(); render3DInfo(); }, V3.measure),
+    pairs, allPairs,
+    toggleChip('Ângulos', 'Arcos com os ângulos de ligação', () => { V3.showAngles = !V3.showAngles; render3DBar(); }, V3.showAngles),
+    toggleChip('Rótulos', '', () => { V3.showLabels = !V3.showLabels; render3DBar(); }, V3.showLabels),
+    toggleChip('Girar', 'Rotação automática', () => { V3.auto = !V3.auto; render3DBar(); }, V3.auto),
+    toggleChip('Medir', 'Clique em 2 átomos para distância ou 3 para ângulo', () => { V3.measure = !V3.measure; V3.picks = []; if (V3.model) V3.model.measureTxt = ''; render3DBar(); render3DInfo(); }, V3.measure),
     h('div', {class: 'grow'}),
-    chip(V3.big ? 'Reduzir' : 'Ampliar', 'Painel grande para projetar', () => { V3.big = !V3.big; $('#v3Panel').classList.toggle('big', V3.big); render3DBar(); setTimeout(resize3D, 30); }, V3.big, 'full'),
+    toggleChip('Ampliar', 'Painel grande para projetar', () => { V3.big = !V3.big; $('#v3Panel').classList.toggle('big', V3.big); render3DBar(); setTimeout(resize3D, 30); }, V3.big, 'full'),
     h('button', {class: 'btn small ghost', onclick: snapshot3D, title: 'Coloca a imagem atual do modelo no quadro'}, 'Inserir como imagem'),
     h('button', {class: 'btn small', onclick: insert3DModel, title: 'Coloca um modelo que pode girar no quadro e receber operações do roteiro'}, 'Inserir modelo 3D'));
 }
@@ -14961,7 +15113,17 @@ function toggle3D(force){
   V3.open = force == null ? !V3.open : force;
   $('#v3Panel').classList.toggle('open', V3.open);
   if (V3.open){ resize3D(); if (!V3.raf) V3.raf = requestAnimationFrame(loop3D); }
-  $('#rb-cube') && $('#rb-cube').classList.toggle('on', V3.open);
+  const dock = $('#rb-cube');
+  dock?.classList.toggle('on',V3.open);
+  dock?.setAttribute('aria-expanded',String(V3.open));
+  for (const button of $$('[data-v3-toggle]')){
+    button.classList.toggle('on',V3.open);
+    button.setAttribute('aria-pressed',String(V3.open));
+  }
+}
+function toggle3DFromSelection(){
+  if (V3.open) toggle3D(false);
+  else open3DFromSelection();
 }
 function resize3D(){
   if (G3.ok){ G3.lastW = 0; gl3Resize(); return; }
@@ -15062,6 +15224,7 @@ function draw3D(cv, bg){
   }
   items.sort((p, q) => p.z - q.z);
   for (const it of items) it.draw();
+  draw3DAngles(c,m,P,proj,W/(cv.clientWidth || W));
   // medidas
   if (V3.picks.length){
     c.save(); c.strokeStyle = '#ffd60a'; c.lineWidth = 2 * (W / cv.clientWidth || 1); c.setLineDash([4, 4]);
@@ -15143,7 +15306,7 @@ function nativeModelLonePairs(model, sites){
   });
 }
 function nativeLonePairsShown(o){
-  if (!Array.isArray(o.lonePairs)) return false;
+  if (o.showLonePairs === false || !Array.isArray(o.lonePairs)) return false;
   if (o.lonePairMode === 'all') return o.lonePairs.length > 0;
   return o.lonePairMode === 'central' && o.lonePairs.slice(0,SC_MOLECULE_ATOMS*4).some(lp => lp && !lp.terminal);
 }
@@ -15173,7 +15336,9 @@ function toggleNativeLonePairs(o){
     return;
   }
   pushUndo();
-  o.lonePairMode = nativeLonePairsShown(o) ? 'off' : 'all';
+  o.showLonePairs = !nativeLonePairsShown(o);
+  if (o.showLonePairs && (o.lonePairMode !== 'central' ||
+      !pairs.slice(0,SC_MOLECULE_ATOMS*4).some(lp => lp && !lp.terminal))) o.lonePairMode = 'all';
   o.lonePairs = pairs;
   afterChange();
   updateSelectionUI();
@@ -15227,8 +15392,9 @@ function insert3DModel(){
   const [cx,cy] = toWorld(A.l+width*0.75,A.t+height*0.53);
   const size = Math.min(450,width*0.36,height*0.48)/view().s;
   pushUndo();
-  const pairMode = !V3.showLP || V3.style === 'sf' ? 'off' : V3.allLP ? 'all' : 'central';
+  const pairMode = V3.allLP ? 'all' : 'central';
   const target = nativeModelFromGeometry(model,V3.R,V3.style,V3.showLabels,{cx,cy,size},pairMode);
+  if (!V3.showLP || V3.style === 'sf') target.showLonePairs = false;
   const atoms = target.sites.map(site=>getObj(site.sourceAtomId));
   if (atoms.every(a=>a?.t === 'atom')){
     const ids = new Set(atoms.map(a=>a.id));
@@ -15852,7 +16018,34 @@ function gl3Overlay(target){
   const P = m.atoms.map(a => gl3Project(a.p));
   G3.proj = P;
   V3.lastProj = P;
-  // arcos de ângulo
+  draw3DAngles(c,m,P,gl3Project,d);
+  // rótulos
+  if (V3.showLabels){
+    const order = P.map((p, i) => i).sort((i, j) => P[i].z - P[j].z);
+    for (const i of order){
+      const a = m.atoms[i], p = P[i];
+      const rpx = atomRadius3D(a.el) / Math.max(0.1, -p.z) * (H / 2) / Math.tan(G3_FOV / 2 * DEG);
+      if (rpx < 6 * d) continue;
+      const fs = clamp(rpx * 0.75, 10 * d, 28 * d);
+      c.font = `600 ${fs}px ${FONT_STACKS.sans}`;
+      c.textAlign = 'center'; c.textBaseline = 'middle';
+      const col = gl3Color(a.el), light = luminance(col) > 0.45;
+      c.lineWidth = 3 * d; c.strokeStyle = light ? 'rgba(255,255,255,.75)' : 'rgba(0,0,0,.55)';
+      c.strokeText(a.el, p.x, p.y + 1);
+      c.fillStyle = light ? '#1a1d24' : '#ffffff';
+      c.fillText(a.el, p.x, p.y + 1);
+    }
+  }
+  // medidas
+  if (V3.picks.length){
+    c.save(); c.strokeStyle = '#ffd60a'; c.lineWidth = 2 * d; c.setLineDash([5 * d, 5 * d]);
+    c.beginPath(); V3.picks.forEach((i, k) => k ? c.lineTo(P[i].x, P[i].y) : c.moveTo(P[i].x, P[i].y)); c.stroke();
+    c.setLineDash([]);
+    for (const i of V3.picks){ c.beginPath(); c.arc(P[i].x, P[i].y, 16 * d, 0, TAU); c.stroke(); }
+    c.restore();
+  }
+}
+function draw3DAngles(c,m,P,project,d){
   if (V3.showAngles){
     const placed = [];
     const centers = m.centers.filter(i => m.atoms[i].nb.length >= 2).sort((a, b) => m.atoms[b].nb.length - m.atoms[a].nb.length).slice(0, 3);
@@ -15887,7 +16080,7 @@ function gl3Overlay(target){
           if (om < 1e-3) w = best.u;
           else if (Math.abs(om - Math.PI) < 1e-3){ const perp = v3norm(v3cross(best.u, Math.abs(best.u[2]) < 0.9 ? [0, 0, 1] : [1, 0, 0])); w = v3norm(v3add(v3mul(best.u, Math.cos(Math.PI * t)), v3mul(perp, Math.sin(Math.PI * t)))); }
           else w = v3add(v3mul(best.u, Math.sin((1 - t) * om) / Math.sin(om)), v3mul(best.v, Math.sin(t * om) / Math.sin(om)));
-          pts.push(gl3Project(v3add(a.p, v3mul(w, rr))));
+          pts.push(project(v3add(a.p, v3mul(w, rr))));
         }
         c.save();
         c.strokeStyle = '#ffd54a'; c.lineWidth = 2.4 * d; c.lineCap = 'round';
@@ -15908,31 +16101,6 @@ function gl3Overlay(target){
         c.restore();
       }
     }
-  }
-  // rótulos
-  if (V3.showLabels){
-    const order = P.map((p, i) => i).sort((i, j) => P[i].z - P[j].z);
-    for (const i of order){
-      const a = m.atoms[i], p = P[i];
-      const rpx = atomRadius3D(a.el) / Math.max(0.1, -p.z) * (H / 2) / Math.tan(G3_FOV / 2 * DEG);
-      if (rpx < 6 * d) continue;
-      const fs = clamp(rpx * 0.75, 10 * d, 28 * d);
-      c.font = `600 ${fs}px ${FONT_STACKS.sans}`;
-      c.textAlign = 'center'; c.textBaseline = 'middle';
-      const col = gl3Color(a.el), light = luminance(col) > 0.45;
-      c.lineWidth = 3 * d; c.strokeStyle = light ? 'rgba(255,255,255,.75)' : 'rgba(0,0,0,.55)';
-      c.strokeText(a.el, p.x, p.y + 1);
-      c.fillStyle = light ? '#1a1d24' : '#ffffff';
-      c.fillText(a.el, p.x, p.y + 1);
-    }
-  }
-  // medidas
-  if (V3.picks.length){
-    c.save(); c.strokeStyle = '#ffd60a'; c.lineWidth = 2 * d; c.setLineDash([5 * d, 5 * d]);
-    c.beginPath(); V3.picks.forEach((i, k) => k ? c.lineTo(P[i].x, P[i].y) : c.moveTo(P[i].x, P[i].y)); c.stroke();
-    c.setLineDash([]);
-    for (const i of V3.picks){ c.beginPath(); c.arc(P[i].x, P[i].y, 16 * d, 0, TAU); c.stroke(); }
-    c.restore();
   }
 }
 function gl3Snapshot(){
@@ -16738,8 +16906,8 @@ function drawRingPreview(c){
 function ringOptBar(add, sep){
   const T = S.settings.tools.ring, L = S.settings.lewis;
   add(seg(RING_KINDS.map(([id, n, arom, name]) => [id, ringIcon(n, arom), name]), T.kind, v => { T.kind = v; saveSettings(); renderOptBar(); }, 'glyphs rings'), sep(),
-    chip('H', 'Acrescentar os hidrogênios (C–H) nos átomos do anel', () => { T.h = !T.h; saveSettings(); renderOptBar(); }, T.h),
-    chip('Esqueleto', 'Fórmula de esqueleto: carbonos viram vértices e os H ligados a C ficam ocultos', toggleSkeletal, !!L.skeletal));
+    toggleChip('H', 'Acrescentar os hidrogênios (C–H) nos átomos do anel', () => { T.h = !T.h; saveSettings(); renderOptBar(); }, T.h, null,'ring-hydrogens'),
+    toggleChip('Esqueleto', 'Fórmula de esqueleto: carbonos viram vértices e os H ligados a C ficam ocultos', toggleSkeletal, L.skeletal, null,'skeletal'));
 }
 function toggleSkeletal(){
   const L = S.settings.lewis; L.skeletal = !L.skeletal; saveSettings(); clearMeasureCache(); S.dirty = true; renderOptBar();
@@ -17085,7 +17253,12 @@ function buildOrbPanel(){
   document.body.appendChild(p);
   makeDraggable(p, head);
   ORB.ok = orbGLInit(stage);
-  stage.addEventListener('pointerdown', e => { if (ORB.view !== '3d') return; ORB.drag = {x: e.clientX, y: e.clientY}; stage.setPointerCapture(e.pointerId); ORB.auto = false; });
+  stage.addEventListener('pointerdown', e => {
+    if (ORB.view !== '3d' || !ORB.ok) return;
+    ORB.drag = {x: e.clientX, y: e.clientY};
+    stage.setPointerCapture(e.pointerId);
+    if (ORB.auto){ ORB.auto = false; orbRefreshUI(); }
+  });
   stage.addEventListener('pointermove', e => {
     if (!ORB.drag || !ORB.ok) return;
     const dx = e.clientX - ORB.drag.x, dy = e.clientY - ORB.drag.y;
@@ -17525,14 +17698,14 @@ function orbRefreshUI(){
   bar.append(seg([['3d', '3D'], ['2d', '2D'], ['radial', 'Radial']], ORB.view, v => { ORB.view = v; orbRefreshUI(); orbDraw(); }, 'small'));
   if (ORB.view === '3d'){
     bar.append(seg([['surf', 'Superfície'], ['cloud', 'Nuvem']], ORB.style3, v => { ORB.style3 = v; re(); }, 'small'),
-      chip('Corte', 'Corta a metade da frente para mostrar os nós radiais', () => { ORB.cut = !ORB.cut; re(); }, ORB.cut),
-      chip('Nós', 'Superfícies nodais (planos, cones e esferas onde ψ = 0)', () => { ORB.nodes = !ORB.nodes; re(); }, ORB.nodes),
-      chip('Eixos', '', () => { ORB.axes = !ORB.axes; re(); }, ORB.axes),
-      chip('Girar', 'Rotação automática', () => { ORB.auto = !ORB.auto; orbRefreshUI(); }, ORB.auto));
+      toggleChip('Corte', 'Corta a metade da frente para mostrar os nós radiais', () => { ORB.cut = !ORB.cut; re(); }, ORB.cut),
+      toggleChip('Nós', 'Superfícies nodais (planos, cones e esferas onde ψ = 0)', () => { ORB.nodes = !ORB.nodes; re(); }, ORB.nodes),
+      toggleChip('Eixos', '', () => { ORB.axes = !ORB.axes; re(); }, ORB.axes),
+      toggleChip('Girar', 'Rotação automática', () => { ORB.auto = !ORB.auto; orbRefreshUI(); }, ORB.auto));
   } else if (ORB.view === '2d'){
     bar.append(seg([['xz', 'xz'], ['xy', 'xy'], ['yz', 'yz']], ORB.plane, v => { ORB.plane = v; orbRefreshUI(); orbDraw(); }, 'small'),
       seg([['phase', 'Fase'], ['density', 'Densidade']], ORB.mode2, v => { ORB.mode2 = v; orbRefreshUI(); orbDraw(); }, 'small'),
-      chip('Contornos', 'Contorno da superfície e nós', () => { ORB.contours = !ORB.contours; orbRefreshUI(); orbDraw(); }, ORB.contours));
+      toggleChip('Contornos', 'Contorno da superfície e nós', () => { ORB.contours = !ORB.contours; orbRefreshUI(); orbDraw(); }, ORB.contours));
   }
   if (ORB.view !== 'radial'){
     const pr = h('label', {class: 'orbprob', title: tt('A superfície envolve esta fração da probabilidade de encontrar o elétron')},
@@ -17550,9 +17723,10 @@ function orbRefreshUI(){
   // rodapé
   const foot = $('#orbFoot'); foot.innerHTML = '';
   foot.append(
-    chip(ORB.big ? 'Reduzir' : 'Ampliar', 'Painel grande para projetar', () => { ORB.big = !ORB.big; $('#orbPanel').classList.toggle('big', ORB.big); orbRefreshUI(); setTimeout(orbResize, 30); }, ORB.big, 'full'),
+    toggleChip(ORB.big ? 'Reduzir' : 'Ampliar', 'Painel grande para projetar', () => { ORB.big = !ORB.big; $('#orbPanel').classList.toggle('big', ORB.big); orbRefreshUI(); setTimeout(orbResize, 30); }, ORB.big, 'full','orb-size'),
     h('div', {class: 'grow'}),
-    h('button', {class: 'btn ghost small', onclick: orbStartPlacing, title: tt('Prende este orbital num átomo de uma estrutura do quadro')}, 'Colocar num átomo'),
+    toggleChip('Colocar num átomo','Prende este orbital num átomo de uma estrutura do quadro',
+      toggleOrbitalPlacement,!!S.placeOrb,null,'orbital-placement'),
     h('button', {class: 'btn ghost small', onclick: orbInsertImage, title: tt('Coloca a imagem da vista atual no quadro')}, 'Inserir imagem'),
     S.settings.orb.insert === 'persp' || S.settings.orb.insert === 'cut'
       ? h('button', {class: 'btn small', onclick: () => orbInsertDrawing(HYB[ORB.form] ? 'cut' : S.settings.orb.insert), title: 'Desenho vetorial: em perspectiva (x, y, z) ou em corte num plano; dá para mover, girar, mudar cores e tamanho'}, 'Inserir desenho editável')
@@ -17563,7 +17737,10 @@ function toggleOrbitals(force){
   ORB.open = force == null ? !ORB.open : force;
   $('#orbPanel').classList.toggle('open', ORB.open);
   if (ORB.open){ setTimeout(orbResize, 20); if (!ORB.raf) ORB.raf = requestAnimationFrame(orbLoop); }
-  $('#rb-orbital') && $('#rb-orbital').classList.toggle('on', ORB.open);
+  else cancelOrbitalPlacement();
+  const launcher = $('#rb-orbital');
+  launcher?.classList.toggle('on',ORB.open);
+  launcher?.setAttribute('aria-expanded',String(ORB.open));
 }
 function openOrbitalFor(o){
   Object.assign(ORB, {n: o.n, l: o.l, m: o.m, form: o.form || 'real', plane: o.plane || 'xz', prob: o.prob || 0.9, view: '2d', needBuild: true});
@@ -17770,6 +17947,7 @@ function orbShape(o){
 /* alcance do contorno (em unidades normalizadas), para dar o tamanho certo aos orbitais presos a átomos */
 function orbReach(C){ let r = 0; for (const lp of C.pos.concat(C.neg)) for (const [u, v] of lp) r = Math.max(r, Math.hypot(u, v)); return r || 0.5; }
 function orbGeom(o){
+  if (o.atomOrbHidden) return null;
   if (o.at){
     const a = getObj(o.at); if (!a) return null;
     const C = orbShape(o);
@@ -17791,8 +17969,8 @@ function orbHit(o, x, y, t){
   return inside;
 }
 function drawOrbObj(c, o){
-  const C = orbShape(o);
   const G = orbGeom(o); if (!G) return;
+  const C = orbShape(o);
   const w = G.w, cx = G.x + w / 2, cy = G.y + w / 2, s = w / 2 * 0.92;
   const fillA = o.alpha != null ? o.alpha : (o.at ? 0.5 : 0.78);
   const c1 = resolveColor(o.c1 || 'p1'), c2 = resolveColor(o.c2 || 'p2');
@@ -17866,19 +18044,30 @@ function drawOrbPersp(c, o, C, s, lw, fillA, c1, c2){
 }
 function orbContextItems(o){
   const set = (k, v) => () => { pushUndo(); o[k] = v; afterChange(); };
+  const perspective = () => orbIsPersp(o);
+  const setFlag = k => on => set(k,on)();
   return [
     {label: tt('Orbital') + ' ' + orbLabelText(o.n, o.l, o.m, o.form || 'real'), header: true},
-    ...(HYB[o.form || 'real'] ? [] : [{label: 'Perspectiva 3D (x, y, z)', on: orbIsPersp(o), fn: () => { pushUndo(); o.persp = !orbIsPersp(o); if (o.az == null){ o.az = ORB_VIEW0.az; o.el = ORB_VIEW0.el; } afterChange(); }}]),
-    ...(orbIsPersp(o) ? [
-      {label: 'Girar a vista ⟲', fn: set('az', ((o.az ?? ORB_VIEW0.az) + 330) % 360)}, {label: 'Girar a vista ⟳', fn: set('az', ((o.az ?? ORB_VIEW0.az) + 30) % 360)},
-      {label: 'Ver mais de cima', fn: set('el', Math.min(80, (o.el ?? ORB_VIEW0.el) + 15))}, {label: 'Ver mais de lado', fn: set('el', Math.max(-30, (o.el ?? ORB_VIEW0.el) - 15))},
-      {label: 'Vista padrão', fn: () => { pushUndo(); o.az = ORB_VIEW0.az; o.el = ORB_VIEW0.el; afterChange(); }}, '-']
-      : ['xz', 'xy', 'yz'].map(p => ({label: tt('Plano') + ' ' + p, on: (o.plane || 'xz') === p, fn: set('plane', p)}))),
+    ...(HYB[o.form || 'real'] ? [] : [{label: 'Perspectiva 3D (x, y, z)', checked: perspective, setChecked: on => {
+      pushUndo(); o.persp = on;
+      if (o.az == null){ o.az = ORB_VIEW0.az; o.el = ORB_VIEW0.el; }
+      afterChange();
+    }}]),
+    ...[
+      {label: 'Girar a vista ⟲', fn: () => set('az', ((o.az ?? ORB_VIEW0.az) + 330) % 360)()},
+      {label: 'Girar a vista ⟳', fn: () => set('az', ((o.az ?? ORB_VIEW0.az) + 30) % 360)()},
+      {label: 'Ver mais de cima', fn: () => set('el', Math.min(80, (o.el ?? ORB_VIEW0.el) + 15))()},
+      {label: 'Ver mais de lado', fn: () => set('el', Math.max(-30, (o.el ?? ORB_VIEW0.el) - 15))()},
+      {label: 'Vista padrão', fn: () => { pushUndo(); o.az = ORB_VIEW0.az; o.el = ORB_VIEW0.el; afterChange(); }},
+    ].map(item => ({...item, visible:perspective})),
+    ...['xz', 'xy', 'yz'].map(p => ({label: tt('Plano') + ' ' + p, on: (o.plane || 'xz') === p, fn: set('plane', p), visible:() => !perspective()})),
+    '-',
     {label: 'Girar 90°', fn: set('rot', wrapTurn((o.rot || 0) + 90))}, {label: 'Girar −90°', fn: set('rot', wrapTurn((o.rot || 0) - 90))},
     {label: 'Girar 45°', fn: set('rot', wrapTurn((o.rot || 0) + 45))}, {label: 'Girar −45°', fn: set('rot', wrapTurn((o.rot || 0) - 45))},
     {label: 'Girar…', fn: () => rotationDialog([o.id])},
-    {label: o.fill === false ? 'Preencher' : 'Só contorno', fn: set('fill', o.fill === false)},
-    {label: 'Eixos', on: !!o.axes, fn: set('axes', !o.axes)}, {label: 'Rótulo', on: !!o.label, fn: set('label', !o.label)},
+    {label: 'Preenchimento', checked: o.fill !== false, setChecked: setFlag('fill')},
+    {label: 'Eixos', checked: () => perspective() ? o.axes !== false : !!o.axes, setChecked: setFlag('axes')},
+    {label: 'Rótulo', checked: !!o.label, setChecked: setFlag('label')},
     {label: 'Trocar as cores das fases', fn: () => { pushUndo(); [o.c1, o.c2] = [o.c2 || 'p2', o.c1 || 'p1']; afterChange(); }},
     {label: 'Abrir na ferramenta de orbitais', icon: 'orbital', fn: () => openOrbitalFor(o)},
     '-'];
@@ -17942,7 +18131,7 @@ function atomOrbitalSpecs(kind, a, g){
 }
 function planAtomOrbitals(kind, atoms){
   const targets = new Map(atoms.filter(a => a?.t === 'atom' && !isLocked(a)).map(a => [a.id, {a, orbitals: []}]));
-  const plan = {add: [], remove: new Set(), hybridization: []};
+  const plan = {add: [], remove: new Set(), retained: new Set(), hybridization: []};
   const g = kind === 'hyb' ? buildGraph() : null;
   for (const o of objs()) if (o.t === 'orb') targets.get(o.at)?.orbitals.push(o);
   for (const {a, orbitals} of targets.values()){
@@ -17958,8 +18147,14 @@ function planAtomOrbitals(kind, atoms){
       const found = existing.find(({o, role}) => role === spec.atomOrbRole && !keep.has(o) &&
         (role !== 's' || o.n === spec.n) && (role !== 'hybrid' || ((o.form || 'real') === (spec.form || 'real') &&
           angDiff((o.rot || 0) * DEG2, (spec.rot || 0) * DEG2) < 1e-5)));
-      if (found) keep.add(found.o);
-      else plan.add.push({a, spec});
+      if (found){
+        keep.add(found.o);
+        // A separately added p orbital can complete the view without belonging to the hybrids.
+        if (!isLocked(found.o) && !anHasTags(found.o) &&
+            (kind !== 'hyb' || spec.atomOrbRole !== 'perp' || found.o.grp || found.o.alpha === spec.alpha)){
+          plan.retained.add(found.o);
+        }
+      } else plan.add.push({a, spec});
     }
     const roles = new Set(specs.map(s => s.atomOrbRole));
     if (kind === 'hyb') roles.add('hybrid');
@@ -17970,16 +18165,37 @@ function planAtomOrbitals(kind, atoms){
   return plan;
 }
 function applyAtomOrbitalPlan(plan, record = true){
-  if (!plan.add.length && !plan.remove.size) return;
+  const hidden = [...plan.retained].filter(o => o.atomOrbHidden);
+  if (!plan.add.length && !plan.remove.size && !hidden.length) return;
   if (record) pushUndo();
   if (plan.remove.size) page().objects = objs().filter(o => !plan.remove.has(o));
+  for (const o of hidden) delete o.atomOrbHidden;
   for (const {a, spec} of plan.add) addAtomOrbital(a, spec);
   if (record){ afterChange(); renderOptBar(); }
 }
-function atomOrbAction(kind, atoms){
+function atomOrbitalAvailable(kind,atom){
+  return kind !== 'perp' || atom.el !== 'H';
+}
+function atomOrbitalOverlayShown(kind,atoms,plan){
+  if (!plan){
+    const ids = new Set(atoms.map(a => a.id));
+    if (!objs().some(o => o.t === 'orb' && !o.atomOrbHidden && ids.has(o.at))) return false;
+    plan = planAtomOrbitals(kind,atoms);
+  }
+  return !plan.add.length && plan.retained.size > 0 && [...plan.retained].every(o => !o.atomOrbHidden);
+}
+function atomOrbAction(kind, atoms, visible){
   atoms = (atoms || []).filter(a => a?.t === 'atom');
   if (!atoms.length){ toast('Selecione átomos primeiro'); return; }
   const plan = planAtomOrbitals(kind, atoms);
+  if (kind !== 'clear' && (visible === false || (visible == null && atomOrbitalOverlayShown(kind,atoms,plan)))){
+    if (![...plan.retained].some(o => !o.atomOrbHidden)) return;
+    pushUndo();
+    for (const o of plan.retained) o.atomOrbHidden = true;
+    afterChange();
+    renderOptBar();
+    return;
+  }
   applyAtomOrbitalPlan(plan);
   if (plan.hybridization.length){
     const labels = plan.hybridization.map(a => a.element + ': ' + a.hybridization);
@@ -17989,13 +18205,29 @@ function atomOrbAction(kind, atoms){
 }
 function hasAtomOrbitals(a){ return objs().some(o => o.t === 'orb' && o.at === a.id); }
 /* coloca o orbital do painel no próximo átomo clicado */
-function orbStartPlacing(){
+function syncOrbitalPlacementChip(){
+  const button = $('#orbFoot [data-toggle-id="orbital-placement"]');
+  button?.classList.toggle('on',!!S.placeOrb);
+  button?.setAttribute('aria-pressed',String(!!S.placeOrb));
+}
+function cancelOrbitalPlacement(notify = false){
+  if (!S.placeOrb) return false;
+  S.placeOrb = null;
+  canvas.style.cursor = '';
+  syncOrbitalPlacementChip();
+  if (notify) flashHint(stepsText('Colocação de orbital cancelada','Orbital placement canceled'));
+  return true;
+}
+function toggleOrbitalPlacement(){
+  if (cancelOrbitalPlacement(true)) return;
   S.placeOrb = {n: ORB.n, l: ORB.l, m: ORB.m, form: ORB.form, plane: ORB.view === '2d' ? ORB.plane : orbBestPlane(ORB.n, ORB.l, ORB.m, ORB.form), len: 0.9, alpha: 0.5};
+  syncOrbitalPlacementChip();
   flashHint(tt('Clique num átomo do quadro para colocar o orbital'), 2600);
   canvas.style.cursor = 'copy';
 }
 function orbPlaceAt(x, y){
-  const spec = S.placeOrb; S.placeOrb = null;
+  const spec = S.placeOrb;
+  cancelOrbitalPlacement();
   const hit = hitAtomParts(x, y);
   if (!hit || !hit.atom){ flashHint(tt('Nenhum átomo aqui')); return true; }
   pushUndo(); addAtomOrbital(hit.atom, spec); afterChange();
@@ -19497,11 +19729,11 @@ function moContextItems(d, wx, wy){
   items.push({label: tt('Diagrama de OM'), header: true},
     {label: 'Acrescentar coluna', fn: set(() => { const xs = d.cols.map(c => c.x); d.cols.push({x: Math.max(...xs) + 230, title: '?'}); })},
     {label: 'Título do diagrama…', fn: () => moEditText(tt('Título do diagrama'), d.title || '', v => { pushUndo(); d.title = v; afterChange(); }, [])},
-    {label: 'Eixo de energia', on: d.axis !== false, fn: set(() => { d.axis = d.axis === false; })},
+    {label: 'Eixo de energia', checked: d.axis !== false, setChecked: on => set(() => { d.axis = on; })()},
     {label: d.scale ? 'Escala numérica…' : 'Escala numérica (valores de energia)…', fn: () => moScaleDialog(d)},
     {label: 'Letra do eixo…', fn: () => moEditText(tt('Rótulo do eixo de energia'), d.axisLabel || 'E', v => { pushUndo(); d.axisLabel = v; afterChange(); }, ['E', 'Energia', 'Energy'])},
-    {label: 'Mostrar ordem de ligação', on: !!d.showBO, fn: set(() => { d.showBO = !d.showBO; })},
-    {label: 'Elétrons em azul', on: d.ec === 'p1', fn: set(() => { d.ec = d.ec === 'p1' ? undefined : 'p1'; })},
+    {label: 'Mostrar ordem de ligação', checked: !!d.showBO, setChecked: on => set(() => { d.showBO = on; })()},
+    {label: 'Elétrons em azul', checked: d.ec === 'p1', setChecked: on => set(() => { d.ec = on ? 'p1' : undefined; })()},
     ...(d.levels.some(l => l.side || l.lo) || (d.gaps || []).some(g => g.x != null) ? [{label: 'Rótulos e cotas na posição automática', fn: set(() => { d.levels.forEach(l => { delete l.side; delete l.lo; }); (d.gaps || []).forEach(g => { delete g.x; }); })}] : []),
     {label: 'Esvaziar todos os níveis', fn: set(() => { d.levels.forEach(l => { l.occ = []; }); })},
     {label: 'Editar diagrama (ferramenta OM)', icon: 'mo', fn: () => setTool('mo')});
@@ -19878,8 +20110,8 @@ function seaContextItems(o){
   const set = (fn) => () => { pushUndo(); fn(); afterChange(); };
   return [
     {label: 'Ligação metálica', header: true},
-    {label: 'Elétrons em movimento', on: !!o.anim, fn: set(() => { o.anim = !o.anim; })},
-    {label: 'Mostrar os elétrons', on: o.showE !== false, fn: set(() => { o.showE = o.showE === false; })},
+    {label: 'Elétrons em movimento', checked: !!o.anim, setChecked: on => set(() => { o.anim = on; })()},
+    {label: 'Mostrar os elétrons', checked: o.showE !== false, setChecked: on => set(() => { o.showE = on; })()},
     {label: 'Sortear outra distribuição', fn: set(() => { o.seed = 1 + Math.floor(Math.random() * 1e6); })},
     {label: 'Desfazer a ligação metálica (átomos neutros)', fn: set(() => undoMetallic(o))},
     '-',
@@ -21623,11 +21855,14 @@ function rotateMedia(list, deg){
   afterChange();
 }
 function toggleMediaFlag(list, k){
+  setMediaFlag(list,k,!list.every(o => o[k]));
+}
+function setMediaFlag(list,k,on){
   if (!list.length) return;
-  const on = !list.every(o => o[k]);
   pushUndo();
   for (const o of list){ if (on) o[k] = true; else delete o[k]; }
   afterChange();
+  if (S.tool === 'select' && list.some(o => S.sel.has(o.id))) renderOptBar();
 }
 function setMediaOpacity(list, op){
   pushUndo();
@@ -21648,21 +21883,21 @@ function mediaContextItems(o){
     if (mediaReady(m)){
       items.push({label: m.el.paused ? 'Reproduzir' : 'Pausar', icon: 'play', fn: () => videoToggle(m, o)},
         {label: 'Voltar ao início', fn: () => { m.el.currentTime = 0; S.ovDirty = true; }},
-        {label: 'Repetir sem parar', on: !!o.loop, fn: () => { pushUndo(); o.loop = !o.loop; m.el.loop = o.loop; afterChange(); }},
-        {label: 'Sem som', on: !!o.muted, fn: () => { pushUndo(); o.muted = !o.muted; m.el.muted = o.muted; afterChange(); }},
+        {label: 'Repetir sem parar', checked:!!o.loop, setChecked:on => { pushUndo(); o.loop = m.el.loop = on; afterChange(); }},
+        {label: 'Sem som', checked:!!o.muted, setChecked:on => { pushUndo(); o.muted = m.el.muted = on; afterChange(); }},
         ...[0.5, 1, 1.5, 2].map(r => ({label: tt('Velocidade') + ' ' + String(r).replace('.', LANG === 'en' ? '.' : ',') + '×', on: (o.rate || 1) === r, fn: () => { pushUndo(); if (r === 1) delete o.rate; else o.rate = r; m.el.playbackRate = r; afterChange(); }})),
         '-');
     }
   }
   items.push({label: 'Recortar', icon: 'crop', fn: () => startCrop(o)});
   if (o.t === 'img'){
-    items.push({label: 'Fundo transparente', on: !!o.nobg, fn: () => toggleMediaFlag(list, 'nobg')},
-      {label: 'Inverter claro/escuro', on: !!o.inv, fn: () => toggleMediaFlag(list, 'inv')});
+    items.push({label: 'Fundo transparente', checked:!!o.nobg, setChecked:on => setMediaFlag(list,'nobg',on)},
+      {label: 'Inverter claro/escuro', checked:!!o.inv, setChecked:on => setMediaFlag(list,'inv',on)});
   }
   items.push({label: 'Girar 90° à direita', icon: 'rotate', fn: () => rotateMedia(list, 90)},
     {label: 'Girar 90° à esquerda', fn: () => rotateMedia(list, -90)},
     {label: 'Girar…', fn: () => rotationDialog([o.id])},
-    {label: 'Espelhar', fn: () => toggleMediaFlag(list, 'fx')},
+    {label: 'Espelhar', checked:!!o.fx, setChecked:on => setMediaFlag(list,'fx',on)},
     ...[[1, 'Opacidade 100%'], [0.75, 'Opacidade 75%'], [0.5, 'Opacidade 50%'], [0.25, 'Opacidade 25%']].map(([v, l]) => ({label: l, on: (o.op ?? 1) === v, fn: () => setMediaOpacity(list, v)})),
     {label: 'Tamanho e forma originais', fn: () => resetMedia(o)},
     '-');
@@ -22579,11 +22814,15 @@ function tableDelCol(o, k){
 function tableContextItems(o, wx, wy){
   const rc = tableCellAt(o, wx, wy), items = [{label: 'Tabela', header: true}];
   const L = tableLayout(o);
-  const set = fn => () => { pushUndo(); fn(); afterChange(); };
+  const set = fn => value => { pushUndo(); fn(value); afterChange(); };
   if (rc){
     const [r, k] = rc, cell = cellObj(o.rows[r][k]);
     items.push({label: 'Editar célula', key: 'duplo clique', fn: () => tableEditCell(o, r, k)},
-      {label: 'Célula em negrito', on: !!cell.b, fn: set(() => { const c0 = o.rows[r][k]; if (c0 && typeof c0 === 'object'){ if (c0.b) delete c0.b; else c0.b = true; } else o.rows[r][k] = {s: cellText(c0), b: true}; })},
+      {label: 'Célula em negrito', checked:!!cell.b, setChecked:set(on => {
+        const value = o.rows[r][k];
+        if (value && typeof value === 'object'){ if (on) value.b = true; else delete value.b; }
+        else if (on) o.rows[r][k] = {s:cellText(value),b:true};
+      })},
       '-',
       {label: 'Inserir linha acima', fn: () => tableAddRow(o, r)}, {label: 'Inserir linha abaixo', fn: () => tableAddRow(o, r + 1)},
       {label: 'Inserir coluna à esquerda', fn: () => tableAddCol(o, k)}, {label: 'Inserir coluna à direita', fn: () => tableAddCol(o, k + 1)},
@@ -22595,9 +22834,9 @@ function tableContextItems(o, wx, wy){
       {label: 'Largura automática da coluna', fn: set(() => { if (o.cw) o.cw[k] = 0; })},
       '-');
   }
-  items.push({label: 'Primeira linha é cabeçalho', on: o.head !== false, fn: set(() => { o.head = o.head === false; })},
-    {label: 'Primeira coluna é cabeçalho', on: !!o.hcol, fn: set(() => { o.hcol = !o.hcol; })},
-    {label: 'Linhas alternadas', on: !!o.zebra, fn: set(() => { o.zebra = !o.zebra; })},
+  items.push({label: 'Primeira linha é cabeçalho', checked:o.head !== false, setChecked:set(on => { o.head = on; })},
+    {label: 'Primeira coluna é cabeçalho', checked:!!o.hcol, setChecked:set(on => { o.hcol = on; })},
+    {label: 'Linhas alternadas', checked:!!o.zebra, setChecked:set(on => { o.zebra = on; })},
     '-');
   return items;
 }
@@ -23205,11 +23444,11 @@ function chartDialog(o){
   for (const el of [iTitle, iXl, iYl, iX0, iX1, iY0, iY1, iHl, tData, tFn, tPar, tOver]) el.addEventListener('keydown', e => { e.stopPropagation(); if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) save(); });
 }
 function chartContextItems(o){
-  const set = fn => () => { pushUndo(); fn(); afterChange(); };
+  const set = fn => value => { pushUndo(); fn(value); afterChange(); };
   const mode = chartLegendMode(o);
   return [{label: 'Gráfico', header: true},
     {label: 'Editar dados e eixos…', key: 'duplo clique', fn: () => chartDialog(o)},
-    {label: 'Grade', on: o.grid !== false, fn: set(() => { if (o.grid === false) delete o.grid; else o.grid = false; })},
+    {label: 'Grade', checked: o.grid !== false, setChecked: set(on => { if (on) delete o.grid; else o.grid = false; })},
     {label: 'Legenda em caixa', on: mode === 'box', fn: set(() => { o.legend = mode === 'box' ? 'none' : 'box'; })},
     {label: 'Nomes no fim das linhas', on: mode === 'end', fn: set(() => { o.legend = mode === 'end' ? 'none' : 'end'; })},
     {label: 'Texto maior', fn: set(() => { o.fs = Math.min(60, (o.fs || 20) + 2); })},
@@ -23424,11 +23663,12 @@ function drawPbox(c, o, opts = {}){
   if (opts.export || !pboxLive(o)) drawPboxParticles(c, o, pboxSim(o));
 }
 function pboxContextItems(o){
-  const set = fn => () => { pushUndo(); fn(); afterChange(); };
+  const set = fn => value => { pushUndo(); fn(value); afterChange(); };
   return [{label: 'Modelo de partículas', header: true},
     ...[['s', 'Sólido'], ['l', 'Líquido'], ['g', 'Gás']].map(([k, l]) => ({label: l, on: o.st === k, fn: set(() => { o.st = k; delete o.n; })})),
     '-',
-    {label: 'Animação', on: o.anim !== false, key: 'duplo clique', fn: set(() => { if (o.anim === false) delete o.anim; else o.anim = false; })},
+    {label: 'Animação', checked: o.anim !== false, key: 'duplo clique',
+      setChecked: set(on => { if (on) delete o.anim; else o.anim = false; })},
     {label: 'Mais partículas', fn: set(() => { o.n = Math.round(pboxSim(o).P.length * 1.25) + 1; })},
     {label: 'Menos partículas', fn: set(() => { o.n = Math.max(2, Math.round(pboxSim(o).P.length * 0.8)); })},
     {label: 'Partículas maiores', fn: set(() => { o.r = Math.min(40, pboxR(o) + 2); delete o.n; })},
@@ -23624,8 +23864,8 @@ function interactionContextItems(o){
   return [
     {label:'Editar interação…',key:stepsText('duplo clique','double-click'),fn:() => openInteractionDialog(o)},
     ...(config.mode === 'london' ? [{
-      label:config.animated ? stepsText('Pausar dipolos','Pause dipoles') : stepsText('Animar dipolos','Animate dipoles'),
-      fn:() => setInteractionAnimation(o,!config.animated)
+      label:stepsText('Animação dos dipolos','Dipole animation'), checked:config.animated,
+      setChecked:on => setInteractionAnimation(o,on)
     }] : []),
     '-'
   ];
@@ -25275,6 +25515,7 @@ function animTick(tn){
     if (r.loop || ACLK.t - r.t0 < r.dur) continue;
     AN_RUNS.splice(i, 1);
     if (r.kind === 'mech') mechCommit(r);
+    if (r.kind === 'lcao') $('.menu')?.syncItems?.();
     S.dirty = true;
   }
   updateStepBar();
@@ -26211,6 +26452,8 @@ function updateStepBar(force){
   const sp = stepsPrefs().speed || 1;
   const speedBtn = h('button', {class: 'zp sbsp', title: 'Velocidade das animações', onclick: () => { const L = [0.5, 1, 1.5, 2]; stepsPrefs().speed = L[(L.indexOf(sp) + 1) % L.length] || 1; saveSettings(); updateStepBar(true); flashHint(`${tt('Velocidade')} ${decSep(String(stepsPrefs().speed))}×`); }}, decSep(String(sp)) + '×');
   const pauseBtn = btn(ACLK.paused ? 'play' : 'pause', ACLK.paused ? 'Continuar as animações' : 'Pausar as animações', () => animSetPaused(!ACLK.paused));
+  pauseBtn.setAttribute('aria-label',stepsText('Pausa das animações','Animation pause'));
+  pauseBtn.setAttribute('aria-pressed',String(ACLK.paused));
   if (!T.has){
     bar.append(pauseBtn, speedBtn, btn('x', 'Parar as animações (Esc)', animStopAll));
     return;
@@ -27126,7 +27369,7 @@ function lcLayout(o, kinds){
 }
 /* tudo o que o desenho precisa para uma distância R (guardado por objeto: só é refeito quando algo muda) */
 const LC_PACK = new Map();
-const LC_VIEW = new Map();      // distância escolhida no controle deslizante (só na tela; não vai para o arquivo)
+const LC_VIEW = new Map();      // distância do controle deslizante ou fase pausada (só na tela)
 function lcPack(o, R){
   const [c1, c2] = orbPhaseColors();
   const key = [lcKey(o.A), lcAlpha(o.A), lcKey(o.B), lcAlpha(o.B), R.toFixed(4), o.R, o.R0, o.mode, Math.round(o.w), Math.round(o.h), o.fs, o.diag, c1, c2, S.settings.theme].join('|');
@@ -27196,8 +27439,9 @@ const lcNum = (v, d = 2) => decSep((Math.abs(v) < 0.5 * Math.pow(10, -d) ? 0 : v
 function lcElName(el, A){ return (el && !/^[AB]$/.test(el) ? el + ' ' : '') + lcOrbName(A); }
 // R mostrado: animação (_R) > controle deslizante > valor do objeto
 function lcShownR(o, opts){
-  const live = opts && opts.export ? null : LC_VIEW.get(o.id);
-  return clamp(o._R != null ? o._R : live != null ? live : o.R, Math.min(o.R, lcR0(o)), lcR0(o));
+  const live = opts?.export ? null : LC_VIEW.get(o.id);
+  const R = live?.phase != null ? lcRat(o,live.phase) : o._R ?? live ?? o.R;
+  return clamp(R, Math.min(o.R, lcR0(o)), lcR0(o));
 }
 function drawLcao(c, o, opts = {}){
   const fg = resolveColor('p0'), R = lcShownR(o, opts), P = lcPack(o, R), fs = P.fs, L = P.lay;
@@ -27372,7 +27616,7 @@ function lcDrawDiagram(c, o, P, ne){
   c.fillText(o.elA || 'A', xA, yb); c.fillText(o.elB || 'B', xB, yb);
   c.restore();
 }
-// rodapé: ▶ (aproximar de novo), distância com controle deslizante e sobreposição
+// rodapé: reproduzir/pausar aproximação, controle de distância e sobreposição
 function lcCtl(o){
   const fs = o.fs || 20, pad = fs * 0.6, foot = fs * 2.25, cy = o.h - foot * 0.5, r = fs * 0.68, f = `600 ${+(fs * 0.82).toFixed(2)}px ${FONT_STACKS.sans}`;
   const bx = pad + r + fs * 0.1, lx = bx + r + fs * 0.45, wl = textW('R = 00,00 a₀', f), ws = textW('S = −0,00', f);
@@ -27387,7 +27631,12 @@ function lcDrawFooter(c, o, P, opts){
   if (!opts.export){
     c.fillStyle = withAlpha(acc, hov === 'lcplay' ? 0.3 : 0.15); c.beginPath(); c.arc(G.bx, G.cy, G.r * (hov === 'lcplay' ? 1.1 : 1), 0, TAU); c.fill();
     c.fillStyle = acc; const r = G.r * 0.46;
-    c.beginPath(); c.moveTo(G.bx - r * 0.6, G.cy - r); c.lineTo(G.bx + r, G.cy); c.lineTo(G.bx - r * 0.6, G.cy + r); c.closePath(); c.fill();
+    if (lcRunIndex(o) >= 0){
+      c.fillRect(G.bx-r*0.7,G.cy-r,r*0.48,r*2);
+      c.fillRect(G.bx+r*0.22,G.cy-r,r*0.48,r*2);
+    } else {
+      c.beginPath(); c.moveTo(G.bx - r * 0.6, G.cy - r); c.lineTo(G.bx + r, G.cy); c.lineTo(G.bx - r * 0.6, G.cy + r); c.closePath(); c.fill();
+    }
   }
   c.fillStyle = fg; c.textAlign = 'left';
   c.fillText(`R = ${lcNum(P.R)} a₀`, G.lx, G.cy + fs * 0.03);
@@ -27424,7 +27673,21 @@ function lcSlideTo(o, x){
   LC_VIEW.set(o.id, clamp(Math.round(R / st) * st, o.R, R0));
   S.dirty = true;
 }
-function lcPlay(o){ LC_VIEW.delete(o.id); animRun({kind: 'lcao', id: o.id, dur: anDur(AN_LCAO)}); }
+function lcRunIndex(o){ return AN_RUNS.findIndex(r => r.pg === page().id && r.kind === 'lcao' && r.id === o.id); }
+function lcPlay(o){ LC_VIEW.delete(o.id); return animRun({kind: 'lcao', id: o.id, dur: anDur(AN_LCAO)}); }
+function lcTogglePlayback(o){
+  const index = lcRunIndex(o);
+  if (index >= 0){
+    const [run] = AN_RUNS.splice(index,1);
+    LC_VIEW.set(o.id,{phase:clamp((aclock()-run.t0)/run.dur,0,1)});
+    S.dirty = true;
+    updateStepBar(true);
+    return;
+  }
+  const paused = LC_VIEW.get(o.id);
+  const run = lcPlay(o);
+  if (paused?.phase != null) run.t0 -= paused.phase*run.dur;
+}
 function lcaoInsert(at, key, extra = {}){
   const pr = (LC_PRESETS.find(p => p[0] === key) || LC_PRESETS[0])[2];
   pushUndo();
@@ -27441,15 +27704,17 @@ function lcaoInsertMenu(at){
     '-', {label: 'Escolher os orbitais…', fn: () => { const o = lcaoInsert(at, 'ss'); lcaoDialog(o); }}], r.right + 8, Math.max(8, r.top - 120));
 }
 function lcaoContextItems(o){
-  const set = fn => () => { pushUndo(); fn(); LC_VIEW.delete(o.id); afterChange(); };
+  const set = fn => value => { pushUndo(); fn(value); LC_VIEW.delete(o.id); afterChange(); };
   const m = o.mode === 's' ? 'ov' : (o.mode || 'both');
   return [{label: 'Orbitais interagindo', header: true},
-    {label: 'Aproximar os orbitais (animação)', icon: 'play', fn: () => lcPlay(o)},
+    {label:stepsText('Animação de aproximação','Orbital approach animation'), icon:'play',
+      checked:() => lcRunIndex(o) >= 0, setChecked:() => lcTogglePlayback(o)},
     {label: 'Antiligante e ligante', on: m === 'both', fn: set(() => { o.mode = 'both'; })},
     {label: 'Só a combinação ligante', on: m === 'b', fn: set(() => { o.mode = 'b'; })},
     {label: 'Só a combinação antiligante', on: m === 'a', fn: set(() => { o.mode = 'a'; })},
     {label: 'Sobreposição dos orbitais atômicos', on: m === 'ov', fn: set(() => { o.mode = 'ov'; })},
-    {label: 'Diagrama de energia', on: o.diag !== false, fn: set(() => { if (o.diag === false) delete o.diag; else o.diag = false; })},
+    {label: 'Diagrama de energia', checked: o.diag !== false,
+      setChecked: set(on => { if (on) delete o.diag; else o.diag = false; })},
     ...[0, 1, 2, 3, 4].map(n => ({label: `${tt('Elétrons')}: ${n}`, on: (o.ne | 0) === n, fn: set(() => { o.ne = n; })})),
     {label: 'Escolher os orbitais…', key: 'duplo clique', fn: () => lcaoDialog(o)},
     '-'];
@@ -30452,6 +30717,11 @@ function openVisualSteps(destination = 'new'){
   panel.querySelector('h2').focus({preventScroll: true});
 }
 
+function toggleVisualSteps(){
+  if ($('#visualStepsPanel')) closeVisualSteps(true);
+  else openVisualSteps();
+}
+
 addEventListener('resize', () => { const panel = $('#visualStepsPanel'); if (panel) fitVisualSteps(panel); });
 
 function closeVisualSteps(focusBoard = false){
@@ -30507,7 +30777,8 @@ function animEmptyMenuItems(){
   if (!T.has) return [];
   return ['-', {label: 'Passo a passo', header: true},
     {label: 'Começar do início', icon: 'play', key: '→', fn: stepRestart},
-    {label: 'Números dos passos', on: stepsPrefs().badges !== false, fn: () => { stepsPrefs().badges = stepsPrefs().badges === false; saveSettings(); S.ovDirty = true; }},
+    {label: 'Números dos passos', checked: stepsPrefs().badges !== false,
+      setChecked:on => { stepsPrefs().badges = on; saveSettings(); S.ovDirty = true; }},
     {label: 'Limpar o passo a passo desta página', icon: 'trash', fn: () => confirmDialog(tt('Limpar o passo a passo desta página?'), tt('Os objetos ficam; só deixam de entrar, sair ou se animar nos passos. Ctrl+Z desfaz.'), tt('Limpar'), () => { stepExit(); animClear(pg.objects.filter(o => anHasTags(o) || fxTagged(o)).map(o => o.id)); })}];
 }
 // números dos passos (fora da apresentação): um selo por grupo de objetos do mesmo passo
@@ -30636,9 +30907,10 @@ function animPointerDown(e, q){
     canvas.style.cursor = 'grabbing';
     canvas.setPointerCapture(e.pointerId); return true;
   }
-  if (ctl.part === 'lcplay'){ lcPlay(o); return true; }
+  if (ctl.part === 'lcplay'){ lcTogglePlayback(o); return true; }
   if (ctl.part === 'lcslide'){
-    for (let i = AN_RUNS.length - 1; i >= 0; i--) if (AN_RUNS[i].kind === 'lcao' && AN_RUNS[i].id === o.id) AN_RUNS.splice(i, 1);
+    const index = lcRunIndex(o);
+    if (index >= 0){ AN_RUNS.splice(index,1); updateStepBar(true); }
     P = {id: e.pointerId, mode: 'aslide', lc: true, o, sx: q.sx, sy: q.sy, x0: q.x, y0: q.y, x: q.x, y: q.y, pts: [[q.x, q.y]], moved: false, t0: now()};
     canvas.setPointerCapture(e.pointerId);
     lcSlideTo(o, q.x);
@@ -33648,11 +33920,13 @@ function spAxisShown(o){
 }
 function spToggleAxis(o){
   const show = !spAxisShown(o);
-  const effect = o._spFrames?.[spAxisChannel(o)]?.a;
-  const to = o.v2 === 'mol' ? {show} : {...effect?.to,show};
+  const channel = spAxisChannel(o);
+  const effect = o._spFrames?.[channel]?.a;
+  const to = o.v2 === 'mol' ? {show} : {...spTrack(o,channel).to,show};
   if (!stepActive() && !isLocked(o)){
     pushUndo();
-    o.axes = to;
+    if (channel === 'axes' && o.ini && Object.hasOwn(o.ini,channel)) o.ini.axes = to;
+    else o.axes = to;
     SP_AXIS_PREVIEW.delete(o.id);
     afterChange();
   } else {

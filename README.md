@@ -149,7 +149,7 @@ Open a board JSON in **Menu → Open board…**. To read or edit a standalone `.
 | --- | --- |
 | Build a sequence | Add pages with **+** beside the page counter. Zoom to a panel, right-click an empty part of the board, and choose **Save this view as a stop**. |
 | Present | Use **→ / ←** to navigate saved views and reveals. Use the step toolbar to restart, pause, or change speed. Press **Esc** to return to the full board. |
-| Direct attention | Press **F** for full screen, **U** to hide the controls, **X** for the laser pointer, or **O** for the spotlight. |
+| Direct attention | Press **F** for full screen, **U** to hide the controls, **X** for the laser pointer, or **O** for the spotlight. Press **X** or **O** again, or click the active pointer button, to return to the previous tool. |
 | Protect a finished drawing | Right-click an object and choose **Lock**, or use the lock icon on a selection. Right-click a locked object and choose **Unlock** when you need to edit it. |
 | Share the lesson | **Save board (.json)** keeps the pages, cues, animations and embedded local media in one file. **Include editable scripts** also saves the source text. **Export image (PNG)** captures the page or selection as a still image. |
 
