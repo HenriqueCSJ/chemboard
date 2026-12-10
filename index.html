@@ -8567,36 +8567,105 @@ function fitStrokeLine(points,length,chord,minSize,tolerance=0.045){
   const [x2,y2] = frame.world([local.at(-1)[0],0]);
   return {s:'line',x1,y1,x2,y2};
 }
-function fitStrokeEllipse(points,loop,minSize){
-  const [x,y,angle] = strokeAxes(loop);
+function strokeEllipseModel(points,minSize){
+  const [x,y,angle] = strokeAxes(points);
   const frame = strokeFrame(x,y,angle);
-  const extents = strokeExtents(loop.map(frame.local));
+  const extents = strokeExtents(points.map(frame.local));
   const [[left,right],[top,bottom]] = extents;
   const rx = (right-left)/2, ry = (bottom-top)/2;
   if (!(Math.min(rx,ry) >= Math.max(minSize*0.22,Math.max(rx,ry)*0.09))) return null;
   const cx = (left+right)/2, cy = (top+bottom)/2;
-  let squared = 0, maxError = 0, turn = 0, travel = 0, previous;
-  for (const p of points){
-    const [x,y] = frame.local(p);
-    const u = (x-cx)/rx, v = (y-cy)/ry, a = Math.atan2(v,u);
-    const error = Math.abs(Math.hypot(u,v)-1);
-    squared += error*error;
-    maxError = Math.max(maxError,error);
-    if (previous != null){
-      const d = a-previous, delta = Math.atan2(Math.sin(d),Math.cos(d));
-      turn += delta;
-      travel += Math.abs(delta);
-    }
-    previous = a;
-  }
-  const winding = Math.abs(turn);
-  if (Math.sqrt(squared/points.length) > 0.105 || maxError > 0.29 ||
-      winding < 5.6 || winding > 6.85 || travel-winding > 0.52) return null;
-  if (Math.abs(rx-ry) < Math.max(rx,ry)*0.10){
+  return {frame,extents,angle,cx,cy,rx,ry};
+}
+function strokeEllipseShape({frame,extents,angle,cx,cy,rx,ry}){
+  if (Math.abs(rx-ry) < Math.max(rx,ry)*0.14){
     const r = (rx+ry)/2;
     return {s:'ellipse',...centeredBox(...frame.world([cx,cy]),2*r,2*r)};
   }
   return strokeBox('ellipse',frame,extents,angle);
+}
+function strokeEllipseTrace(points,{frame,cx,cy,rx,ry}){
+  let turn = 0, travel = 0, previous;
+  return points.map(p => {
+    const [x,y] = frame.local(p);
+    const u = (x-cx)/rx, v = (y-cy)/ry, a = Math.atan2(v,u);
+    if (previous != null){
+      const d = a-previous, delta = Math.atan2(Math.sin(d),Math.cos(d));
+      turn += delta; travel += Math.abs(delta);
+    }
+    previous = a;
+    const radius = Math.hypot(u,v);
+    return {turn,travel,radius,error:Math.abs(radius-1)};
+  });
+}
+function strokeEllipseSeam(trace){
+  const end = trace.at(-1), winding = Math.abs(end.turn);
+  if (winding < TAU) return Math.abs(trace[0].radius-end.radius) < 0.18;
+  const direction = Math.sign(end.turn);
+  // When the stroke crosses its starting angle, compare the two passes
+  // on the same ray. A spiral goes around too, but its radius keeps changing.
+  for (const start of trace){
+    const target = start.turn*direction+TAU;
+    if (target>winding) continue;
+    for (let i=1; i<trace.length; i++){
+      const a = trace[i-1], b = trace[i], low = a.turn*direction, high = b.turn*direction;
+      if (low<=target && target<=high && high>low &&
+          Math.abs(start.radius-lerp(a.radius,b.radius,(target-low)/(high-low)))<0.18) return true;
+    }
+  }
+  return false;
+}
+function fitStrokeEllipse(points,loop,minSize){
+  const model = strokeEllipseModel(loop,minSize);
+  if (!model) return null;
+  const trace = strokeEllipseTrace(points,model), {turn,travel} = trace.at(-1);
+  const squared = trace.reduce((sum,p)=>sum+p.error*p.error,0);
+  const maxError = Math.max(...trace.map(p=>p.error));
+  const winding = Math.abs(turn);
+  if (Math.sqrt(squared/points.length) > 0.105 || maxError > 0.29 ||
+      winding < 5.6 || winding > 6.85 || travel-winding > 0.52 || !strokeEllipseSeam(trace)) return null;
+  return strokeEllipseShape(model);
+}
+function fitRoughStrokeEllipse(points,minSize){
+  const seed = strokeEllipseModel(points,minSize);
+  if (!seed) return null;
+  const trace = strokeEllipseTrace(points,seed);
+  const fullWinding = Math.abs(trace.at(-1).turn), overlap = fullWinding>=TAU;
+  if (fullWinding>8.1 || (overlap && !strokeEllipseSeam(trace))) return null;
+  const errors = [0], outliers = [0];
+  for (const {error} of trace){
+    errors.push(errors.at(-1)+error*error);
+    outliers.push(outliers.at(-1)+Number(error>0.34));
+  }
+  // A hand-drawn loop often starts or ends inward, or runs past its seam.
+  // Look only for a contiguous turn, trimming a short lead-in and/or tail.
+  // Never synthesize the arc across a gap when measuring angular coverage.
+  const budget = Math.floor(trace.length*0.24);
+  let best = null;
+  for (let start=0; start<=budget; start++){
+    const a = trace[start];
+    if (a.error>0.32) continue;
+    for (let end=trace.length-1; end>=trace.length-1-budget+start; end--){
+      const b = trace[end], count = end-start+1;
+      const turn = Math.abs(b.turn-a.turn), backtrack = b.travel-a.travel-turn;
+      if (turn<5.5 || turn>6.85 || backtrack>0.72 || b.error>0.32 ||
+          (!overlap && Math.abs(a.radius-b.radius)>=0.18)) continue;
+      const rms = Math.sqrt((errors[end+1]-errors[start])/count);
+      if (!(rms<0.23) || outliers[end+1]-outliers[start]>count*0.085) continue;
+      const score = rms+0.07*Math.abs(turn-TAU)+0.12*(1-count/trace.length);
+      if (!best || score<best.score) best = {start,end,score};
+    }
+  }
+  if (!best) return null;
+  const outline = points.slice(best.start,best.end+1);
+  const model = strokeEllipseModel(outline,minSize);
+  if (!model) return null;
+  const refined = strokeEllipseTrace(outline,model);
+  const {turn,travel} = refined.at(-1), winding = Math.abs(turn);
+  const rms = Math.sqrt(refined.reduce((sum,p)=>sum+p.error*p.error,0)/refined.length);
+  if (!(rms<0.185) || winding<5.4 || winding>6.95 || travel-winding>0.79 ||
+      refined.some(p=>p.error>0.5) || (!overlap && !strokeEllipseSeam(refined))) return null;
+  return strokeEllipseShape(model);
 }
 function strokeFitsPolygon(path,vertices,size){
   let total = 0;
@@ -8702,10 +8771,15 @@ function recognizeShape(raw,minSize=12){
   const [[left,right],[top,bottom]] = strokeExtents(points);
   const size = Math.max(right-left,bottom-top);
   if (size < minSize*0.94) return null;
-  // Only a nearly closed stroke competes for a closed shape. Keep open arcs as ink.
-  if (chord < size*0.16 && length > size*1.9 && length < size*4.8){
-    const loop = resample([...points,first],97).slice(0,-1);
-    return fitStrokeEllipse(points,loop,minSize) || fitStrokePolygon(points,loop,size,length);
+  if (length > size*1.9 && length < size*4.8){
+    if (chord < size*0.16){
+      const loop = resample([...points,first],97).slice(0,-1);
+      const closed = fitStrokeEllipse(points,loop,minSize) || fitStrokePolygon(points,loop,size,length);
+      if (closed) return closed;
+    }
+    const ellipse = fitRoughStrokeEllipse(points,minSize);
+    if (ellipse) return ellipse;
+    if (chord < size*0.16) return null;
   }
   return fitStrokeArrow(points,minSize);
 }

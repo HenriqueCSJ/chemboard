@@ -96,6 +96,74 @@ function nativeDimensions(shape) {
   return [Math.abs(shape.x2-shape.x1), Math.abs(shape.y2-shape.y1)].sort((a,b) => a-b);
 }
 
+// Centerlines traced from the reported screenshot and scaled uniformly to fit
+// the viewport. The drawing order follows the visible endpoints and crossings.
+const reportedLoops = [
+  {name: 'crossed at top', points: [
+    [81,19], [116,13], [164,13], [181,36], [182,65], [167,92],
+    [139,115], [92,132], [54,131], [32,120], [6,86], [0,64],
+    [4,46], [24,25], [65,5], [103,0], [119,13],
+  ]},
+  {name: 'overlap at upper left', points: [
+    [71,24], [31,39], [4,63], [0,74], [0,91], [5,109],
+    [13,123], [32,143], [71,161], [110,160], [153,144], [169,129],
+    [180,108], [182,76], [178,54], [169,34], [149,11], [133,0],
+    [106,3], [59,19], [37,31], [31,39],
+  ]},
+  {name: 'gap at left', points: [
+    [0,81], [4,63], [12,47], [36,22], [71,4], [105,0],
+    [140,7], [166,24], [181,55], [182,88], [167,113], [151,127],
+    [137,134], [101,142], [53,143], [42,131], [26,91], [21,64],
+    [24,47],
+  ]},
+  {name: 'irregular egg with overlap', points: [
+    [76,28], [79,22], [91,11], [107,4], [121,3], [137,23],
+    [154,52], [162,84], [160,138], [150,162], [128,178], [88,182],
+    [50,176], [27,163], [10,148], [2,131], [0,115], [5,83],
+    [17,62], [33,45], [73,17], [99,4], [119,0],
+  ]},
+  {name: 'overlap at upper right', points: [
+    [72,19], [96,3], [128,0], [156,22], [171,47], [182,83],
+    [181,121], [169,149], [145,165], [123,170], [99,170], [56,157],
+    [23,124], [0,85], [1,57], [24,31], [71,7], [106,2],
+  ]},
+  {name: 'crossed at lower left', points: [
+    [26,109], [27,73], [35,50], [45,32], [66,14], [86,5],
+    [109,0], [132,1], [149,7], [161,18], [168,27], [180,55],
+    [182,96], [167,130], [152,146], [130,159], [86,169], [56,168],
+    [12,147], [5,140], [1,127], [0,116], [4,104], [38,73],
+    [70,58],
+  ]},
+  {name: 'hook near top', points: [
+    [120,9], [106,5], [90,6], [40,34], [9,67], [0,96],
+    [4,130], [29,157], [69,173], [115,171], [144,158], [173,128],
+    [182,98], [177,53], [157,16], [135,0], [95,3], [65,23],
+  ]},
+  {name: 'inward tail', points: [
+    [0,77], [1,63], [13,37], [42,8], [57,3], [87,0],
+    [132,3], [162,18], [177,33], [182,46], [181,83], [173,103],
+    [157,124], [128,143], [91,154], [53,155], [35,143], [8,95],
+    [5,68], [32,46], [75,30],
+  ]},
+];
+
+test('AutoShape recognizes the rough circles reported in the screenshot', async ({ page }) => {
+  await setShapeMode(page, 'Auto');
+  for (const [index, {name, points}] of reportedLoops.entries()) {
+    const x = 180 + (index % 4) * 250, y = 165 + Math.floor(index / 4) * 245;
+    await draw(page, points.map(([px,py]) => [x+px,y+py]));
+    const result = (await objects(page)).at(-1);
+    expect.soft({t:result.t,s:result.s},name).toEqual({t:'shape',s:'ellipse'});
+  }
+  expect(await objects(page)).toHaveLength(reportedLoops.length);
+});
+
+test('AutoShape accepts a nearly closed circle when the ends fall short', async ({ page }) => {
+  await setShapeMode(page, 'Auto');
+  await draw(page, roughEllipse(472,365,76,66,37,0.89));
+  expect(await objects(page)).toMatchObject([{t:'shape',s:'ellipse'}]);
+});
+
 test('AutoShape fits rotated rectangles and squares while preserving their orientation', async ({ page }) => {
   await setShapeMode(page, 'Auto');
   const angle = 31;
@@ -132,7 +200,7 @@ test('AutoShape recognizes a tilted ellipse and a rough triangle', async ({ page
   if (drawn[1].s === 'poly') expect(drawn[1].pts).toHaveLength(3);
 });
 
-test('AutoShape keeps open loops, handwriting and zigzags as ink', async ({ page }) => {
+test('AutoShape keeps open loops, spirals, handwriting and zigzags as ink', async ({ page }) => {
   await setShapeMode(page, 'Auto');
   await draw(page, roughEllipse(334, 345, 64, 44, 0, .78));
   await draw(page, [[479,271],[485,309],[491,370],[500,409],[512,379],[520,341],[526,303]]);
@@ -140,7 +208,12 @@ test('AutoShape keeps open loops, handwriting and zigzags as ink', async ({ page
   await draw(page, [[888,383],[897,382],[903,383],[910,383]], { hold: true });
   await draw(page, roughEllipse(975,383,10,8,12));
   await draw(page, roughEllipse(1030,380,31,26,0,2));
-  expect((await objects(page)).map(o => o.t)).toEqual(['ink','ink','ink','ink','ink','ink']);
+  const spiral = Array.from({length:37},(_,i) => {
+    const t = i/36, angle = t*2.12*Math.PI, radius = 37+23*t;
+    return [980+radius*Math.cos(angle),560+radius*Math.sin(angle)];
+  });
+  await draw(page,spiral);
+  expect((await objects(page)).map(o => o.t)).toEqual(Array(7).fill('ink'));
 });
 
 test('AutoShape keeps recognizing clear arrows with one or two barbs', async ({ page }) => {
