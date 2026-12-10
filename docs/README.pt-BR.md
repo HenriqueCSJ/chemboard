@@ -32,7 +32,7 @@ Este guia descreve o **ChemBoard 0.1.0**. Confira a versão instalada em **Menu 
 
 *[Reproduzir a gravação da caneta de Lewis com controles](https://henriquecsj.github.io/chemboard/docs/media/lewis-pen.mp4).*
 
-Com **Selecionar e mover** ou a **Caneta química**, arraste o rótulo de uma carga formal ou parcial para reposicioná-lo. O rótulo acompanha o átomo ao mover ou girar a estrutura. Dê um duplo clique no rótulo para restaurar o posicionamento automático.
+Use **Cargas** para calcular e mostrar as cargas formais dos átomos selecionados. Clique de novo para ocultar os rótulos e manter as cargas calculadas. Com **Selecionar e mover** ou a **Caneta química**, arraste o rótulo de uma carga formal ou parcial para reposicioná-lo. O rótulo acompanha o átomo ao mover ou girar a estrutura. Dê um duplo clique no rótulo para restaurar o posicionamento automático.
 
 Com **Selecionar e mover**, arraste um par isolado ao redor de seu átomo. Na **Caneta química**, segure **Shift** antes de começar a arrastar o par para apenas reposicioná-lo. Use **Desfazer** para reverter o ajuste.
 
@@ -144,7 +144,7 @@ A caneta e o marca-texto criam anotações no passo atual durante a sessão. Use
 
 ### Monte passos pela interface
 
-Selecione uma molécula editável e escolha **Animar em 3D** na barra de seleção. Confira a prévia do movimento dos átomos e das ligações no quadro e clique em **Adicionar ao passo**. Selecione uma seta e escolha **Animar reação** para conferir o mapeamento. Para uma equação compacta, confira os coeficientes sugeridos e escolha **Criar página animada**. Se o desenho já tem todas as cópias e está balanceado, escolha **Adicionar passo da reação**. Use **Editar reação…** para ajustar as espécies detectadas e **Esc** para cancelar a prévia.
+Selecione uma molécula editável e escolha **Animar em 3D** na barra de seleção. Confira a prévia do movimento dos átomos e das ligações no quadro e clique em **Adicionar ao passo**. Um modelo novo acompanha a escala do desenho e começa com os rótulos ocultos. Selecione-o e use **Rótulos dos átomos** para exibi-los. Selecione uma seta e escolha **Animar reação** para conferir o mapeamento. Para uma equação compacta, confira os coeficientes sugeridos e escolha **Criar página animada**. Se o desenho já tem todas as cópias e está balanceado, escolha **Adicionar passo da reação**. Use **Editar reação…** para ajustar as espécies detectadas e **Esc** para cancelar a prévia.
 
 Clicar numa área vazia mantém o ensaio aberto. Use **Esc** ou o botão de saída para voltar à edição. Ao iniciar o ensaio por **Passos…**, a saída recupera o painel, a vista e a seleção anteriores.
 

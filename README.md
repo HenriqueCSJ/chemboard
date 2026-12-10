@@ -40,7 +40,7 @@ This guide covers **ChemBoard 0.1.0**. Check **Menu → About ChemBoard…** for
 
 *Building water directly on the board. [Play the recording with controls](https://henriquecsj.github.io/chemboard/docs/media/lewis-pen.mp4).*
 
-With **Select** or the **Lewis pen**, drag a formal or partial charge label to reposition it. The label follows its atom when you move or rotate the structure. Double-click the label to restore automatic placement.
+Use **Charges** to calculate and show formal charges for the selected atoms. Click it again to hide those labels and keep the calculated charges. With **Select** or the **Lewis pen**, drag a formal or partial charge label to reposition it. The label follows its atom when you move or rotate the structure. Double-click the label to restore automatic placement.
 
 Drag a lone pair with **Select** to move it around its atom. With the **Lewis pen**, hold **Shift** before you start dragging the pair to move it without a chemistry action. Use **Undo** to reverse the placement.
 
@@ -159,7 +159,7 @@ While presenting, use Pen or Highlighter to annotate the current cue. The marks 
 
 ### Build steps without a script
 
-Select an editable molecule and choose **Animate to 3D** in the selection toolbar. Preview the atoms and bonds moving on the board, then choose **Add to step**. Select a reaction arrow and choose **Animate reaction** to preview its atom mapping. For a compact equation, check the suggested coefficients and choose **Create animated page**. For a balanced drawing that already has all copies, choose **Add reaction step**. Use **Edit reaction…** to adjust the detected species and **Esc** to cancel a preview.
+Select an editable molecule and choose **Animate to 3D** in the selection toolbar. Preview the atoms and bonds moving on the board, then choose **Add to step**. A new model matches the scale of the drawing and starts with atom labels hidden. Select it and use **Atom labels** to show them. Select a reaction arrow and choose **Animate reaction** to preview its atom mapping. For a compact equation, check the suggested coefficients and choose **Create animated page**. For a balanced drawing that already has all copies, choose **Add reaction step**. Use **Edit reaction…** to adjust the detected species and **Esc** to cancel a preview.
 
 An empty canvas click keeps rehearsal running. Use **Esc** or the exit button to return to editing. When rehearsal starts from **Steps…**, exiting restores that panel, the original view and the selection.
 

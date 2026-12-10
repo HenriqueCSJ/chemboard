@@ -1881,6 +1881,77 @@ test('Remove H uses both ends of a selected bond and preserves the double bond a
   expect((await docState(page)).pages[0].objects).toEqual(original.filter(o => survivors.has(o.id)));
 });
 
+test('Charges toggles selected formal annotations and keeps calculated charges in the saved board', async ({ page }) => {
+  const oxygen = (id, x) => ({...atomGlyph(id,x,340),el:'O',e:[0,1,2].map(a => ({a,n:2}))});
+  const hydrogen = (id, x) => ({...atomGlyph(id,x,340),el:'H'});
+  const bond = (id,a,b) => ({id,t:'bond',a,b,k:'cov',o:1});
+  const objects = [
+    {...oxygen('left-o',360),pc:'-'},
+    hydrogen('left-h',260),
+    bond('left-bond','left-o','left-h'),
+    oxygen('middle-o',575),
+    hydrogen('middle-h',655),
+    bond('middle-bond','middle-o','middle-h'),
+    {...atomGlyph('chloride',800,340),el:'Cl',q:-1},
+  ];
+  await importBoard(page,manualFixture(objects));
+  await expect.poll(async () => (await docState(page)).pages[0].objects).toEqual(objects);
+
+  const chargeGlyphs = () => page.evaluate(async () => {
+    const proto = CanvasRenderingContext2D.prototype, fillText = proto.fillText;
+    const glyphs = new Set();
+    proto.fillText = function(text,x,...rest){
+      if (['−','δ−'].includes(text)){
+        const region = x < 500 ? 'left' : x < 700 ? 'middle' : 'right';
+        glyphs.add(region + ':' + text);
+      }
+      return fillText.call(this,text,x,...rest);
+    };
+    try {
+      window.lousaAnim.S.dirty = true;
+      await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+      return [...glyphs].sort();
+    } finally {
+      proto.fillText = fillText;
+    }
+  });
+  const button = page.getByRole('button',{name:'Cargas',exact:true});
+  const displayed = ['left:δ−','left:−','middle:−','right:−'];
+  const hidden = ['left:δ−','right:−'];
+  const selectedOxygens = async () => (await docState(page)).pages[0].objects.filter(o => o.el === 'O');
+
+  await page.locator('[data-tool="select"]').click();
+  await page.mouse.click(360,340);
+  await page.keyboard.down('Shift');
+  await page.mouse.click(575,340);
+  await page.keyboard.up('Shift');
+  await expect(button).toHaveAttribute('aria-pressed','false');
+  await button.click();
+  await expect(button).toHaveAttribute('aria-pressed','true');
+  expect((await selectedOxygens()).map(o => o.q)).toEqual([-1,-1]);
+  expect(await chargeGlyphs()).toEqual(displayed);
+  await button.click();
+  await expect(button).toHaveAttribute('aria-pressed','false');
+  expect((await selectedOxygens()).map(o => o.q)).toEqual([-1,-1]);
+  expect(await chargeGlyphs()).toEqual(hidden);
+
+  await page.keyboard.press('Control+z');
+  await expect(button).toHaveAttribute('aria-pressed','true');
+  expect(await chargeGlyphs()).toEqual(displayed);
+  await page.keyboard.press('Control+y');
+  const saved = await saveBoard(page);
+  await importBoard(page,saved);
+  await page.getByRole('button',{name:'Substituir o quadro atual',exact:true}).click();
+  expect(await chargeGlyphs()).toEqual(hidden);
+
+  await page.mouse.click(800,340);
+  await expect(button).toHaveAttribute('aria-pressed','true');
+  await button.click();
+  const chloride = (await docState(page)).pages[0].objects.find(o => o.id === 'chloride');
+  expect(chloride).toMatchObject({q:-1,showFormalCharge:false});
+  expect(await chargeGlyphs()).toEqual(['left:δ−']);
+});
+
 async function openInteractionPreview(page) {
   await page.locator('#rb-plus').click();
   const insert = page.getByRole('menu');

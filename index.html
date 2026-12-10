@@ -5922,6 +5922,7 @@ function afterChange(){
   if (typeof updatePageBar === 'function') updatePageBar();
   if (S.tool === 'select' && (S.sel.size !== selectionSize ||
       (previousRotation !== null && previousRotation !== (selectionRotationIds([atomId]).length > 0)))) renderOptBar();
+  syncFormalChargeChip($('[data-formal-charges]'));
 }
 
 /* ---------- objetos ---------- */
@@ -7769,6 +7770,7 @@ function atomChargeLayout(list, g, skel, seaAtoms, preview = null){
     const G = atomGeom(a), fs = G.fs, p = {};
     if (![a.x, a.y, G.w, fs].every(Number.isFinite) || fs <= 0) continue;
     const brA = cov ? 0 : a._brA ?? 1;
+    const formal = a.showFormalCharge !== false;
     positions.set(a.id, p);
     if (a.q && brA > 0.004){
       const text = chargeText(a.q), font = ionChargeFont(fs * 0.58);
@@ -7780,7 +7782,7 @@ function atomChargeLayout(list, g, skel, seaAtoms, preview = null){
         const offset = offsetFor(a, 'formal');
         const x = offset ? a.x + offset[0] * fs : a.x + b.hw + 0.08 * fs + hw;
         const y = offset ? a.y + offset[1] * fs : a.y - b.hh + 0.12 * fs;
-        placeFixed({a, p, kind: 'bracketCharge', hw, hh, r, text, font}, x, y);
+        if (formal) placeFixed({a, p, kind: 'bracketCharge', hw, hh, r, text, font}, x, y);
         for (const side of [-1, 1]){
           const edge = a.x + side * b.hw, top = a.y - b.hh, bottom = a.y + b.hh;
           fixed.push([edge, top, edge, bottom, Math.max(1.4, 0.06 * fs) / 2],
@@ -7788,12 +7790,12 @@ function atomChargeLayout(list, g, skel, seaAtoms, preview = null){
             [edge, bottom, edge - side * 0.2 * fs, bottom, 0.04 * fs]);
         }
         reserve(a.x, a.y, b.hw + 0.05 * fs, b.hh + 0.05 * fs);
-      } else {
+      } else if (formal){
         queue({a, p, kind: 'side', r, fs, hw, hh, text, font,
           rx: (G.w / 2 + 0.06 * fs + hw) * Math.SQRT2, ry: 0.42 * fs * Math.SQRT2, ang: -Math.PI / 4}, badges, 'formal');
       }
     }
-    if (a.q && brA < 0.996 && L.showCharges){
+    if (formal && a.q && brA < 0.996 && L.showCharges){
       const text = chargeText(a.q), font = '700 ' + fs * (Math.abs(a.q) > 1 ? 0.32 : 0.42) + 'px ' + FONT_STACKS.sans;
       const R = Math.max(0.24 * fs, textW(text, font) / 2 + 0.035 * fs);
       const lw = Math.max(1.2, 0.045 * fs), r = R + lw / 2, grow = R - 0.24 * fs;
@@ -8637,7 +8639,7 @@ function hitChargeLabel(x, y, slop = tolW(2)){
     if (atom?.t !== 'atom') continue;
     for (const key of CHARGE_LABELS){
       const label = labels[key], kind = key === 'partial' ? 'partial' : 'formal';
-      if (!label || (kind === 'formal' && !atom.q)) continue;
+      if (!label || (kind === 'formal' && (!atom.q || atom.showFormalCharge === false))) continue;
       const dx = x - label.x, dy = y - label.y, d = Math.hypot(dx, dy);
       const inside = label.R ? d <= label.hw : Math.abs(dx) <= label.hw && Math.abs(dy) <= label.hh;
       const near = label.R ? d <= label.hw + slop : Math.abs(dx) <= label.hw + slop && Math.abs(dy) <= label.hh + slop;
@@ -11276,7 +11278,7 @@ function renderOptBar(){
         chip('Pares', 'Completar pares isolados pela contagem de elétrons (nos selecionados ou em todos)', fillPairs, false, 'zap'),
         completeH,
         chip('Estilo', 'Estilo das estruturas de Lewis', e => openLewisStyle(e.currentTarget), false, 'style'),
-        chip('Cargas', 'Calcular as cargas formais a partir dos elétrons desenhados', computeFormalCharges, false, 'pm'),
+        formalChargeChip(),
         chip('Verificar', 'Mostrar contagem de elétrons e octetos', () => { L.check = !L.check; saveSettings(); renderOptBar(); S.dirty = true; }, L.check, 'check'),
         removeH,
       );
@@ -11348,7 +11350,12 @@ function renderOptBar(){
           const shown = nativeLonePairsShown(first);
           add(h('button',{type:'button',class:'chip'+(shown ? ' on' : ''),'aria-pressed':String(shown),
             title:stepsText('Mostrar ou ocultar pares isolados no modelo','Show or hide lone pairs on the model'),
-            onclick:() => toggleNativeLonePairs(first)},stepsText('Pares isolados','Lone pairs')),sep());
+            onclick:() => toggleNativeLonePairs(first)},stepsText('Pares isolados','Lone pairs')));
+          const labels = nativeAtomLabelsShown(first);
+          add(h('button',{type:'button',class:'chip'+(labels ? ' on' : ''),'aria-pressed':String(labels),
+            'data-sp-labels':true,
+            title:stepsText('Mostrar ou ocultar rótulos dos átomos','Show or hide atom labels'),
+            onclick:() => toggleNativeAtomLabels(first)},stepsText('Rótulos dos átomos','Atom labels')),sep());
         }
         if (S.crop){
           add(chip('Aplicar recorte', 'Enter', () => endCrop(true), true, 'check'),
@@ -11373,6 +11380,7 @@ function renderOptBar(){
           add(chip('Elementos da tabela…', 'Editar destaques e separar elementos da tabela', () => ptabElementsDialog(first), false, 'table'), sep());
         }
         if (ids.some(id => ['atom', 'bond'].includes(getObj(id)?.t))) add(...hydrogenChips(), sep());
+        if (!S.crop && !stepActive() && ids.some(id => getObj(id)?.t === 'atom')) add(formalChargeChip(), sep());
         if (!S.crop && !stepActive() && ids.length === 1 && first && isNativeMoleculeModel(first) && !isLocked(first)){
           const orbit = S.spOrbitId === first.id;
           add(h('button',{type:'button',class:'chip' + (orbit ? ' on' : ''),'aria-pressed':String(orbit),'data-sp-orbit':true,
@@ -11511,14 +11519,50 @@ function fillPairs(){
   afterChange();
   toast('Pares isolados distribuídos pela contagem de elétrons de valência', 'chem');
 }
-function computeFormalCharges(){
+function formalChargeDisplayActive(atoms){
+  return atoms.length > 0 && atoms.every(a => a.showFormalCharge ?? !!a.q);
+}
+function syncFormalChargeChip(button){
+  if (!button) return;
+  const active = formalChargeDisplayActive(targetAtoms());
+  button.classList.toggle('on',active);
+  button.setAttribute('aria-pressed',String(active));
+  button.title = active ? stepsText('Ocultar cargas formais nos átomos selecionados','Hide formal charges on the selected atoms') :
+    stepsText('Calcular e mostrar as cargas formais dos elétrons desenhados','Compute and show formal charges from the drawn electrons');
+}
+function formalChargeChip(){
+  const button = chip('Cargas','',toggleFormalCharges,false,'pm');
+  button.dataset.formalCharges = '';
+  syncFormalChargeChip(button);
+  return button;
+}
+function toggleFormalCharges(){
   const atoms = targetAtoms(); if (!atoms.length) return;
+  if (!formalChargeDisplayActive(atoms)){ applyFormalCharges(atoms,true); return; }
+  pushUndo();
+  for (const a of atoms) a.showFormalCharge = false;
+  afterChange();
+  toast(stepsText('Cargas formais ocultadas','Formal charges hidden'),'chem');
+}
+function computeFormalCharges(){ applyFormalCharges(targetAtoms()); }
+function applyFormalCharges(atoms,show = false){
+  if (!atoms.length) return;
   pushUndo();
   const g = buildGraph();
   let n = 0;
-  atoms.forEach(a => { if (hasCovalent(a, g)){ const fc = formalCharge(a, g); if (fc !== (a.q || 0)) n++; a.q = fc; } });
+  for (const a of atoms){
+    if (show) a.showFormalCharge = true;
+    if (!hasCovalent(a,g)) continue;
+    const fc = formalCharge(a,g);
+    if (fc !== (a.q || 0)) n++;
+    a.q = fc;
+  }
   afterChange();
   toast(n ? `Cargas formais atualizadas em ${n} átomo(s): CF = V − NL − L` : 'Cargas formais conferidas: CF = V − NL − L', 'chem');
+}
+function editFormalCharge(atom,q){
+  atom.q = q;
+  delete atom.showFormalCharge;
 }
 function toggleGlow(){
   if (!S.sel.size) return;
@@ -11768,9 +11812,9 @@ function showContextMenu(x, y, hit, wx, wy){
     const g = buildGraph(), vs = vseprOf(a, g);
     items.push({label: `${EL[a.el].nome} (${a.el})`, header: true});
     items.push(
-      {label: 'Carga +1', key: '+', fn: () => { pushUndo(); a.q = (a.q || 0) + 1; afterChange(); }},
-      {label: 'Carga −1', key: '−', fn: () => { pushUndo(); a.q = (a.q || 0) - 1; afterChange(); }},
-      {label: 'Zerar carga', fn: () => { pushUndo(); a.q = 0; afterChange(); }},
+      {label: 'Carga +1', key: '+', fn: () => { pushUndo(); editFormalCharge(a,(a.q || 0) + 1); afterChange(); }},
+      {label: 'Carga −1', key: '−', fn: () => { pushUndo(); editFormalCharge(a,(a.q || 0) - 1); afterChange(); }},
+      {label: 'Zerar carga', fn: () => { pushUndo(); editFormalCharge(a,0); afterChange(); }},
       {label: 'Carga parcial δ+', on: a.pc === '+', fn: () => { pushUndo(); if (a.pc === '+') delete a.pc; else a.pc = '+'; afterChange(); }},
       {label: 'Carga parcial δ−', on: a.pc === '-', fn: () => { pushUndo(); if (a.pc === '-') delete a.pc; else a.pc = '-'; afterChange(); }},
       ...[['formal', 'Posição automática da carga formal'], ['partial', 'Posição automática da carga parcial']]
@@ -12350,7 +12394,7 @@ function initKeyboard(){
     if (k === '+' || k === '=' || k === '-' || k === '_' || k === '−'){
       const atoms = Array.from(S.sel).map(getObj).filter(o => o && o.t === 'atom');
       const tg = atoms.length ? atoms : (S.hover && S.hover.atom ? [S.hover.atom] : []);
-      if (tg.length){ pushUndo(); tg.forEach(a => a.q = (a.q || 0) + (k === '+' || k === '=' ? 1 : -1)); afterChange(); return; }
+      if (tg.length){ pushUndo(); tg.forEach(a => editFormalCharge(a,(a.q || 0) + (k === '+' || k === '=' ? 1 : -1))); afterChange(); return; }
       zoomSmooth(innerWidth / 2, innerHeight / 2, k === '+' || k === '=' ? 1.25 : 1 / 1.25); return;
     }
     if (k === '!' && e.shiftKey){ fitAll(true); return; }
@@ -14401,7 +14445,7 @@ function calcToBoard(){
    12 · Conversão 2D → 3D (modelo VSEPR) e visualizador
    ============================================================ */
 const V3 = {built: false, open: false, model: null, R: [[1, 0, 0], [0, 1, 0], [0, 0, 1]], zoom: 1, auto: true, style: 'bs',
-  showLP: true, showLabels: true, showAngles: true, measure: false, picks: [], drag: null, raf: 0, last: 0, big: false, needBuild: false};
+  showLP: true, showLabels: false, showAngles: true, measure: false, picks: [], drag: null, raf: 0, last: 0, big: false, needBuild: false};
 
 function v3sub(a, b){ return [a[0] - b[0], a[1] - b[1], a[2] - b[2]]; }
 function v3add(a, b){ return [a[0] + b[0], a[1] + b[1], a[2] + b[2]]; }
@@ -14968,9 +15012,9 @@ function loop3D(t){
   else draw3D($('#v3Canvas'), true);
   V3.raf = requestAnimationFrame(loop3D);
 }
-function atomRadius3D(el){
-  if (V3.style === 'sf') return VDW[el] || ((EL[el].rcov || 150) / 100) * 1.3;
-  if (V3.style === 'st') return 0.13;
+function atomRadius3D(el, style = V3.style){
+  if (style === 'sf') return VDW[el] || ((EL[el].rcov || 150) / 100) * 1.3;
+  if (style === 'st') return 0.13;
   return 0.2 + ((EL[el].rcov || 150) / 100) * 0.24;
 }
 function draw3D(cv, bg){
@@ -15134,6 +15178,18 @@ function toggleNativeLonePairs(o){
   afterChange();
   updateSelectionUI();
 }
+function nativeAtomLabelsShown(o){
+  return o.showAtomLabels ?? o.sites.some(site => site?.s);
+}
+function toggleNativeAtomLabels(o){
+  if (getObj(o.id) !== o || !isNativeMoleculeModel(o) || isLocked(o) || stepActive()) return;
+  pushUndo();
+  o.showAtomLabels = !nativeAtomLabelsShown(o);
+  afterChange();
+  updateSelectionUI();
+  const button = $('#optbar [data-sp-labels]');
+  (button?.hidden ? $('#optbar .strip-more') : button)?.focus({preventScroll:true});
+}
 function nativeModelFromGeometry(model, rotation, style, labels, placement, lonePairMode = 'off'){
   const used = new Set(objs().map(o => o.nm));
   let name = 'mol3d';
@@ -15143,7 +15199,7 @@ function nativeModelFromGeometry(model, rotation, style, labels, placement, lone
     const ordinal = (counts.get(a.el) || 0) + 1;
     counts.set(a.el, ordinal);
     const id = a.el + ordinal;
-    return {id, sourceAtomId:a.id, el:a.el, q:a.q, p:a.p.slice(), c:gl3Color(a.el), r3:atomRadius3D(a.el), s:labels ? id : ''};
+    return {id, sourceAtomId:a.id, el:a.el, q:a.q, p:a.p.slice(), c:gl3Color(a.el), r3:atomRadius3D(a.el,style), s:id};
   });
   const edges = model.bonds.map(b => {
     const style = {kind:b.k, order:b.o};
@@ -15162,7 +15218,7 @@ function nativeModelFromGeometry(model, rotation, style, labels, placement, lone
   const unit = Math.min(size*0.36/radius,size*0.42/pairRadius);
   return {t:'spatial', id:uid(), nm:name, x:cx-size/2, y:cy-size/2, w:size, h:size,
     unit, c:'p0', camera:spAnglesFromRotation(rotation), sites, edges, style3d:style,
-    lonePairs,lonePairMode};
+    lonePairs,lonePairMode,showAtomLabels:labels};
 }
 function insert3DModel(){
   const model = V3.model;
@@ -15172,7 +15228,16 @@ function insert3DModel(){
   const size = Math.min(450,width*0.36,height*0.48)/view().s;
   pushUndo();
   const pairMode = !V3.showLP || V3.style === 'sf' ? 'off' : V3.allLP ? 'all' : 'central';
-  const o = addObj(nativeModelFromGeometry(model,V3.R,V3.style,V3.showLabels,{cx,cy,size},pairMode));
+  const target = nativeModelFromGeometry(model,V3.R,V3.style,V3.showLabels,{cx,cy,size},pairMode);
+  const atoms = target.sites.map(site=>getObj(site.sourceAtomId));
+  if (atoms.every(a=>a?.t === 'atom')){
+    const ids = new Set(atoms.map(a=>a.id));
+    const bonds = objs().filter(o=>o.t === 'bond' && ids.has(o.a) && ids.has(o.b));
+    if (matchMoleculeModel([...atoms,...bonds],target)){
+      fitNativeModelToMolecule(target,visibleMoleculeBounds(atoms,bonds),[cx,cy]);
+    }
+  }
+  const o = addObj(target);
   toggle3D(false);
   setTool('select');
   S.sel = new Set([o.id]);
@@ -25583,6 +25648,34 @@ function motionGroupBounds(group){
     return bounds && [bounds.x1,bounds.y1,bounds.x2,bounds.y2].every(Number.isFinite) ? bboxUnion(box,bounds) : box;
   },null);
 }
+function visibleMoleculeBounds(atoms,bonds){
+  const skeleton = skelState(buildGraph([...atoms,...bonds]));
+  return atoms.reduce((box,atom) => {
+    if (skeleton.h.has(atom.id)) return box;
+    const bounds = skeleton.c.has(atom.id) ? centeredBox(atom.x,atom.y,8,8) : objBBox(atom);
+    return bboxUnion(box,bounds);
+  },null);
+}
+function fitNativeModelToMolecule(model,source,center){
+  const view = spDepthView(model,null);
+  if (!view || !source) return;
+  const silhouette = model.sites.reduce((box,site)=>{
+    const [x,y,,scale] = view.point(site.p);
+    const diameter = 2*site.r3*scale;
+    return bboxUnion(box,centeredBox(x,y,diameter,diameter));
+  },null);
+  const longest = box => Math.max(box.x2-box.x1,box.y2-box.y1);
+  const ratio = longest(source)/longest(silhouette);
+  if (!Number.isFinite(ratio) || ratio <= 0) return;
+  // Scaling the unit and frame together preserves the perspective camera.
+  const [x,y] = boxCenter(silhouette);
+  const [cx,cy] = center || boxCenter(source);
+  model.x = cx+(model.x-x)*ratio;
+  model.y = cy+(model.y-y)*ratio;
+  model.w *= ratio;
+  model.h *= ratio;
+  model.unit *= ratio;
+}
 const isFlatMoleculeAnchor = o => o.t === 'atom' || o.t === 'bond';
 const isNativeMoleculeModel = o => o.t === 'spatial' && !o.center && !o.v2 &&
   ['bs','st','sf'].includes(o.style3d) && Array.isArray(o.sites) && Array.isArray(o.edges);
@@ -26254,10 +26347,10 @@ function openAnimateMolecule(anchor){
   if (!target){
     const bonds = group.filter(o => o.t === 'bond' && atomIds.has(o.a) && atomIds.has(o.b));
     const model = build3D(atoms,bonds);
-    const A = freeArea(), side = Math.max(60,Math.min(400,(A.r-A.l)*.46,(A.b-A.t)*.48));
-    const [x,y] = toScreen(...boxCenter(bounds));
-    const [cx,cy] = toWorld(clamp(x,A.l+side/2,A.r-side/2),clamp(y,A.t+side/2,A.b-side/2-42));
-    target = nativeModelFromGeometry(model,matMul(rotX(-.35),rotY(.5)),'bs',true,{cx,cy,size:side/view().s});
+    const [cx,cy] = boxCenter(bounds);
+    const size = Math.max(bounds.x2-bounds.x1,bounds.y2-bounds.y1);
+    target = nativeModelFromGeometry(model,matMul(rotX(-.35),rotY(.5)),'bs',false,{cx,cy,size});
+    fitNativeModelToMolecule(target,visibleMoleculeBounds(atoms,bonds) || bounds);
   }
   const match = matchMoleculeModel(group,target);
   if (!match){
@@ -28090,7 +28183,7 @@ function molFrame(tr, k, popped, post){
   const atoms = [], byId = new Map();
   for (const it of tr.atoms){
     const p = pos.get(it.id) || it.a1, f = p.f != null ? p.f : fG, base = qOn ? it.a1 : it.a0;
-    const c = {...it.a1, id: it.id, x: p.x, y: p.y, q: base.q || 0, _f: f};
+    const c = {...it.a1, id: it.id, x: p.x, y: p.y, q: base.q || 0, showFormalCharge: base.showFormalCharge, _f: f};
     if (base.pc != null){ c.pc = base.pc; c.pca = base.pca; } else { delete c.pc; delete c.pca; }
     if (base.c != null) c.c = base.c; else delete c.c;
     const f0 = atomFS(it.a0), f1 = atomFS(it.a1);
@@ -33314,6 +33407,11 @@ function spRenderCrystal(c,o,model,view){
 function spSiteRadius(o,a){
   return a.r3 != null ? a.r3*o.unit : a.r || Math.min(o.w,o.h)*0.044;
 }
+function spSiteLabel(o,site){
+  if (!o.style3d) return site.s;
+  if (o.showAtomLabels === false) return '';
+  return site.s || (o.showAtomLabels === true ? site.id : '');
+}
 function spNativeRods(o,points,draw){
   if (o.style3d === 'sf') return;
   const op = spTrack(o,'op'), rotation = spPoseMatrix(op.from,op.to,op.k);
@@ -33378,7 +33476,8 @@ function spGeometry(c, o, points, view, alpha){
     const color = spColor(o,a.c), selected = spFocusAmount(focus,a.id);
     spAtomGlow(c,p,r,glow,alpha*selected);
     list.push({depth:p[2],draw:() => spDot(c,p,r,color,alpha)});
-    if (a.s) labels.push({p:[p[0],p[1]-r-d*0.026],s:a.s});
+    const s = spSiteLabel(o,a);
+    if (s) labels.push({p:[p[0],p[1]-r-d*0.026],s});
   }
   if (o.style3d) spNativeRods(o,points,(p0,q0,r,color,dash) => {
     const p = view.point(p0), q = view.point(q0), w = 2*r*view.scale;
@@ -33470,7 +33569,8 @@ function spCorrespondence(c,o,view,op,k,alpha){
     const end = view.point(a.p.map((x,i)=>lerp(x,q[i],k)));
     spStroke(c,p2,end,color,d*0.003,alpha*0.70,[d*0.009,d*0.007]);
     spDot(c,end,r*(0.30+0.94*k),color,alpha*(0.65+0.24*k),true);
-    if (a.s) spLabel(c,[end[0],end[1]+r+d*0.033],a.s+'′',d*0.039,color,alpha*k);
+    const s = spSiteLabel(o,a);
+    if (s) spLabel(c,[end[0],end[1]+r+d*0.033],s+'′',d*0.039,color,alpha*k);
   }
 }
 /* Um giro é sempre rígido. A composição intermediária leva a pose anterior
@@ -33743,7 +33843,8 @@ function spDepthGroups(o,model,view){
       const p = points[i], r = spSiteRadius(o,a)/unit, selected = spFocusAmount(focus,a.id);
       addDot(p,r,spColor(o,a.c));
       if (selected > 0.004) glows.push({p,r,color:picked,alpha:selected});
-      if (a.s) labels.push({p,r,s:a.s,color:ink,alpha:1});
+      const s = spSiteLabel(o,a);
+      if (s) labels.push({p,r,s,color:ink,alpha:1});
     }
     // A reflection or inversion maps a point to its image. A straight trace
     // conveys this correspondence without moving or distorting the molecule.
@@ -33757,7 +33858,8 @@ function spDepthGroups(o,model,view){
         const end = v3add(site.p,v3mul(diff,k));
         trace(site.p,end,mapTint,weight*0.95,0.009);
         ring(end,r*(0.32+0.88*k),mapTint,weight*(0.30+0.70*k));
-        if (site.s && k > 0.63) labels.push({p:end,r,s:site.s+'′',color:mapTint,alpha:weight*(k-0.63)/0.37,below:true});
+        const s = spSiteLabel(o,site);
+        if (s && k > 0.63) labels.push({p:end,r,s:s+'′',color:mapTint,alpha:weight*(k-0.63)/0.37,below:true});
       }
     };
     const sameOp = spGuideSame(op.from,op.to);
@@ -34043,7 +34145,7 @@ function planMoleculeModelMorph(group,roles,match){
   const atoms = model.sites.map((site,i) => {
     const source = match.atoms[i];
     return {source,target:view.point(points[i]).slice(0,3),r:spSiteRadius(model,site)/view.scale,
-      c:spColor(model,site.c),label:site.s,showSource:!skeleton.h.has(source.id) && !skeleton.c.has(source.id)};
+      c:spColor(model,site.c),label:spSiteLabel(model,site),showSource:!skeleton.h.has(source.id) && !skeleton.c.has(source.id)};
   });
   const flatBonds = model.edges.map(([siteA,siteB,style],i) => {
     const a = match.atoms[siteIndex.get(siteA)], b = match.atoms[siteIndex.get(siteB)], bond = match.bonds[i];

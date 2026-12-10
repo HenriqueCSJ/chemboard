@@ -48,7 +48,7 @@ const water = () => [
 ];
 const connectedIds = () => water().map(object => object.id);
 
-async function openFixture(page, objects) {
+async function openFixture(page, objects, view = {s:1,ox:0,oy:0}) {
   await page.locator('#openInput').setInputFiles({
     name: 'animation-workflow.json',
     mimeType: 'application/json',
@@ -57,7 +57,7 @@ async function openFixture(page, objects) {
       doc: {
         v: 1, cur: 0, pages: [{
           id: 'animation-workflow', name: 'Animation workflow',
-          view: {s: 1, ox: 0, oy: 0}, objects,
+          view, objects,
         }],
       },
       assets: {},
@@ -283,6 +283,28 @@ test('Animate to 3D previews real atom motion in place, then commits a single un
     model.sites.map(site => [site.sourceAtomId, site.id]),
   ));
   expect(objects.filter(object => object.stOut)).toHaveLength(5);
+  expect(model.showAtomLabels).toBe(false);
+  const labels = page.locator('#optbar').getByRole('button',{name:'Rótulos dos átomos',exact:true});
+  await expect(labels).toHaveAttribute('aria-pressed','false');
+  await page.evaluate(() => {
+    window.drawnOxygenLabels = 0;
+    const fillText = CanvasRenderingContext2D.prototype.fillText;
+    CanvasRenderingContext2D.prototype.fillText = function(text,...args) {
+      if (text === 'O1') window.drawnOxygenLabels++;
+      return fillText.call(this,text,...args);
+    };
+  });
+  await labels.click();
+  await expect(labels).toHaveAttribute('aria-pressed','true');
+  await expect.poll(() => page.evaluate(() => window.drawnOxygenLabels)).toBeGreaterThan(0);
+  expect((await liveModel(page)).sites).toEqual(model.sites);
+  await labels.click();
+  await expect(labels).toHaveAttribute('aria-pressed','false');
+  expect((await liveModel(page)).showAtomLabels).toBe(false);
+  await page.locator('#b-undo').click();
+  await expect(labels).toHaveAttribute('aria-pressed','true');
+  await page.locator('#b-undo').click();
+  await expect(labels).toHaveAttribute('aria-pressed','false');
 
   await page.locator('#b-undo').click();
   expect(await readBoard(page)).toEqual(before);
@@ -326,7 +348,7 @@ test('Animate to 3D reuses its linked live model on a narrow canvas', async ({pa
   await commit.click();
   const models = (await currentPage(page)).objects.filter(o => o.t === 'spatial');
   expect(models).toHaveLength(1);
-  expect(models[0].id).toBe(linked.id);
+  expect(models[0]).toMatchObject(linked);
   expect(models[0].stMorph.atomPairs).toHaveLength(3);
   await page.locator('#b-undo').click();
   expect(await readBoard(page)).toEqual(before);
@@ -431,3 +453,35 @@ test('the reaction scope editor can exclude an unrelated detected molecule witho
   expect(after.pages[0]).toEqual(before.pages[0]);
   expect(after.pages[1].objects.filter(object => object.t === 'atom' && object.el === 'N')).toHaveLength(0);
 });
+
+for (const {size, zoom} of [{size:0.45,zoom:1.6}, {size:1.6,zoom:0.85}]) {
+  test(`Animate to 3D matches the projected size of a ${size}× Lewis structure`, async ({page}) => {
+    const drawing = water().map(o => o.t === 'atom'
+      ? {...o,x:285+(o.x-285)*size,y:290+(o.y-290)*size,fs:o.fs*size} : o);
+    await openFixture(page,drawing,{s:zoom,ox:0,oy:0});
+    await page.mouse.dblclick(285*zoom,290*zoom);
+    await page.getByRole('button',{name:'Animar em 3D',exact:true}).click();
+    await page.getByRole('button',{name:'Adicionar ao passo',exact:true}).click();
+    const steps = await openSteps(page);
+    await steps.getByRole('button',{name:'Ensaiar com PgDn / PgUp',exact:true}).click();
+    await page.keyboard.press('PageDown');
+    await expect(page.locator('#stepBar .sblab')).toHaveText('1 / 1');
+
+    const result = await page.evaluate(() => {
+      const {atoms,flatBox,view,model} = [...window.lousaAnim.STEP.motion.targets.values()][0].molecule;
+      const spheres = model.sites.map((site,i) => {
+        const [x,y,,scale] = view.point(site.p);
+        return {x,y,r:atoms[i].r*scale};
+      });
+      const x1 = Math.min(...spheres.map(a=>a.x-a.r)), x2 = Math.max(...spheres.map(a=>a.x+a.r));
+      const y1 = Math.min(...spheres.map(a=>a.y-a.r)), y2 = Math.max(...spheres.map(a=>a.y+a.r));
+      return {
+        sourceSpan:Math.max(flatBox.w,flatBox.h)-24,
+        targetSpan:Math.max(x2-x1,y2-y1),
+        centerError:Math.hypot((x1+x2)/2-flatBox.x-flatBox.w/2,(y1+y2)/2-flatBox.y-flatBox.h/2),
+      };
+    });
+    expect(result.targetSpan / result.sourceSpan).toBeCloseTo(1);
+    expect(result.centerError).toBeLessThan(1);
+  });
+}
