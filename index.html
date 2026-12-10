@@ -5813,6 +5813,7 @@ function restoreHistory(s){
   if (full){ stepExit(); STOPAT.delete(pg.id); }
   restorePageSnapshot(pg,s);
   afterChange();
+  if (S.tool === 'select') updateSelectionUI();
   if (full){ updatePageBar(); updateZoomLabel(); updateStepBar(true); }
 }
 function clearPageHistory(id){
@@ -9493,6 +9494,12 @@ function cancelGesture(){
     if (gesture.eraseNeedsSave && gesture.erasePage === page()) afterChange();
     S.ovDirty = true;
   } else if (gesture?.mode === 'rotate') applyRotation(gesture.rotation, 0);
+  else if (gesture?.sp){
+    if (gesture.orbit) SP_PREVIEW.set(gesture.o.id,gesture.orbit);
+    else SP_PREVIEW.delete(gesture.o.id);
+    FX.cache.clear();
+    S.dirty = true;
+  }
   else if (gesture?.undoPushed) afterChange();
   else S.dirty = true;
 }
@@ -11073,10 +11080,11 @@ function initUI(){
 
 function setTool(t){
   if (t !== S.tool && S.stepPlacement) cancelStepPlacement();
-  if (t !== S.tool && (P?.liveInk || P?.mode === 'erase' || P?.mode === 'rotate' || P?.mode === 'chain' || P?.mode === 'charge' || P?.mode === 'pair')) cancelGesture();
+  if (t !== S.tool && (P?.sp || P?.liveInk || P?.mode === 'erase' || P?.mode === 'rotate' || P?.mode === 'chain' || P?.mode === 'charge' || P?.mode === 'pair')) cancelGesture();
   if (S.editing) commitTextEdit();
   if (S.crop && t !== 'select') endCrop(true);
   S.tool = t;
+  if (t !== 'select') S.spOrbitId = null;
   if (t !== 'spot') S.spotRect = null;
   if (t !== 'ring') S.ringPreview = null;
   if (t !== 'mo'){ MO.sel = null; S.moHover = null; }
@@ -11336,6 +11344,12 @@ function renderOptBar(){
         // só imagens, vídeos e links: sem cores nem "Otimizar" (não se aplicam), sobra espaço para as ações de imagem
         const onlyMedia = Array.from(S.sel).every(id => { const o = getObj(id); return o && (isMedia(o) || o.t === 'link'); });
         const ids = [...S.sel];
+        if (ids.length === 1 && first && isNativeMoleculeModel(first) && !stepActive()){
+          const shown = nativeLonePairsShown(first);
+          add(h('button',{type:'button',class:'chip'+(shown ? ' on' : ''),'aria-pressed':String(shown),
+            title:stepsText('Mostrar ou ocultar pares isolados no modelo','Show or hide lone pairs on the model'),
+            onclick:() => toggleNativeLonePairs(first)},stepsText('Pares isolados','Lone pairs')),sep());
+        }
         if (S.crop){
           add(chip('Aplicar recorte', 'Enter', () => endCrop(true), true, 'check'),
             chip('Cancelar', 'Esc', () => endCrop(false), false), sep());
@@ -11359,6 +11373,14 @@ function renderOptBar(){
           add(chip('Elementos da tabela…', 'Editar destaques e separar elementos da tabela', () => ptabElementsDialog(first), false, 'table'), sep());
         }
         if (ids.some(id => ['atom', 'bond'].includes(getObj(id)?.t))) add(...hydrogenChips(), sep());
+        if (!S.crop && !stepActive() && ids.length === 1 && first && isNativeMoleculeModel(first) && !isLocked(first)){
+          const orbit = S.spOrbitId === first.id;
+          add(h('button',{type:'button',class:'chip' + (orbit ? ' on' : ''),'aria-pressed':String(orbit),'data-sp-orbit':true,
+            title:stepsText('Arraste dentro do modelo ou use as setas. Shift + ← / → gira no plano.',
+              'Drag inside the model or use the arrow keys. Shift + ← / → rolls.'),
+            onclick:() => spSetOrbitMode(orbit ? null : first.id,true)},
+          stepsText('Girar em 3D','Orbit 3D')),sep());
+        }
         const rotationIds = () => selectionRotationIds(ids);
         if (!S.crop && rotationIds().length){
           add(chip('−90°', 'Girar −90°', () => rotateSelection(rotationIds(), -90)),
@@ -11409,6 +11431,7 @@ function renderOptBar(){
 }
 function updateSelectionUI(){
   for (const id of S.sel) if (isLocked(getObj(id))) S.sel.delete(id);
+  if (S.spOrbitId && (S.sel.size !== 1 || !S.sel.has(S.spOrbitId))) S.spOrbitId = null;
   if (S.tool === 'select') renderOptBar();
   S.dirty = true;
   renderVisualSteps();
@@ -12304,6 +12327,7 @@ function initKeyboard(){
       closeMenus();
       if (P) cancelGesture();
       else if (stepActive()) animEscape();
+      else if (S.spOrbitId) spSetOrbitMode(null,tgt?.hasAttribute('data-sp-orbit'));
       else if (S.tool === 'mo' && MO.sel){ MO.sel = null; renderOptBar(); S.dirty = true; }
       else if (S.sel.size){ S.sel.clear(); updateSelectionUI(); }
       else if (animEscape()) {}
@@ -12315,6 +12339,7 @@ function initKeyboard(){
     if (k === 'Delete' || k === 'Backspace'){ if (S.tool === 'mo' && MO.sel){ e.preventDefault(); moDeleteSel(); return; } if (S.sel.size){ e.preventDefault(); removeIds(Array.from(S.sel)); } return; }
     if (k === 'PageDown'){ e.preventDefault(); if (!stepStop(1)) gotoPageStep(S.doc.cur + 1, 1); return; }
     if (k === 'PageUp'){ e.preventDefault(); if (!stepStop(-1)) gotoPageStep(S.doc.cur - 1, -1); return; }
+    if (k.startsWith('Arrow') && spNudgeOrbit(k,e.shiftKey)){ e.preventDefault(); return; }
     if (k.startsWith('Arrow') && S.tool === 'mo' && MO.sel && moNudge(k, e.shiftKey)){ e.preventDefault(); return; }
     if (k.startsWith('Arrow') && S.sel.size){
       e.preventDefault(); const d = e.shiftKey ? 10 : 1;
@@ -14392,14 +14417,14 @@ function rotY(t){ const c = Math.cos(t), s = Math.sin(t); return [[c, 0, s], [0,
 
 /* ---------- construção do modelo ---------- */
 let LP_W = 1.22, SE_W = 0.75, DOM_NB = 2, DOM_NL = 2;
-function build3D(atomObjs, bondObjs, seed = 1){
+function build3D(atomObjs, bondObjs, seed = 1, {keepFrame = false} = {}){
   let rnd = seed * 9301 + 49297;
   const rand = () => { rnd = (rnd * 9301 + 49297) % 233280; return rnd / 233280; };
   const g = buildGraph(atomObjs.concat(bondObjs));
   const L = bondLen();
   const cx = atomObjs.reduce((s, a) => s + a.x, 0) / atomObjs.length, cy = atomObjs.reduce((s, a) => s + a.y, 0) / atomObjs.length;
   const idx = new Map();
-  const real = atomObjs.length > 1 && atomObjs.every(a => Array.isArray(a.p3));
+  const real = (atomObjs.length > 1 || keepFrame) && atomObjs.every(a => Array.isArray(a.p3));
   const atoms = atomObjs.map((a, i) => { idx.set(a.id, i);
     return {id: a.id, el: a.el, q: a.q || 0, frozen: real, p: real ? a.p3.slice() : [(a.x - cx) / L * 1.3, -(a.y - cy) / L * 1.3, (rand() - 0.5) * 0.9]}; });
   const bonds = [];
@@ -14461,7 +14486,7 @@ function build3D(atomObjs, bondObjs, seed = 1){
   if (enforceLonePairs(best)) relax(best, 800);
   refine(best);
   placePiPairs(best);
-  orient(best);
+  if (!keepFrame) orient(best);
   return best;
 }
 /* Topologia VSEPR dos pares isolados. A repulsão entre domínios deixa mínimos locais quase
@@ -15045,7 +15070,7 @@ function drawLobe(c, b, t, w, n){
   c.fillStyle = '#fff';
   const er = Math.max(1.8, w * 0.13);
   if (n === 2){ c.beginPath(); c.arc(rx * 0.3, -ry * 0.32, er, 0, TAU); c.arc(rx * 0.3, ry * 0.32, er, 0, TAU); c.fill(); }
-  else { c.beginPath(); c.arc(rx * 0.3, 0, er, 0, TAU); c.fill(); }
+  else if (n === 1){ c.beginPath(); c.arc(rx * 0.3, 0, er, 0, TAU); c.fill(); }
   c.restore();
 }
 function pick3D(e){
@@ -15066,7 +15091,50 @@ function pick3D(e){
   } else m.measureTxt = 'Clique em mais um átomo';
   render3DInfo();
 }
-function nativeModelFromGeometry(model, rotation, style, labels, placement){
+function nativeModelLonePairs(model, sites){
+  return model.lps.flatMap(lp => {
+    const atom = model.atoms[lp.i], d = v3sub(lp.p,atom.p);
+    if (v3len(d) < 1e-7 || !d.every(Number.isFinite)) return [];
+    return [{site:sites[lp.i].id,dir:v3norm(d),n:lp.n,terminal:model.atoms.length > 1 && atom.nb.length < 2}];
+  });
+}
+function nativeLonePairsShown(o){
+  if (!Array.isArray(o.lonePairs)) return false;
+  if (o.lonePairMode === 'all') return o.lonePairs.length > 0;
+  return o.lonePairMode === 'central' && o.lonePairs.slice(0,SC_MOLECULE_ATOMS*4).some(lp => lp && !lp.terminal);
+}
+function recoverNativeLonePairs(o){
+  // Older saved models have the bond graph and coordinates but no electron domains.
+  // Infer them once when asked, with the existing VSEPR model fixed in its saved frame.
+  if (!o.sites.length || o.sites.length > SC_MOLECULE_ATOMS ||
+      !o.sites.every(site => site && EL[site.el] && Array.isArray(site.p) &&
+        site.p.length === 3 && site.p.every(Number.isFinite))) return [];
+  const ids = new Set(o.sites.map(site => site.id));
+  const atoms = o.sites.map(site => {
+    const linked = site.sourceAtomId && getObj(site.sourceAtomId);
+    const q = Number.isFinite(site.q) ? site.q : 0;
+    return {id:site.id,t:'atom',el:site.el,q,x:0,y:0,p3:site.p,
+      e:linked?.t === 'atom' && linked.el === site.el && (linked.q || 0) === q ? linked.e || [] : []};
+  });
+  const bonds = o.edges.filter(edge => Array.isArray(edge) && ids.has(edge[0]) && ids.has(edge[1]) && edge[0] !== edge[1])
+    .map(([a,b,style],i) => ({id:'bond-'+i,t:'bond',a,b,k:['cov','dat','ion','hb'].includes(style?.kind) ? style.kind : 'cov',
+      o:[1,2,3].includes(style?.order) ? style.order : 1}));
+  return nativeModelLonePairs(build3D(atoms,bonds,1,{keepFrame:true}),o.sites);
+}
+function toggleNativeLonePairs(o){
+  if (getObj(o.id) !== o || !isNativeMoleculeModel(o) || isLocked(o) || stepActive()) return;
+  const pairs = Array.isArray(o.lonePairs) ? o.lonePairs : recoverNativeLonePairs(o);
+  if (!pairs.length){
+    toast(stepsText('Não há pares isolados disponíveis para este modelo.','No lone pairs are available for this model.'),'warn');
+    return;
+  }
+  pushUndo();
+  o.lonePairMode = nativeLonePairsShown(o) ? 'off' : 'all';
+  o.lonePairs = pairs;
+  afterChange();
+  updateSelectionUI();
+}
+function nativeModelFromGeometry(model, rotation, style, labels, placement, lonePairMode = 'off'){
   const used = new Set(objs().map(o => o.nm));
   let name = 'mol3d';
   for (let i = 2; used.has(name); i++) name = 'mol3d' + i;
@@ -15084,9 +15152,17 @@ function nativeModelFromGeometry(model, rotation, style, labels, placement){
   });
   const {cx,cy,size} = placement;
   const radius = sites.reduce((bound,a) => Math.max(bound,v3len(a.p)+a.r3),0.25);
-  const unit = size * 0.36 / radius;
+  const lonePairs = nativeModelLonePairs(model,sites);
+  let pairRadius = radius;
+  for (const {i,p} of model.lps){
+    const site = sites[i], dir = v3norm(v3sub(p,site.p));
+    const tip = v3add(site.p,v3mul(dir,0.55*site.r3+0.97));
+    pairRadius = Math.max(pairRadius,v3len(tip));
+  }
+  const unit = Math.min(size*0.36/radius,size*0.42/pairRadius);
   return {t:'spatial', id:uid(), nm:name, x:cx-size/2, y:cy-size/2, w:size, h:size,
-    unit, c:'p0', camera:spAnglesFromRotation(rotation), sites, edges, style3d:style};
+    unit, c:'p0', camera:spAnglesFromRotation(rotation), sites, edges, style3d:style,
+    lonePairs,lonePairMode};
 }
 function insert3DModel(){
   const model = V3.model;
@@ -15095,7 +15171,8 @@ function insert3DModel(){
   const [cx,cy] = toWorld(A.l+width*0.75,A.t+height*0.53);
   const size = Math.min(450,width*0.36,height*0.48)/view().s;
   pushUndo();
-  const o = addObj(nativeModelFromGeometry(model,V3.R,V3.style,V3.showLabels,{cx,cy,size}));
+  const pairMode = !V3.showLP || V3.style === 'sf' ? 'off' : V3.allLP ? 'all' : 'central';
+  const o = addObj(nativeModelFromGeometry(model,V3.R,V3.style,V3.showLabels,{cx,cy,size},pairMode));
   toggle3D(false);
   setTool('select');
   S.sel = new Set([o.id]);
@@ -30392,6 +30469,35 @@ function animVisibleNow(o){
    inteiros; com as de desenhar valem só o ▶ e o botão deslizante (o resto do trilho continua sendo quadro para riscar);
    com a borracha, nada */
 const AN_CTL_TOOLS = ['select', 'hand', 'laser', 'spot'];
+function spSetOrbitMode(id, focus = false){
+  S.spOrbitId = id;
+  renderOptBar();
+  S.dirty = true;
+  if (focus) {
+    const chip = $('#optbar [data-sp-orbit]');
+    (chip?.hidden ? $('#optbar .strip-more') : chip)?.focus({preventScroll:true});
+  }
+  if (id) flashHint(stepsText('Arraste dentro do modelo para girar · Esc para sair',
+    'Drag inside the model to rotate · Esc to exit'));
+}
+function spOrbitSelected(o){
+  return !!(o && S.tool === 'select' && S.spOrbitId === o.id && S.sel.size === 1 &&
+    S.sel.has(o.id) && !stepActive() && isNativeMoleculeModel(o) && !isLocked(o));
+}
+function spNudgeOrbit(key, roll){
+  const model = getObj(S.spOrbitId);
+  if (!spOrbitSelected(model)) return false;
+  const horizontal = key === 'ArrowLeft' || key === 'ArrowRight';
+  const positive = key === 'ArrowRight' || key === 'ArrowDown';
+  const axis = horizontal ? (roll ? 2 : 1) : 0;
+  const amount = (positive ? 1 : -1) * (axis === 2 ? -12 : 12);
+  pushUndo();
+  model.camera = spAnglesFromRotation(matMul(spRotation(axis,amount),spCameraRotation(spViewAngles(model))));
+  SP_PREVIEW.delete(model.id);
+  FX.cache.clear();
+  afterChange();
+  return true;
+}
 function animControlAt(q){
   if (!S.doc || S.tool === 'eraser' || S.crop) return null;
   const full = AN_CTL_TOOLS.includes(S.tool);
@@ -30402,7 +30508,8 @@ function animControlAt(q){
       const qo = fxPointFor(o,q);
       if (!o.center && o.v2 !== 'lat' && inBox(spAxisBox(o),qo.x,qo.y,0)) return {o,part:'spaxis'};
       const handle = inBox(spHandleBox(o),qo.x,qo.y,0);
-      if (handle || S.tool === 'hand' && inBox(objBBox(o),qo.x,qo.y,0)) return {o,part:'sporbit'};
+      if (handle || (S.tool === 'hand' || spOrbitSelected(o) && !handleAt(q.sx,q.sy)) &&
+          inBox(objBBox(o),qo.x,qo.y,0)) return {o,part:'sporbit',handle};
     }
     if (o.t === 'chart' && (o.params || []).length && animVisibleNow(o)){
       const qo = fxPointFor(o, q), hit = chartSliderAt(fxShown(o), qo.x, qo.y);
@@ -30426,8 +30533,14 @@ function animPointerDown(e, q){
   }
   if (ctl.part === 'sporbit'){
     if (e.shiftKey && S.tool === 'hand') return false;
+    if (e.shiftKey && S.tool === 'select' && spOrbitSelected(o) && !ctl.handle) return false;
+    stopViewAnim();
+    const start = fxPointFor(o,q), trackball = isNativeMoleculeModel(o);
+    const offset = ctl.handle ? [o.x+o.w/2-start.x,o.y+o.h/2-start.y] : [0,0];
     P = {id:e.pointerId, mode:'aslide', sp:true, o, sx:q.sx, sy:q.sy, x0:q.x, y0:q.y, x:q.x, y:q.y,
-      pts:[[q.x,q.y]], moved:false, t0:now(), orbit:SP_PREVIEW.get(o.id) || [0,0]};
+      pts:[[q.x,q.y]], moved:false, t0:now(), orbit:SP_PREVIEW.get(o.id),
+      trackball:trackball ? spTrackballPoint(o,start,offset) : null, offset, pg:page()};
+    canvas.style.cursor = 'grabbing';
     canvas.setPointerCapture(e.pointerId); return true;
   }
   if (ctl.part === 'lcplay'){ lcPlay(o); return true; }
@@ -30451,8 +30564,16 @@ function animPointerDown(e, q){
 function animSlideMove(q){
   if (!P || P.mode !== 'aslide') return;
   if (P.sp){
+    if (!P.moved || P.pg !== page() || getObj(P.o.id) !== P.o) return;
     if (SP_PREVIEW.size > 64) SP_PREVIEW.clear();
-    SP_PREVIEW.set(P.o.id,[P.orbit[0]+(q.sx-P.sx)*0.55,clamp(P.orbit[1]+(q.sy-P.sy)*0.55,-178,178)]);
+    if (P.trackball){
+      const end = spTrackballPoint(P.o,fxPointFor(P.o,q),P.offset);
+      const turn = spTrackballRotation(P.trackball,end);
+      SP_PREVIEW.set(P.o.id,{rotation:matMul(turn,P.orbit?.rotation || SP_ID)});
+    } else {
+      const [az,el] = P.orbit || [0,0];
+      SP_PREVIEW.set(P.o.id,[az+(q.sx-P.sx)*0.55,clamp(el+(q.sy-P.sy)*0.55,-178,178)]);
+    }
     FX.cache.clear(); S.dirty = true; return;
   }
   if (P.lc){ lcSlideTo(P.o, q.x); return; }
@@ -30463,6 +30584,7 @@ function animSlideMove(q){
 }
 function animSlideEnd(p){
   if (p.sp){
+    if (p.pg !== page() || getObj(p.o.id) !== p.o) return;
     if (p.moved && !stepActive() && p.o.style3d && !isLocked(p.o) && SP_PREVIEW.has(p.o.id)){
       pushUndo();
       p.o.camera = spViewAngles(p.o);
@@ -33077,9 +33199,30 @@ function spCameraRotation([az,el,roll=0]){
   const orbit = matMul(rotX((-90+el)*DEG2),spRotation(2,az));
   return roll ? matMul(spRotation(2,roll),orbit) : orbit;
 }
+function spTrackballPoint(o,q,offset){
+  const radius = Math.min(o.w,o.h)*0.37;
+  const x = (q.x+offset[0]-o.x-o.w/2)/radius;
+  const y = (o.y+o.h/2-q.y-offset[1])/radius;
+  const r = Math.hypot(x,y);
+  // Continue beyond the sphere with a smooth falloff. The rim can roll without
+  // stopping radial drags at a hard boundary.
+  return v3norm([x,y,r < Math.SQRT1_2 ? Math.sqrt(1-r*r) : 0.5/r]);
+}
+function spTrackballRotation(start,end){
+  const axis = v3cross(start,end), s = v3len(axis);
+  if (s < 1e-9) return SP_ID;
+  const [x,y,z] = axis.map(v => v/s);
+  const c = clamp(v3dot(start,end),-1,1), t = 1-c;
+  return [
+    [c+t*x*x,t*x*y-s*z,t*x*z+s*y],
+    [t*y*x+s*z,c+t*y*y,t*y*z-s*x],
+    [t*z*x-s*y,t*z*y+s*x,c+t*z*z]
+  ];
+}
 function spViewAngles(o){
   const c = spTrack(o,'camera'), hand = SP_PREVIEW.get(o.id) || [0,0];
   const [az,el,roll] = spCameraAngles(c.from,c.to,c.k);
+  if (hand.rotation) return spAnglesFromRotation(matMul(hand.rotation,spCameraRotation([az,el,roll])));
   return [az+hand[0],clamp(el+hand[1],-90,90),roll];
 }
 function spProjector(o, reps){
@@ -33196,6 +33339,35 @@ function spNativeRods(o,points,draw){
     }
   }
 }
+function spPairGeometry(o,points){
+  if (!o.style3d || !nativeLonePairsShown(o)) return [];
+  const op = spTrack(o,'op'), rotation = spPoseMatrix(op.from,op.to,op.k);
+  const index = new Map(o.sites.map((site,i) => [site.id,i]));
+  const geometry = [];
+  for (const lp of o.lonePairs.slice(0,SC_MOLECULE_ATOMS*4)){
+    if (!lp || (lp.n !== 1 && lp.n !== 2) || (lp.terminal && o.lonePairMode === 'central') ||
+        !Array.isArray(lp.dir) || lp.dir.length !== 3 || !lp.dir.every(Number.isFinite)) continue;
+    const i = index.get(lp.site);
+    if (i == null || v3len(lp.dir) < 1e-7) continue;
+    const dir = matVec(rotation,v3norm(lp.dir));
+    const r = spSiteRadius(o,o.sites[i])/o.unit;
+    const p = v3add(points[i],v3mul(dir,0.55*r+0.45));
+    const front = v3add(p,v3mul(dir,0.10));
+    const across = v3norm(v3cross(dir,Math.abs(dir[2]) < 0.9 ? [0,0,1] : [0,1,0]));
+    const beads = lp.n === 1 ? [front] : [-0.09,0.09].map(offset => v3add(front,v3mul(across,offset)));
+    geometry.push({p,dir,beads,color:'#b3a2ff'});
+  }
+  return geometry;
+}
+function spPaintPairLobe(c,view,{p,dir},alpha=1){
+  const a = view.point(v3add(p,v3mul(dir,-0.38)));
+  const b = view.point(v3add(p,v3mul(dir,0.38)));
+  const scale = view.point(p)[3] || view.scale;
+  c.save();
+  c.globalAlpha *= alpha;
+  drawLobe(c,{x:a[0],y:a[1]},{x:b[0],y:b[1]},0.27*scale,0);
+  c.restore();
+}
 function spGeometry(c, o, points, view, alpha){
   if (alpha < 0.003) return;
   const list = [], labels = [], projected = new Map(), d = Math.min(o.w,o.h), body = spColor(o);
@@ -33216,6 +33388,13 @@ function spGeometry(c, o, points, view, alpha){
     const p = projected.get(a), q = projected.get(b);
     if (!p || !q) continue;
     list.push({depth:Math.min(p[2],q[2])-0.001,draw:() => spStroke(c,p,q,body,Math.max(2,d*0.009),alpha*0.75)});
+  }
+  for (const pair of spPairGeometry(o,points)){
+    list.push({depth:view.point(pair.p)[2],draw:() => spPaintPairLobe(c,view,pair,alpha)});
+    for (const bead of pair.beads){
+      const p = view.point(bead);
+      list.push({depth:p[2]+0.27,draw:() => spDot(c,p,0.043*view.scale,'#f5eaff',alpha)});
+    }
   }
   spPainter(c,list);
   for (const {p,s} of labels) spLabel(c,p,s,d*0.049,body,alpha);
@@ -33413,7 +33592,9 @@ function spDrawHandle(c,o){
       c.moveTo(x,y+d*0.08); c.lineTo(x+d*0.22,y-d*0.04);
     });
   }
-  control(spHandleBox(o),'sporbit',LANG === 'en' ? 'Drag to orbit' : 'Arraste para girar',false,(x,y,d) => {
+  const whole = isNativeMoleculeModel(o) && (S.tool === 'hand' || spOrbitSelected(o));
+  const orbitLabel = whole ? stepsText('Arraste dentro do modelo','Drag inside the model') : stepsText('Arraste para girar','Drag to orbit');
+  control(spHandleBox(o),'sporbit',orbitLabel,spOrbitSelected(o),(x,y,d) => {
     c.ellipse(x,y,d*0.25,d*0.15,0.34,0,TAU); c.moveTo(x,y-d*0.24); c.lineTo(x,y+d*0.24);
   });
 }
@@ -33475,7 +33656,7 @@ function spTraceParts(p,q,draw){
   }
 }
 function spDepthGroups(o,model,view){
-  const dots = [], rods = [], planes = [], labels = [], circles = [], glows = [];
+  const dots = [], rods = [], planes = [], labels = [], circles = [], glows = [], lobes = [];
   const d = Math.min(o.w,o.h), ink = spColor(o), bg = spBackdrop(o);
   const colors = {P:'p0',I:'p1',F:'p5',...(o.colors || {})};
   const muted = (color,a) => blendSceneColor(bg,color,clamp(a,0,1));
@@ -33523,6 +33704,10 @@ function spDepthGroups(o,model,view){
     const op = spTrack(o,'op');
     const source = new Map(o.sites.map((site,i)=>[site.id,i]));
     const points = spPosePoints(o,op.from,op.to,op.k);
+    for (const pair of spPairGeometry(o,points)){
+      lobes.push(pair);
+      for (const bead of pair.beads) addDot(bead,0.043,'#f5eaff');
+    }
     const unit = view.scale, guideSize = Math.min(Math.max(0.8,...o.sites.map(a=>v3len(a.p)))*1.38,d*0.40/unit);
     const molGuide = (g,a) => {
       if (!g || a < 0.004) return;
@@ -33606,7 +33791,7 @@ function spDepthGroups(o,model,view){
       }
     }
   }
-  return {dots,rods,planes,labels,circles,glows};
+  return {dots,rods,planes,labels,circles,glows,lobes};
 }
 function spDepthInit(){
   SP_GL.tried = true;
@@ -33634,7 +33819,9 @@ function spDepthInit(){
       material:ballAndStickMaterial({vertexColors:true,roughness:0.36,metalness:0.04,clearcoat:0}),mesh:null,cap:0};
     const rod = {geo:shapes.cylinder,
       material:ballAndStickMaterial({vertexColors:true,roughness:0.64,clearcoat:0}),mesh:null,cap:0};
-    Object.assign(SP_GL,{renderer:r,scene,camera,sphere,rod,planes:[],dummy:new THREE.Group(),
+    const lobe = {geo:shapes.sphere, material:ballAndStickMaterial({vertexColors:true,transparent:true,
+      opacity:0.48,depthWrite:false,roughness:0.48,emissive:'#483396',emissiveIntensity:0.45}),mesh:null,cap:0};
+    Object.assign(SP_GL,{renderer:r,scene,camera,sphere,rod,lobe,planes:[],dummy:new THREE.Group(),
       y:new THREE.Vector3(0,1,0),delta:new THREE.Vector3(),start:new THREE.Vector3(),end:new THREE.Vector3(),
       color:new THREE.Color()});
     return true;
@@ -33643,7 +33830,7 @@ function spDepthInit(){
     return false;
   }
 }
-// Merge the two families of opaque solids into stable meshes. The bundled
+// Merge each shape family into a stable mesh. The bundled
 // Three.js runtime does not expose instancing constructors.
 function spDepthBatch(batch,rows,pose){
   const source = batch.geo.attributes, ids = batch.geo.index.array;
@@ -33752,7 +33939,7 @@ function spDrawDepth(c,o,model,motionFrame = null){
   if (!view) return false;
   if (!SP_GL.tried && !spDepthInit()) return false;
   if (!SP_GL.renderer || SP_GL.lost) return false;
-  const {dots,rods,planes,labels,circles,glows} = motionFrame?.geometry || spDepthGroups(o,model,view);
+  const {dots,rods,planes,labels,circles,glows,lobes = []} = motionFrame?.geometry || spDepthGroups(o,model,view);
   const {renderer:r,camera,delta,y,start,end} = SP_GL;
   try {
     const transform = c.getTransform(), px = Math.hypot(transform.a,transform.b), py = Math.hypot(transform.c,transform.d);
@@ -33764,6 +33951,13 @@ function spDrawDepth(c,o,model,motionFrame = null){
     });
     spDepthBatch(SP_GL.rod,rods,(mesh,rod) => {
       pose3DStick(mesh,start.set(...view.transform(rod.p)),end.set(...view.transform(rod.q)),rod.r,y,delta);
+    });
+    spDepthBatch(SP_GL.lobe,lobes,(mesh,lobe) => {
+      start.set(...view.transform(lobe.p));
+      end.set(...view.transform(v3add(lobe.p,lobe.dir)));
+      mesh.position.copy(start);
+      mesh.quaternion.setFromUnitVectors(y,delta.subVectors(end,start).normalize());
+      mesh.scale.set(0.27,0.52,0.27);
     });
     spDepthPlanes(planes,view);
     camera.fov = view.fov;
@@ -33792,7 +33986,7 @@ function spDrawDepth(c,o,model,motionFrame = null){
 function spPaintDepthFallback(c,o,model,motionFrame = null){
   const view = motionFrame?.view || spDepthView(o,model);
   if (!view) return false;
-  const {dots,rods,planes,labels,circles,glows} = motionFrame?.geometry || spDepthGroups(o,model,view);
+  const {dots,rods,planes,labels,circles,glows,lobes = []} = motionFrame?.geometry || spDepthGroups(o,model,view);
   const layers = [];
   for (const plane of planes){
     const p = plane.corners.map(view.point);
@@ -33817,6 +34011,9 @@ function spPaintDepthFallback(c,o,model,motionFrame = null){
       fill.addColorStop(1,blendSceneColor(dot.color,'#061021',0.65));
       c.fillStyle = fill; c.beginPath(); c.arc(p[0],p[1],r,0,TAU); c.fill();
     }});
+  }
+  for (const lobe of lobes){
+    layers.push({depth:view.point(lobe.p)[2],draw:() => spPaintPairLobe(c,view,lobe)});
   }
   spDepthGlows(c,view,glows);
   spPainter(c,layers);

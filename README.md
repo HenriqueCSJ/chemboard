@@ -71,7 +71,7 @@ Right-click any cell on the board to highlight it or separate it from a crop as 
 
 Press **K** to open **Templates and Lewis generator**, choose **CH₄**, and insert it into the board. With the molecule selected, press **D** to open the 3D VSEPR model. Rotate the model, compare ball-and-stick with space filling, or use the measurement controls to examine bond angles.
 
-Select **Insert live 3D model** to place a rotatable object on the board. Drag it with the Hand tool to orbit it during class. You can name the model in a page script and apply a symmetry operation in a cue. [3D scripting examples](docs/scenes.md#spatial-drawings-and-matrices)
+Select **Insert live 3D model** to place a rotatable object on the board. Choose **Orbit 3D** in the selection toolbar or use the Hand tool, then drag inside the model to turn it. Drag near the edge to roll it, or hold **Shift** with the Hand tool to pan the board. With the model selected, use **Lone pairs** to show or hide its electron domains. You can name the model in a page script and apply a symmetry operation in a cue. [3D scripting examples](docs/scenes.md#spatial-drawings-and-matrices)
 
 ![ChemBoard showing a methane Lewis structure next to its rotatable tetrahedral VSEPR model.](docs/images/methane-3d.png)
 

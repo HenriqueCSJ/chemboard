@@ -75,6 +75,109 @@ async function openSteps(page) {
   return panel;
 }
 
+const liveModel = async page => (await currentPage(page)).objects.find(object => object.t === 'spatial');
+const lonePairButton = page => page.locator('#optbar').getByRole('button', {name: 'Pares isolados', exact: true});
+
+async function insertWaterModel(page) {
+  await openFixture(page, water());
+  await page.mouse.click(285, 290);
+  await page.locator('#rb-cube').click();
+  await page.getByRole('button', {name: 'Inserir modelo 3D', exact: true}).click();
+  return liveModel(page);
+}
+
+async function violetPixels(page, {x,y,w,h}) {
+  return page.evaluate(({x,y,w,h}) => {
+    const canvas = document.querySelector('#board'), scale = canvas.width/canvas.clientWidth;
+    const {data} = canvas.getContext('2d').getImageData(
+      (x+w*0.12)*scale,(y+h*0.12)*scale,w*0.76*scale,h*0.76*scale,
+    );
+    let violet = 0;
+    for (let i = 0; i < data.length; i += 4) {
+      const r = data[i], g = data[i+1], b = data[i+2];
+      if (b > r+12 && r > g+7) violet++;
+    }
+    return violet;
+  }, {x,y,w,h});
+}
+
+test('inserted water retains visible lone pairs and orbits inside its frame', async ({page}) => {
+  const before = await insertWaterModel(page);
+  expect(before.lonePairMode).toBe('central');
+  expect(before.lonePairs).toHaveLength(2);
+  for (const lp of before.lonePairs) {
+    expect(lp).toMatchObject({site:'O1',n:2,terminal:false});
+    expect(Math.hypot(...lp.dir)).toBeCloseTo(1);
+  }
+  const pairs = lonePairButton(page);
+  await expect(pairs).toHaveAttribute('aria-pressed','true');
+  await expect.poll(() => violetPixels(page,before)).toBeGreaterThan(100);
+  const visiblePixels = await violetPixels(page,before);
+  await pairs.click();
+  await expect(pairs).toHaveAttribute('aria-pressed','false');
+  await expect.poll(() => violetPixels(page,before)).toBeLessThan(visiblePixels-100);
+  await page.locator('#b-undo').click();
+  await expect(pairs).toHaveAttribute('aria-pressed','true');
+
+  const orbit = page.getByRole('button', {name:'Girar em 3D',exact:true});
+  await orbit.click();
+  await expect(orbit).toHaveAttribute('aria-pressed','true');
+  await page.mouse.move(before.x+before.w*0.82,before.y+before.h*0.56);
+  await page.mouse.down();
+  await page.mouse.move(before.x+before.w*0.70,before.y+before.h*0.23,{steps:8});
+  await page.mouse.up();
+  const rotated = await liveModel(page);
+  expect(Math.abs(rotated.camera[2]-before.camera[2])).toBeGreaterThan(15);
+  expect(rotated).toMatchObject({x:before.x,y:before.y,w:before.w,h:before.h,
+    sites:before.sites,lonePairs:before.lonePairs});
+  await page.keyboard.press('Escape');
+  await expect(orbit).toHaveAttribute('aria-pressed','false');
+  expect(await selection(page)).toEqual([before.id]);
+});
+
+test('legacy live models recover and save lone pairs in the Canvas renderer', async ({page}) => {
+  await page.addInitScript(() => {
+    const getContext = HTMLCanvasElement.prototype.getContext;
+    HTMLCanvasElement.prototype.getContext = function(type,...args) {
+      return type.startsWith('webgl') ? null : getContext.call(this,type,...args);
+    };
+  });
+  await page.reload();
+  await page.waitForFunction(() => !!window.lousaAnim?.S.doc);
+  const legacy = {
+    id:'legacy-water',t:'spatial',style3d:'bs',x:450,y:190,w:320,h:320,unit:85,
+    camera:[-28,24,0],c:'p0',
+    sites:[
+      {id:'O1',el:'O',p:[0,0,0],c:'#e84540',r3:0.38},
+      {id:'H1',el:'H',p:[-0.78,-0.60,0],c:'#dddddd',r3:0.26},
+      {id:'H2',el:'H',p:[0.78,-0.60,0],c:'#dddddd',r3:0.26},
+    ],
+    edges:[['O1','H1',{kind:'cov',order:1}],['O1','H2',{kind:'cov',order:1}]],
+  };
+  await openFixture(page,[legacy]);
+  await page.mouse.click(610,350);
+  const pairs = lonePairButton(page);
+  await expect(pairs).toHaveAttribute('aria-pressed','false');
+  const hidden = await violetPixels(page,legacy);
+  await pairs.click();
+  await expect(pairs).toHaveAttribute('aria-pressed','true');
+  await expect.poll(() => violetPixels(page,legacy)).toBeGreaterThan(hidden+100);
+  const updated = await liveModel(page);
+  expect(updated).toMatchObject({camera:legacy.camera,sites:legacy.sites,lonePairMode:'all'});
+  expect(updated.lonePairs).toHaveLength(2);
+  const saved = await readBoard(page);
+  await page.locator('#openInput').setInputFiles({
+    name:'lone-pairs.json',mimeType:'application/json',
+    buffer:Buffer.from(JSON.stringify({app:'lousa-quimica',v:2,doc:saved,assets:{}})),
+  });
+  const confirm = page.getByRole('button',{name:'Substituir o quadro atual',exact:true});
+  await expect(confirm).toBeVisible();
+  await confirm.click();
+  await page.mouse.click(610,350);
+  await expect(pairs).toHaveAttribute('aria-pressed','true');
+  expect((await liveModel(page)).lonePairs).toEqual(updated.lonePairs);
+});
+
 test('Shift-selecting a live model after selecting the whole Lewis molecule enables the same morph', async ({page}) => {
   await openFixture(page, water());
   await page.mouse.click(285, 290);

@@ -61,7 +61,7 @@ Na lousa, clique com o botão direito sobre um elemento para destacá-lo ou sepa
 
 ## Da estrutura ao modelo
 
-- **Geometria molecular.** Pressione **K** para abrir **Modelos e gerador de Lewis** e inserir **CH₄**. Com a molécula selecionada, pressione **D** para abrir o modelo 3D. Gire a molécula e compare as representações ou meça ângulos. Clique em **Inserir modelo 3D** para levar um modelo manipulável à lousa. Arraste-o com a ferramenta Mão durante a aula ou use seu nome para aplicar operações de simetria em um roteiro. [Exemplos de roteiro 3D](scenes.md#spatial-drawings-and-matrices)
+- **Geometria molecular.** Pressione **K** para abrir **Modelos e gerador de Lewis** e inserir **CH₄**. Com a molécula selecionada, pressione **D** para abrir o modelo 3D. Gire a molécula e compare as representações ou meça ângulos. Clique em **Inserir modelo 3D** para levar um modelo manipulável à lousa. Escolha **Girar em 3D** na barra de seleção ou use a ferramenta Mão e arraste dentro do modelo. Arraste perto da borda para girar no plano da tela ou segure **Shift** com a ferramenta Mão para deslocar o quadro. Com o modelo selecionado, use **Pares isolados** para mostrar ou ocultar os domínios eletrônicos. Use o nome do modelo para aplicar operações de simetria em um roteiro. [Exemplos de roteiro 3D](scenes.md#spatial-drawings-and-matrices)
 - **Orbitais.** Pressione **W** para abrir **Orbitais atômicos**. Varie os números quânticos, compare a superfície, a nuvem, o corte 2D e o gráfico radial, e use os controles de eixos e nós.
 
 ![Estrutura de Lewis do metano ao lado do modelo tetraédrico em 3D.](images/methane-3d.png)
