@@ -711,6 +711,31 @@ function eraserInk(id, x, y) {
   return { id, t: 'ink', pts: [x, y, x + 20, y], w: 3, c: '#202020' };
 }
 
+test('eraser sizes have four distinct icons and select the matching radius', async ({ page }) => {
+  await page.locator('[data-tool="eraser"]').click();
+  const sizes = page.locator('#optbar .sizes button');
+  await expect(sizes).toHaveCount(4);
+  const buttons = await sizes.evaluateAll(elements => elements.map(button => {
+    const { width, height } = button.querySelector('.dot').getBoundingClientRect();
+    return { label: button.title, width, height };
+  }));
+  expect(buttons.map(button => button.label)).toEqual(['10 px', '18 px', '30 px', '48 px']);
+  for (const [i, button] of buttons.entries()){
+    expect(button.width).toBeCloseTo(button.height);
+    if (i > 0) expect(button.width - buttons[i - 1].width).toBeGreaterThanOrEqual(3);
+  }
+
+  const x = 430, y = 350;
+  for (const radius of [10, 18, 30, 48]){
+    const button = page.getByTitle(`${radius} px`, { exact: true });
+    await button.click();
+    await expect(button).toHaveAttribute('aria-pressed', 'true');
+    await expect(page.locator('#optbar .sizes button[aria-pressed="true"]')).toHaveCount(1);
+    await page.mouse.move(x, y);
+    await expect.poll(async () => Math.abs(await eraserPreviewRadius(page, x, y) - radius)).toBeLessThan(3);
+  }
+});
+
 test('shake eraser keeps the selected radius during fast regular wiping', async ({ page }) => {
   const x = 245, y = 350;
   const circleCenter = [340, 570];

@@ -11469,7 +11469,17 @@ function toggleChip(label,title,fn,on,ic,id){
   if (id) button.dataset.toggleId = id;
   return button;
 }
-const sizeDots = (cur, sizes, onPick) => seg(sizes.map(s => [s, `<i class="dot" style="width:${Math.min(18, 3 + s * 0.9)}px;height:${Math.min(18, 3 + s * 0.9)}px"></i>`, s + ' px']), cur, onPick, 'sizes');
+function sizeDots(cur, sizes, onPick, diameters){
+  const options = sizes.map((size, i) => {
+    const d = diameters?.[i] ?? Math.min(18, 3 + size * 0.9);
+    return [size, `<i class="dot" style="width:${d}px;height:${d}px"></i>`, size + ' px'];
+  });
+  const group = seg(options, cur, onPick, 'sizes');
+  for (const [i, button] of Array.from(group.children).entries()){
+    button.setAttribute('aria-pressed', String(sizes[i] === cur));
+  }
+  return group;
+}
 
 function setObjectColor(o,c){
   if (o.t === 'table') o.ac = c;
@@ -11668,7 +11678,8 @@ function renderOptBar(){
         toggleChip('∑', 'Equação: frações, índices e letras gregas como no LaTeX. Ex.: E_p \\propto -\\frac{\\mu_1 \\mu_2}{r^3}', () => set('text', 'math', !T.text.math), T.text.math));
       break;
     case 'eraser':
-      add(h('span', {class: 'olabel'}, 'Tamanho'), sizeDots(T.eraser.w, [10, 18, 30, 48], v => set('eraser', 'w', v)));
+      add(h('span', {class: 'olabel'}, 'Tamanho'), sizeDots(T.eraser.w, [10, 18, 30, 48],
+        v => set('eraser', 'w', v), [6, 10, 14, 18]));
       break;
     case 'laser':
       add(seg([['#ff2d3c', '<i class="dot" style="background:#ff2d3c"></i>'], ['#22e07a', '<i class="dot" style="background:#22e07a"></i>'], ['#2f8bff', '<i class="dot" style="background:#2f8bff"></i>'], ['#ffd60a', '<i class="dot" style="background:#ffd60a"></i>']], S.settings.laser, v => { S.settings.laser = v; saveSettings(); renderOptBar(); }));

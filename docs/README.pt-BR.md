@@ -14,10 +14,10 @@ Este guia descreve o **ChemBoard 0.1.0**. Confira a versão instalada em **Menu 
 
 <picture>
   <source media="(prefers-reduced-motion: reduce)" srcset="https://raw.githubusercontent.com/HenriqueCSJ/chemboard/bb17bfd41811890abeeeb7a31cc926336fc7592f/docs/media/bond-formation-poster.png">
-  <img src="media/bond-formation.gif" alt="A caneta de Lewis mostra a ligação H–H crescer a partir do par compartilhado, um elétron de Na chegar a Cl antes de surgirem os íons e a atração pontilhada, e um mar de elétrons se formar ao redor dos íons de sódio.">
+  <img src="https://raw.githubusercontent.com/HenriqueCSJ/chemboard/8fc3a38008385a03bf1b94ae992bb0549d3d6804/docs/media/bond-formation.gif" alt="A caneta de Lewis mostra a ligação H–H crescer a partir do par compartilhado, um elétron de Na chegar a Cl antes de surgirem os íons e a atração pontilhada, e um mar de elétrons se formar ao redor dos íons de sódio.">
 </picture>
 
-*Pressione **L** para usar a caneta química. Arraste o elétron de um H até o elétron do outro H, ou arraste o elétron de Na até Cl ou outro Na. [Abrir a animação em tamanho original](media/bond-formation.gif).*
+*Pressione **L** para usar a caneta química. Arraste o elétron de um H até o elétron do outro H, ou arraste o elétron de Na até Cl ou outro Na. [Abrir a animação em tamanho original](https://raw.githubusercontent.com/HenriqueCSJ/chemboard/8fc3a38008385a03bf1b94ae992bb0549d3d6804/docs/media/bond-formation.gif).*
 
 ## Comece com uma estrutura de Lewis
 
