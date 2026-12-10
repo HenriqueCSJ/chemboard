@@ -144,6 +144,10 @@ A caneta e o marca-texto criam anotações no passo atual durante a sessão. Use
 
 ### Monte passos pela interface
 
+Selecione uma molécula editável e escolha **Animar em 3D** na barra de seleção. Confira a prévia do movimento dos átomos e das ligações no quadro e clique em **Adicionar ao passo**. Selecione uma seta e escolha **Animar reação** para conferir o mapeamento. Para uma equação compacta, confira os coeficientes sugeridos e escolha **Criar página animada**. Se o desenho já tem todas as cópias e está balanceado, escolha **Adicionar passo da reação**. Use **Editar reação…** para ajustar as espécies detectadas e **Esc** para cancelar a prévia.
+
+Clicar numa área vazia mantém o ensaio aberto. Use **Esc** ou o botão de saída para voltar à edição. Ao iniciar o ensaio por **Passos…**, a saída recupera o painel, a vista e a seleção anteriores.
+
 1. Abra **Menu → Passos…**. Selecione objetos destravados e use **Aparecer** ou **Sumir** para criar um passo na parada de câmera atual. Use **Mover seleção…** e clique no destino do centro da seleção. Uma molécula 2D, vários traços, uma imagem ou um modelo 3D vivo podem se mover como um conjunto.
 2. Para transformar dois estados, clique no objeto inicial, segure **Shift** e clique no destino. Em **Mover entre passos…**, confira o sentido, escolha o passo da transição e confirme. Um contorno fechado a caneta pode virar uma forma preenchida. Textos e fórmulas podem compartilhar caracteres e você pode ajustar os termos correspondentes entre duas fórmulas. Para testar uma imagem, duplique-a e mova ou redimensione a cópia. Para mudar a pose de um modelo, use duas cópias do mesmo modelo vivo.
 3. Para transformar uma estrutura 2D em 3D, selecione um átomo e use **Ver em 3D → Inserir modelo 3D**. Em **Passos…**, selecione o átomo original e, com **Shift**, clique no modelo. Com elementos, conectividade, tipos e ordens de ligação compatíveis, os átomos e as ligações se movem até suas posições na projeção 3D. O modelo continua interativo ao fim do passo. Se faltar geometria correspondente ou o par ultrapassar o limite de reprodução, o ChemBoard oferece uma dissolução alinhada.

@@ -633,6 +633,15 @@ body.steps-on #hint{ display: none; }
 .ptab-editor label{ display:grid; gap:4px; }
 .ptab-editor select{ width:100%; min-width:0; }
 /* Visual authoring stays beside the board so objects remain selectable. */
+#animationPreviewShield{ position: fixed; inset: 0; z-index: 160; touch-action: none; }
+#animationPreviewPanel{
+  position: fixed; z-index: 161; inset-inline-start: 50%; bottom: 64px; transform: translateX(-50%);
+  width: max-content; max-width: calc(100vw - 24px); padding: 12px;
+  display: grid; gap: 8px; box-sizing: border-box;
+}
+#animationPreviewPanel .preview-actions{ display: flex; justify-content: flex-end; flex-wrap: wrap; gap: 6px; }
+#animationPreviewPanel .mtext{ margin: 0; }
+body.animation-preview-active #visualStepsPanel{ visibility: hidden; }
 #visualStepsPanel{
   position: absolute; top: calc(12px + var(--visual-steps-top, 42px) + 8px); right: 12px;
   width: min(335px, calc(100% - 76px)); max-height: calc(100% - var(--visual-steps-top, 42px) - 68px);
@@ -659,6 +668,8 @@ body.steps-on #hint{ display: none; }
 .reaction-copies .reaction-molecule input{ width:76px; }
 .reaction-copies .reaction-molecule small{ margin-left:8px; color:var(--ui-muted); }
 .reaction-copy-dialog .btn:disabled{ opacity:.48; cursor:default; }
+.reaction-preview-editor .reaction-preview-include{ display:flex; align-items:center; gap:8px; }
+.reaction-preview-editor .reaction-preview-include input{ width:auto; margin:0; }
 #visualStepsPanel .vs-list{ display: grid; gap: 5px; list-style: none; margin: 0; padding: 0; }
 #visualStepsPanel li{ border-top: 1px solid var(--ui-line); padding-top: 5px; font-size: 13px; }
 #board.steps-placement{ cursor: crosshair !important; }
@@ -5838,6 +5849,46 @@ function popUndoIfUnchanged(){
   const st = S.undo[page().id];
   if (st?.length && st.at(-1).state === snapshot()) st.pop();
 }
+function commitAnimationPreviewPage(pg){
+  const origin = page();
+  const record = {__chemboardAnimationPage:1, source:origin.id, view:{...origin.view}, selection:[...S.sel]};
+  delete S.redo[origin.id];
+  insertAnimationPage(pg,record);
+}
+function insertAnimationPage(pg,record){
+  const at = S.doc.cur + 1;
+  S.doc.pages.splice(at,0,pg);
+  gotoPage(at,{land:false});
+  retainHistory(S.undo,pg.id,JSON.stringify(record));
+  afterChange();
+  updateStepBar(true);
+}
+function restoreAnimationPageHistory(state,dir){
+  if (!state.startsWith('{"__chemboardAnimationPage":1,')) return false;
+  const record = JSON.parse(state);
+  if (dir > 0){
+    const {draft,...undoEntry} = record;
+    if (draft && !S.doc.pages.some(pg => pg.id === draft.id)) insertAnimationPage(draft,undoEntry);
+    return true;
+  }
+  if (S.doc.pages.length <= 1) return true;
+  const draft = page(), at = S.doc.cur;
+  clearPageHistory(draft.id);
+  STOPAT.delete(draft.id);
+  S.doc.pages.splice(at,1);
+  const source = S.doc.pages.findIndex(pg => pg.id === record.source);
+  gotoPage(source >= 0 ? source : Math.min(at,S.doc.pages.length-1),{land:false});
+  if (source >= 0){
+    page().view = record.view;
+    S.sel = new Set(record.selection.filter(id => getObj(id)));
+  }
+  retainHistory(S.redo,page().id,JSON.stringify({...record,draft}));
+  afterChange();
+  updateZoomLabel();
+  updateSelectionUI();
+  updateStepBar(true);
+  return true;
+}
 function undo(){
   if (stepActive()){ presentationInkHistory(-1); return; }
   if (P?.mode === 'erase' || P?.mode === 'rotate' || P?.mode === 'chain' || P?.mode === 'charge' || P?.mode === 'pair') cancelGesture();
@@ -5845,6 +5896,7 @@ function undo(){
   const id = page().id, st = S.undo[id];
   if (!st || !st.length){ toast('Nada para desfazer'); return; }
   const {state:target} = st.pop();
+  if (restoreAnimationPageHistory(target,-1)) return;
   retainHistory(S.redo,id,historySnapshotLike(target));
   restoreHistory(target);
 }
@@ -5854,6 +5906,7 @@ function redo(){
   const id = page().id, st = S.redo[id];
   if (!st || !st.length){ toast('Nada para refazer'); return; }
   const {state:target} = st.pop();
+  if (restoreAnimationPageHistory(target,1)) return;
   retainHistory(S.undo,id,historySnapshotLike(target));
   restoreHistory(target);
 }
@@ -6976,7 +7029,7 @@ function resizeCanvas(){
   canvas.style.height = innerHeight + 'px';
   S.dirty = true;
 }
-function displayedView(){ return (STEP.bridge && stepActive() && LAYER.sceneFrame?.view) || view(); }
+function displayedView(){ return ((animationPreview || STEP.bridge && stepActive()) && LAYER.sceneFrame?.view) || view(); }
 const toWorld = (sx, sy) => { const v = displayedView(); return [(sx - v.ox) / v.s, (sy - v.oy) / v.s]; };
 const toScreen = (wx, wy) => { const v = displayedView(); return [wx * v.s + v.ox, wy * v.s + v.oy]; };
 
@@ -8170,7 +8223,7 @@ function frame(t){
   const ovAnim = (S.laser && S.laser.length) || S.tool === 'spot' || mediaOverlayActive() || liveAnimating();
   // rede de segurança: a camada da cena foi desenhada noutra vista e nenhum redesenho está na fila → agenda um
   if (LAYER.ok && !S.viewDirty && !PERF.settle && !VIEWANIM.active){
-    const v = view(), L = LAYER.v;
+    const v = displayedView(), L = LAYER.v;
     if (L.s !== v.s || L.ox !== v.ox || L.oy !== v.oy){ PERF.settle = true; PERF.lastView = tn - 141; }
   }
   if (S.dirty || sceneAnim || !LAYER.ok){
@@ -8237,7 +8290,7 @@ function renderMain(cacheView = false){
 // fundo (ao vivo) + camada da cena (na vista em que foi desenhada) + animações e sobreposições (ao vivo)
 const sceneObjects = () => LAYER.list || objs();
 function composeFrame(){
-  const sceneFrame = STEP.bridge && stepActive() ? LAYER.sceneFrame : null;
+  const sceneFrame = animationPreview || STEP.bridge && stepActive() ? LAYER.sceneFrame : null;
   const v = displayedView();
   const W = innerWidth, H = innerHeight;
   ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
@@ -8253,11 +8306,13 @@ function composeFrame(){
     ctx.imageSmoothingEnabled = true;
   }
   ctx.setTransform(DPR * v.s, 0, 0, DPR * v.s, DPR * v.ox, DPR * v.oy);
-  drawAnims(ctx);
-  drawLive(ctx);
-  drawOverlaysWorld(ctx, LAYER.g);
+  if (!animationPreview){
+    drawAnims(ctx);
+    drawLive(ctx);
+    drawOverlaysWorld(ctx, LAYER.g);
+  }
   ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
-  drawOverlaysScreen(ctx);
+  if (!animationPreview) drawOverlaysScreen(ctx);
   positionMedia(v);
 }
 
@@ -9236,7 +9291,8 @@ function ptr(e){
 }
 
 function onDown(e){
-  if (S.placeOrb && e.button === 0){ const q0 = ptr(e); orbPlaceAt(q0.x, q0.y); canvas.style.cursor = ''; return; }
+  const rehearsing = stepActive();
+  if (!rehearsing && S.placeOrb && e.button === 0){ const q0 = ptr(e); orbPlaceAt(q0.x, q0.y); canvas.style.cursor = ''; return; }
   if (typeof closeMenus === 'function') closeMenus();
   if (S.editing) commitTextEdit();
   if (S.cellEdit) tableCommitEdit();
@@ -9256,13 +9312,15 @@ function onDown(e){
     if (touches.size > 2) return;
   }
   if (e.button === 2) return;
-  if (e.button === 0 && S.crop && cropPointerDown(e, q)) return;
+  if (!rehearsing && e.button === 0 && S.crop && cropPointerDown(e, q)) return;
   if (e.button === 0 && mediaPointerDown(e, q)) return;
   if (e.button === 0 && linkPointerDown(q)) return;
   if (e.button === 0 && animPointerDown(e, q)) return;
-  const liveInk = stepActive() && e.button === 0 && !(e.buttons & 32) && !S.spaceDown && ['pen', 'hl'].includes(S.tool) && !(e.pointerType === 'touch' && touchPans());
-  // Tinta durante a apresentação pertence somente à sessão e ao passo atual.
-  if (!liveInk && stepActive() && e.button !== 1 && !S.spaceDown && !['hand', 'laser', 'spot'].includes(S.tool) && !(e.pointerType === 'touch' && touchPans())) stepExit(tt('Passo a passo encerrado: o quadro inteiro voltou para editar (→ recomeça)'));
+  const pan = e.button === 1 || S.spaceDown || S.tool === 'hand' || (e.pointerType === 'touch' && touchPans());
+  const primary = e.button === 0 && !(e.buttons & 32);
+  const liveInk = rehearsing && primary && !pan && ['pen', 'hl'].includes(S.tool);
+  // No ensaio o quadro aceita controles do objeto, navegação e anotações temporárias.
+  if (rehearsing && !pan && !liveInk && !(primary && ['laser', 'spot'].includes(S.tool))) return;
   if (e.pointerType === 'pen' && !S.penSeen){
     S.penSeen = true;
     if ((S.settings.ui.touch || 'auto') === 'auto') flashHint(tt('Caneta detectada: um dedo agora move o quadro'));
@@ -9271,7 +9329,7 @@ function onDown(e){
   P = {id: e.pointerId, button: e.button, type: e.pointerType, sx: q.sx, sy: q.sy, x0: q.x, y0: q.y, x: q.x, y: q.y,
        moved: false, t0: now(), mode: null, pts: [[q.x, q.y]], pr: q.p != null ? [q.p] : null, shift: e.shiftKey};
   // pan: botão do meio, espaço, ferramenta mão
-  if (e.button === 1 || S.spaceDown || S.tool === 'hand' || (e.pointerType === 'touch' && touchPans())){
+  if (pan){
     stopViewAnim();
     P.mode = 'pan'; P.v0 = {...view()}; P.middle = e.button === 1; P.vel = [];
     canvas.style.cursor = 'grabbing';
@@ -9572,24 +9630,26 @@ function updateZoomLabel(){
 
 function onDblClick(e){
   const [x, y] = toWorld(e.clientX, e.clientY);
-  if (!S.crop && ['select', 'lewis'].includes(S.tool)){
+  const rehearsing = stepActive();
+  if (!rehearsing && !S.crop && ['select', 'lewis'].includes(S.tool)){
     const hit = hitChargeLabel(x, y);
     if (hit?.inside){
       setChargeOffset(hit.atom, hit.kind, null);
       return;
     }
   }
-  if ((S.tool === 'mo' || S.tool === 'select') && moDblClick(x, y)) return;
+  if (!rehearsing && (S.tool === 'mo' || S.tool === 'select') && moDblClick(x, y)) return;
   const hit = hitTest(x, y);
   // mão, laser e holofote (apresentação): duplo clique em qualquer ponto de um painel aproxima o painel; com a seta, só no espaço vazio dele
   const present = ['hand', 'laser', 'spot'].includes(S.tool);
   if (present && !(hit && hit.type === 'obj' && hit.obj.t === 'link') && focusLockedAt(x, y)) return;
   if (!hit){ if (S.tool === 'select') focusLockedAt(x, y); return; }
-  if (hit.type === 'obj' && hit.obj.t === 'text'){ startTextEdit(hit.obj); return; }
-  if (hit.type === 'obj' && hit.obj.t === 'orb'){ openOrbitalFor(hit.obj); return; }
+  if (!rehearsing && hit.type === 'obj' && hit.obj.t === 'text'){ startTextEdit(hit.obj); return; }
+  if (!rehearsing && hit.type === 'obj' && hit.obj.t === 'orb'){ openOrbitalFor(hit.obj); return; }
   if (hit.type === 'obj' && hit.obj.t === 'link' && ['select', 'hand', 'laser'].includes(S.tool)){ openURL(hit.obj.url); return; }
   if (S.tool !== 'select') return;
   if (hit.type === 'obj' && hit.obj.t === 'video'){ const m = MEDIA_EL.get(hit.obj.id); if (mediaReady(m)) videoToggle(m, hit.obj); return; }
+  if (rehearsing) return;
   if (hit.type === 'obj' && hit.obj.t === 'img'){ startCrop(hit.obj); return; }
   if (hit.type === 'obj' && hit.obj.t === 'table'){ const rc = tableCellAt(hit.obj, x, y); if (rc) tableEditCell(hit.obj, rc[0], rc[1]); return; }
   if (hit.type === 'obj' && hit.obj.t === 'chart'){ chartDialog(hit.obj); return; }
@@ -11280,6 +11340,16 @@ function renderOptBar(){
           add(chip('Aplicar recorte', 'Enter', () => endCrop(true), true, 'check'),
             chip('Cancelar', 'Esc', () => endCrop(false), false), sep());
         }
+        if (canAuthorAnimationPreview()){
+          const selected = ids.map(getObj).filter(Boolean);
+          const arrows = selected.filter(isRxnArrow);
+          const poses = !arrows.length && selected.some(isFlatMoleculeAnchor) ? motionPoseAnchors(selected) : [];
+          if (arrows.length === 1){
+            add(chip(stepsText('Animar reação','Animate reaction'),'',() => openAnimateReaction(arrows[0]),false,'play'),sep());
+          } else if (poses.length === 1 && isFlatMoleculeAnchor(poses[0])){
+            add(chip(stepsText('Animar em 3D','Animate to 3D'),'',() => openAnimateMolecule(poses[0]),false,'cube'),sep());
+          }
+        }
         if (!S.crop && !stepActive() && ids.length > 1 && alignmentItems(ids).length > 1){
           add(h('button',{class:'chip',type:'button',title:'Alinhar objetos ou igualar os espaços entre eles',
             'aria-haspopup':'menu','data-menu-anchor':true,onclick:e => openQuickAlign(e.currentTarget)},
@@ -12233,6 +12303,7 @@ function initKeyboard(){
     if (k === 'Escape'){
       closeMenus();
       if (P) cancelGesture();
+      else if (stepActive()) animEscape();
       else if (S.tool === 'mo' && MO.sel){ MO.sel = null; renderOptBar(); S.dirty = true; }
       else if (S.sel.size){ S.sel.clear(); updateSelectionUI(); }
       else if (animEscape()) {}
@@ -14995,9 +15066,7 @@ function pick3D(e){
   } else m.measureTxt = 'Clique em mais um átomo';
   render3DInfo();
 }
-function insert3DModel(){
-  const model = V3.model;
-  if (!model?.atoms.length) return;
+function nativeModelFromGeometry(model, rotation, style, labels, placement){
   const used = new Set(objs().map(o => o.nm));
   let name = 'mol3d';
   for (let i = 2; used.has(name); i++) name = 'mol3d' + i;
@@ -15006,27 +15075,33 @@ function insert3DModel(){
     const ordinal = (counts.get(a.el) || 0) + 1;
     counts.set(a.el, ordinal);
     const id = a.el + ordinal;
-    return {id, sourceAtomId:a.id, el:a.el, q:a.q, p:a.p.slice(), c:gl3Color(a.el), r3:atomRadius3D(a.el), s:V3.showLabels ? id : ''};
+    return {id, sourceAtomId:a.id, el:a.el, q:a.q, p:a.p.slice(), c:gl3Color(a.el), r3:atomRadius3D(a.el), s:labels ? id : ''};
   });
   const edges = model.bonds.map(b => {
     const style = {kind:b.k, order:b.o};
     if (b.o > 1) style.side = bondSide3D(model,b);
     return [sites[b.i].id,sites[b.j].id,style];
   });
-  const A = freeArea(), width = Math.max(80,A.r-A.l), height = Math.max(80,A.b-A.t);
-  const size = Math.min(450,width*0.36,height*0.48)/view().s;
-  const [cx,cy] = toWorld(A.l+width*0.75,A.t+height*0.53);
+  const {cx,cy,size} = placement;
   const radius = sites.reduce((bound,a) => Math.max(bound,v3len(a.p)+a.r3),0.25);
   const unit = size * 0.36 / radius;
+  return {t:'spatial', id:uid(), nm:name, x:cx-size/2, y:cy-size/2, w:size, h:size,
+    unit, c:'p0', camera:spAnglesFromRotation(rotation), sites, edges, style3d:style};
+}
+function insert3DModel(){
+  const model = V3.model;
+  if (!model?.atoms.length) return;
+  const A = freeArea(), width = Math.max(80,A.r-A.l), height = Math.max(80,A.b-A.t);
+  const [cx,cy] = toWorld(A.l+width*0.75,A.t+height*0.53);
+  const size = Math.min(450,width*0.36,height*0.48)/view().s;
   pushUndo();
-  const o = addObj({t:'spatial', nm:name, x:cx-size/2, y:cy-size/2, w:size, h:size,
-    unit, c:'p0', camera:spAnglesFromRotation(V3.R), sites, edges, style3d:V3.style});
+  const o = addObj(nativeModelFromGeometry(model,V3.R,V3.style,V3.showLabels,{cx,cy,size}));
   toggle3D(false);
   setTool('select');
   S.sel = new Set([o.id]);
   afterChange();
   updateSelectionUI();
-  toast(tt('Modelo 3D inserido no quadro') + ' · ' + tt('Nome no roteiro') + ' “' + name + '”', 'ok');
+  toast(tt('Modelo 3D inserido no quadro') + ' · ' + tt('Nome no roteiro') + ' “' + o.nm + '”', 'ok');
 }
 function snapshot3D(){
   let cv;
@@ -25410,6 +25485,16 @@ function motionPoseGroup(o){
   if (o.t !== 'atom' && o.t !== 'bond') return [o];
   return visualStepTargets([o]).map(getObj).filter(Boolean);
 }
+function motionPoseAnchors(selection){
+  const poses = [], covered = new Set();
+  for (const object of selection){
+    if (covered.has(object.id)) continue;
+    poses.push(object);
+    if (poses.length > 2) break; // Só uma ou duas poses podem iniciar um morph.
+    for (const member of motionPoseGroup(object)) covered.add(member.id);
+  }
+  return poses;
+}
 function resolveMotionGroup(anchor,ids){
   if (!Array.isArray(ids)) return [anchor];
   const group = [...new Set(ids)].map(getObj);
@@ -25851,10 +25936,26 @@ function stepGo(j, opts = {}){
   S.dirty = true;
   updateStepBar(true);
 }
-function stepExit(msg){
+let stepRehearsal = null;
+function stepExit(msg, returnToSteps = false){
+  const editor = returnToSteps ? stepRehearsal : null;
+  stepRehearsal = null;
   if (!stepActive()) return false;
   FX.cache.clear(); FX.morph.clear(); FORMULA_MOTION_CACHE.clear();
   STEP.pg = null; STEP.motion = null; STEP.bridge = null; S.dirty = true; updateStepBar(true);
+  if (editor && editor.doc === S.doc){
+    const index = S.doc.pages.indexOf(editor.page);
+    if (index >= 0){
+      if (index !== S.doc.cur) gotoPage(index, {land:false});
+      stopViewAnim();
+      setView(editor.view.s, editor.view.ox, editor.view.oy);
+      if (editor.stop == null) STOPAT.delete(editor.page.id);
+      else STOPAT.set(editor.page.id, editor.stop);
+      S.sel = new Set(editor.selection.filter(id => getObj(id)));
+      openVisualSteps(editor.destination);
+      updateSelectionUI();
+    }
+  }
   if (msg) flashHint(msg, 2600);
   return true;
 }
@@ -25885,7 +25986,7 @@ function stepArrive(dir, bridge){
   if (T.has) stepGo(dir > 0 ? 0 : T.n - 1, {
     arrive:true, animate:dir > 0 && !bridge && (pg.motionLesson?.kind !== 'scene' || pg.motionLesson.pageSyntax), bridge
   });
-  else { STEP.pg = null; updateStepBar(true); }
+  else { STEP.pg = null; stepRehearsal = null; updateStepBar(true); }
 }
 function gotoPageStep(i, dir){
   const b = S.doc.cur;
@@ -25936,7 +26037,7 @@ function updateStepBar(force){
   document.body.classList.toggle('steps-on', on);
   bar.innerHTML = '';
   if (!on) return;
-  const btn = (ic, title, fn, cls = '') => h('button', {class: 'ibtn sm ' + cls, title, 'aria-label': title, html: icon(ic, 18), onclick: e => { e.stopPropagation(); fn(); canvas.focus({preventScroll: true}); }});
+  const btn = (ic, title, fn, cls = '') => h('button', {class: 'ibtn sm ' + cls, title, 'aria-label': title, html: icon(ic, 18), onclick: e => { e.stopPropagation(); fn(); if (!$('#visualStepsPanel')) canvas.focus({preventScroll: true}); }});
   const sp = stepsPrefs().speed || 1;
   const speedBtn = h('button', {class: 'zp sbsp', title: 'Velocidade das animações', onclick: () => { const L = [0.5, 1, 1.5, 2]; stepsPrefs().speed = L[(L.indexOf(sp) + 1) % L.length] || 1; saveSettings(); updateStepBar(true); flashHint(`${tt('Velocidade')} ${decSep(String(stepsPrefs().speed))}×`); }}, decSep(String(sp)) + '×');
   const pauseBtn = btn(ACLK.paused ? 'play' : 'pause', ACLK.paused ? 'Continuar as animações' : 'Pausar as animações', () => animSetPaused(!ACLK.paused));
@@ -25959,7 +26060,7 @@ function updateStepBar(force){
     h('span', {class: 'sbsep'}),
     pauseBtn, speedBtn, inkClear,
     h('span', {class: 'sbsep'}),
-    btn('x', 'Mostrar tudo e sair do passo a passo (Esc)', () => stepExit()));
+    btn('x', 'Mostrar tudo e sair do passo a passo (Esc)', () => stepExit(null, true)));
 }
 function animStopAll(){
   let any = false;
@@ -25969,7 +26070,7 @@ function animStopAll(){
   return any;
 }
 function animEscape(){
-  if (stepExit(tt('Passo a passo encerrado: tudo visível'))) return true;
+  if (stepExit(tt('Passo a passo encerrado: tudo visível'), true)) return true;
   return animStopAll();
 }
 
@@ -25983,31 +26084,185 @@ function animRun(r){
   return r;
 }
 function animSceneActive(){
+  if (animationPreview && (animationPreview.origin !== page() || animationPreview.rev !== S.rev)){
+    finishAnimationPreview();
+  }
+  if (animationPreview && now() - animationPreview.t0 < animationPreview.state.dur + 60) return true;
   if (ACLK.paused) return false;
   if (AN_RUNS.some(r => r.pg === page().id)) return true;
   return stepActive() && aclock() - STEP.t0 < STEP.dur + 60;
 }
 
+/* A preview draws a temporary page on the current canvas. It never becomes part of
+   the document, presentation state, or undo history. */
+let animationPreview = null;
+function startAnimationPreview({page: draft, cue, fit = false, title, message, commitLabel, onCommit, onCancel, adjustLabel, onAdjust}){
+  if (animationPreview) finishAnimationPreview();
+  const timeline = buildTimeline(draft);
+  const p = timeline.P(cue);
+  const from = p - 1;
+  if (from < 0 || p >= timeline.n || timeline.pos[p][0] !== cue[0] || timeline.pos[p][1] !== cue[1]) return false;
+  const motion = withScenePage(draft, () => presentationMotion(draft,timeline,from,p));
+  const dur = Math.max(stepTransDur(draft,timeline,from,p), motion?.duration || 0);
+  if (!dur) return false;
+  const panel = h('aside',{id:'animationPreviewPanel',class:'pill',role:'dialog','aria-modal':'true',
+    'aria-label':stepsText('Prévia da animação','Animation preview')});
+  const shield = h('div',{id:'animationPreviewShield','aria-hidden':'true'});
+  shield.onwheel = e => e.preventDefault();
+  const btn = (label,handler,primary = false) => h('button',{type:'button',class:primary ? 'btn' : 'btn ghost',onclick:handler},label);
+  const replay = btn(stepsText('Reproduzir de novo','Replay'),() => {
+    if (!animationPreview) return;
+    animationPreview.t0 = now();
+    animationPreview.state.popped.clear();
+    S.dirty = true;
+  });
+  panel.append(h('strong',{},title));
+  if (message) panel.append(h('p',{class:'mtext'},message));
+  panel.append(h('div',{class:'preview-actions'},replay,
+    onAdjust ? btn(adjustLabel || stepsText('Editar…','Edit…'),() => finishAnimationPreview('adjust')) : null,
+    btn(stepsText('Cancelar','Cancel'),() => finishAnimationPreview('cancel')),
+    btn(commitLabel,() => finishAnimationPreview('commit'),true)));
+  const chrome = $('#chrome');
+  animationPreview = {page:draft, origin:page(), rev:S.rev, timeline, t0:now(),
+    state:{p,from,dur,motion,popped:new Set()}, index:new Map(draft.objects.map(o => [o.id,o])),
+    rect:fit ? draft.stops?.[cue[0]] : null, panel, shield, chrome,
+    focus:document.activeElement, onCommit, onCancel, onAdjust};
+  chrome.inert = true;
+  document.body.classList.add('animation-preview-active');
+  document.body.append(shield,panel);
+  document.addEventListener('keydown', animationPreviewKeys, true);
+  replay.focus({preventScroll:true});
+  S.dirty = true;
+  return true;
+}
+function animationPreviewKeys(e){
+  const panel = animationPreview.panel;
+  if (e.key === 'Escape'){
+    e.preventDefault(); e.stopImmediatePropagation();
+    finishAnimationPreview('cancel');
+  } else if (e.key === 'Tab'){
+    const buttons = [...panel.querySelectorAll('button')];
+    const from = buttons.indexOf(document.activeElement);
+    const i = (Math.max(0,from) + (e.shiftKey ? buttons.length - 1 : 1)) % buttons.length;
+    e.preventDefault(); e.stopImmediatePropagation(); buttons[i].focus({preventScroll:true});
+  } else if (!panel.contains(e.target) || !['Enter',' '].includes(e.key)){
+    e.preventDefault(); e.stopImmediatePropagation();
+  } else e.stopImmediatePropagation();
+}
+function canAuthorAnimationPreview(){
+  const pg = page();
+  return !stepActive() && !S.crop && !S.stepPlacement && !hasCompiledPageScript(pg) &&
+    !pg.motionLesson && !pg.scriptCues?.length;
+}
+function openAnimateMolecule(anchor){
+  if (!canAuthorAnimationPreview() || getObj(anchor.id) !== anchor) return;
+  const t = stepsText, pg = page(), group = motionPoseGroup(anchor);
+  const atoms = group.filter(o => o.t === 'atom'), ids = new Set(group.map(o => o.id));
+  const bounds = motionGroupBounds(group);
+  const stop = stepAuthorStop(pg), cue = [stop,stepTimeline(pg).kmax[stop] + 1];
+  if (!bounds || !atoms.length || atoms.length > SC_MOLECULE_ATOMS || cue[1] > 1000 ||
+      group.some(o => isLocked(o) || complexStepObject(o) || o.stOut ||
+        (o.stIn && compareVisualCues(o.stIn,cue) >= 0)) ||
+      pg.objects.some(o => motionReferenceIds(o).some(id => ids.has(id)))){
+    toast(t('Esta estrutura já usa passos conflitantes ou não pode ser animada em 3D.',
+      'This structure already uses conflicting steps or cannot be animated in 3D.'),'warn');
+    return;
+  }
+  const atomIds = new Set(atoms.map(o => o.id));
+  const known = pg.objects.filter(o => isNativeMoleculeModel(o) && !isLocked(o) && !anHasTags(o) && !o.stMorph &&
+    o.sites.length === atoms.length && o.sites.every(s => atomIds.has(s.sourceAtomId)) &&
+    !pg.objects.some(target => motionReferenceIds(target).includes(o.id)));
+  let target = known.length === 1 && matchMoleculeModel(group,known[0]) ? known[0] : null;
+  const reuse = !!target;
+  if (!target){
+    const bonds = group.filter(o => o.t === 'bond' && atomIds.has(o.a) && atomIds.has(o.b));
+    const model = build3D(atoms,bonds);
+    const A = freeArea(), side = Math.max(60,Math.min(400,(A.r-A.l)*.46,(A.b-A.t)*.48));
+    const [x,y] = toScreen(...boxCenter(bounds));
+    const [cx,cy] = toWorld(clamp(x,A.l+side/2,A.r-side/2),clamp(y,A.t+side/2,A.b-side/2-42));
+    target = nativeModelFromGeometry(model,matMul(rotX(-.35),rotY(.5)),'bs',true,{cx,cy,size:side/view().s});
+  }
+  const match = matchMoleculeModel(group,target);
+  if (!match){
+    toast(t('O modelo 3D não corresponde aos átomos e ligações da estrutura.',
+      'The 3D model does not match this structure’s atoms and bonds.'),'warn');
+    return;
+  }
+  const markTarget = o => {
+    o.stIn = cue.slice();
+    o.stMorph = {from:anchor.id,atomPairs:match.pairs,
+      ...(group.length > 1 ? {fromGroup:[...ids]} : {})};
+    return o;
+  };
+  const draft = {...pg,id:uid(),objects:pg.objects.map(o => ids.has(o.id) ? {...o,stOut:cue.slice()}
+    : o === target ? markTarget({...o}) : o)};
+  if (!reuse) draft.objects.push(markTarget({...target}));
+  const started = startAnimationPreview({page:draft,cue,title:t('Prévia 2D → 3D','2D → 3D preview'),
+    commitLabel:t('Adicionar ao passo','Add to step'),
+    onCommit:() => {
+      pushUndo();
+      for (const o of group) o.stOut = cue.slice();
+      markTarget(target);
+      if (!reuse) addObj(target,{silent:true});
+      S.sel = new Set([target.id]);
+      afterChange();
+      updateSelectionUI();
+      updateStepBar(true);
+    }});
+  if (!started) toast(t('Não foi possível iniciar a prévia em 3D.','Could not start the 3D preview.'),'warn');
+}
+function finishAnimationPreview(action){
+  const preview = animationPreview;
+  if (!preview) return;
+  animationPreview = null;
+  document.removeEventListener('keydown', animationPreviewKeys, true);
+  preview.chrome.inert = false;
+  document.body.classList.remove('animation-preview-active');
+  preview.panel.remove();
+  preview.shield.remove();
+  if (preview.focus?.isConnected) preview.focus.focus({preventScroll:true});
+  else canvas.focus({preventScroll:true});
+  S.dirty = true;
+  if (preview.origin !== page() || preview.rev !== S.rev) return;
+  if (action === 'commit') preview.onCommit();
+  else if (action === 'adjust') preview.onAdjust();
+  else if (action === 'cancel') preview.onCancel?.();
+}
+
 /* ---------- a cena desenhada: cópias com o estado de cada passo ---------- */
 function animDisplay(){
   if (!S.doc) return null;
+  if (animationPreview){
+    const a = animationPreview, keep = S.index;
+    S.index = a.index;
+    try {
+      const result = animationFrame(a.page,a.timeline,a.state,now()-a.t0,[]);
+      if (a.rect) result.sceneFrame = {view:viewForRect(...a.rect)};
+      return result;
+    } finally { S.index = keep; }
+  }
   const pg = page(), step = stepActive();
   const runs = AN_RUNS.filter(r => r.pg === pg.id);
   if (!step && !runs.length) return fxGhosts(pg);
   const T = step ? stepTimeline(pg) : null;
-  const p = step ? STEP.p : 0, el = step ? aclock() - STEP.t0 : 0;
+  const el = step ? aclock() - STEP.t0 : 0;
   const inTrans = step && STEP.dur > 0 && el < STEP.dur;
   if (step && STEP.bridge){
     if (inTrans) return sceneBoundaryFrame(STEP.bridge, el);
     STEP.bridge = null;
   }
-  const pf = inTrans ? STEP.from : null;
+  return animationFrame(pg,T,STEP,el,runs);
+}
+function animationFrame(pg,T,state,el,runs){
+  const step = !!T, p = step ? state.p : 0;
+  const inTrans = step && state.dur > 0 && el < state.dur;
+  const pf = inTrans ? state.from : null;
   const L = pg.objects, post = [];
-  const M = molDisplay(L, T, p, pf, el, runs, post);
-  const motion = inTrans ? STEP.motion : null;
+  const M = molDisplay(L, T, p, pf, el, runs, post, state);
+  const motion = inTrans ? state.motion : null;
   const fadeK = anEase(clamp(el / anDur(AN_FADE), 0, 1));
   // numa transformação, o que entra no passo espera os átomos chegarem
-  const lateK = M && M.lateIn ? anEase(clamp((el - (STEP.dur - anDur(AN_FADE))) / anDur(AN_FADE), 0, 1)) : fadeK;
+  const lateK = M && M.lateIn ? anEase(clamp((el - (state.dur - anDur(AN_FADE))) / anDur(AN_FADE), 0, 1)) : fadeK;
   const out = [];
   // setas curvas que entram neste passo: são desenhadas, uma depois da outra
   const drawIn = inTrans && pf === p - 1 ? anArrowsIn(L, T, pf, p) : [], drawDur = mechDrawDur(drawIn.length);
@@ -26015,7 +26270,7 @@ function animDisplay(){
     if (motion?.sources.has(o.id) || motion?.followers.has(o.id)) continue;
     const move = motion?.targets.get(o.id);
     if (move){
-      const k = motionProgress(pf === p + 1 ? Math.max(0,STEP.dur - el) : el,move.timing);
+      const k = motionProgress(pf === p + 1 ? Math.max(0,state.dur - el) : el,move.timing);
       if (move.kind === 'shape') out.push(presentShapeFrame(move.start, o, k));
       else if (move.kind === 'ink') out.push(presentInkFrame(move.start, o, k, move.ink));
       else if (move.kind === 'image') out.push(presentImageFrame(move.start, o, k));
@@ -26045,7 +26300,7 @@ function animDisplay(){
             const backwards = pf === p + 1, enters = backwards ? v0 : v1;
             const fade = visualVisibilityEffect(it, enters, T, backwards ? pf : p);
             if (fade){
-              const [start, span] = fxTime(it, fade), time = (backwards ? STEP.dur - el : el) / 1000;
+              const [start, span] = fxTime(it, fade), time = (backwards ? state.dur - el : el) / 1000;
               const k = visualActionEase(clamp((time - start) / span, 0, 1), fade.ease);
               a *= enters ? k : 1 - k;
             } else if (pf === p - 1 && fxClaim(it, v1, T, p)) fxe = v1 ? 'in' : 'out';
@@ -28750,7 +29005,7 @@ function molCache(sig, key, make){
 }
 /* devolve o que muda na cena: repl (id → cópias), skip (não desenhar), alpha (id → opacidade),
    raw (ids cuja opacidade já está decidida aqui), extra (cópias a mais) e lateIn (o que entra neste passo espera a transformação acabar) */
-function molDisplay(L, T, p, pf, el, runs, post){
+function molDisplay(L, T, p, pf, el, runs, post, state = STEP){
   const M = {repl: new Map(), skip: new Set(), alpha: new Map(), raw: new Set(), extra: [], lateIn: false};
   let any = false, sig = null;
   const cache = (key, make) => molCache(sig || (sig = molSig(L)), key, make);
@@ -28761,7 +29016,7 @@ function molDisplay(L, T, p, pf, el, runs, post){
     else if (q === p){
       // primeiro as setas que ainda não estavam na cena são desenhadas (u: fração desse tempo); depois os elétrons andam (k)
       const fresh = mechFresh(arr, T, q), intro = mechIntroDur(fresh.length);
-      groups.push({arrows: arr, fresh, u: intro > 0 ? clamp(el / intro, 0, 1) : 1, k: clamp((el - intro) / anDur(AN_MECH), 0, 1), popped: STEP.popped});
+      groups.push({arrows: arr, fresh, u: intro > 0 ? clamp(el / intro, 0, 1) : 1, k: clamp((el - intro) / anDur(AN_MECH), 0, 1), popped: state.popped});
     }
     else for (const a of mechFresh(arr, T, q)){ M.skip.add(a.id); any = true; }     // antes do passo: só as moléculas, sem as setas
   }
@@ -28822,8 +29077,8 @@ function molDisplay(L, T, p, pf, el, runs, post){
     const forward = pf === p-1, cue = forward ? p : pf;
     const prods = reactionMorphAtoms(L,T,cue);
     if (prods.length){
-      const elapsed = forward ? el : Math.max(0,STEP.dur-el);
-      morphs.push({key:'f'+cue,prods,k:clamp(elapsed/reactionMorphDuration(prods.length),0,1),popped:forward ? STEP.popped : null,
+      const elapsed = forward ? el : Math.max(0,state.dur-el);
+      morphs.push({key:'f'+cue,prods,k:clamp(elapsed/reactionMorphDuration(prods.length),0,1),popped:forward ? state.popped : null,
         isDim:o => Array.isArray(o.stDim) && T.P(o.stDim) === cue,isOut:o => Array.isArray(o.stOut) && T.P(o.stOut) === cue});
       M.lateIn = forward;
     }
@@ -29244,7 +29499,7 @@ function cloneReactionMolecule(template,cx,cy){
   });
   return {atoms:newAtoms,bonds:newBonds,other:newAttached};
 }
-function createReactionCopiesPage(left,right){
+function buildReactionCopiesPage(left,right){
   const layout = rows => {
     let width = 170, height = 0;
     const blocks = rows.map(row => {
@@ -29286,6 +29541,11 @@ function createReactionCopiesPage(left,right){
   if (result.diff.length || result.n !== P.atoms.length) return false;
   pg.stops = [[0,0,rightStart+rightLayout.width+20,contentTop+height+24]];
   pg.view = viewForRect(...pg.stops[0]);
+  return pg;
+}
+function createReactionCopiesPage(left,right){
+  const pg = buildReactionCopiesPage(left,right);
+  if (!pg) return false;
   closeModal();
   stepExit();
   const at = S.doc.cur+1;
@@ -29354,6 +29614,163 @@ function openReactionCopies(left,right){
     ],'reaction-copy-dialog');
   update();
 }
+function reactionPreviewSide(original, rows){
+  if (rows.every(row => row.included)) return original;
+  const templates = rows.filter(row => row.included).flatMap(row => row.variants);
+  return {
+    atoms:templates.flatMap(template => template.atoms),
+    bonds:templates.flatMap(template => template.bonds),
+    other:[...new Set(templates.flatMap(template => template.attached))]
+  };
+}
+function canAddReactionStep(source, sd, step){
+  const objects = side => [...side.atoms,...side.bonds,...side.other];
+  return !source.script && !source.scriptOmitted && !source.motionLesson && !source.scriptCues?.length &&
+    Number.isInteger(step[1]) && step[1] >= 1 && step[1] <= 1000 &&
+    objects(sd.R).every(o => !isLocked(o) && !complexStepObject(o) && !o.stOut &&
+      (!o.stIn || compareVisualCues(o.stIn,step) < 0)) &&
+    objects(sd.P).every(o => !isLocked(o) && !anHasTags(o));
+}
+function openAnimateReaction(arrow, cue, mode){
+  if (!isRxnArrow(arrow) || getObj(arrow.id) !== arrow) return;
+  const source = page(), atRevision = S.rev, t = stepsText;
+  const reaction = morphSidesFor({type:'obj',obj:arrow});
+  if (!reaction){
+    toast(t('Coloque moléculas editáveis nos dois lados da seta.', 'Put editable molecules on both sides of the arrow.'), 'warn');
+    return;
+  }
+  const stop = stepAuthorStop(source), step = cue || [stop,stepTimeline(source).kmax[stop] + 1];
+  const createRows = side => reactionSpecies(side).map(row => ({...row,count:row.variants.length,included:true}));
+  const left = createRows(reaction.R), right = createRows(reaction.P), rows = [...left,...right];
+  const current = () => source === page() && atRevision === S.rev;
+  const included = side => side.filter(row => row.included);
+  const scoped = () => ({R:reactionPreviewSide(reaction.R,left),P:reactionPreviewSide(reaction.P,right)});
+  const equation = () => [left,right].map(side => included(side).map(row =>
+    (row.count > 1 ? row.count+' ' : '')+reactionSpeciesName(row)).join(' + ')).join(' → ');
+  let solution;
+  function balance(){
+    const reactants = included(left), products = included(right);
+    solution = drawnReactionBalanced(scopedReaction)
+      ? {kind:'drawn'} : ReactionBalanceSolver.solveReactionCoefficients(reactants,products,99);
+    [...reactants,...products].forEach((row,i) => {
+      row.count = solution.kind === 'unique' ? solution.counts[i] : row.variants.length;
+    });
+  }
+  let scopedReaction = scoped();
+  balance();
+  function check(){
+    const reactants = included(left), products = included(right);
+    if (!reactants.length || !products.length)
+      return t('Inclua ao menos uma espécie de cada lado.', 'Include at least one species on each side.');
+    if (![...reactants,...products].every(row => Number.isInteger(row.count) && row.count >= 1 && row.count <= 99))
+      return t('Use coeficientes inteiros entre 1 e 99.', 'Use whole-number coefficients from 1 to 99.');
+    const a = reactionCopyTotals(reactants), b = reactionCopyTotals(products);
+    if (Math.max(a.total,b.total) > SC_MOLECULE_ATOMS)
+      return t('Use até 128 átomos por lado na prévia.', 'Use up to 128 atoms per side in the preview.');
+    const diff = reactionBalance(a.counts,b.counts);
+    if (a.charge !== b.charge) diff.push(t('Carga: ', 'Charge: ')+a.charge+' → '+b.charge);
+    return diff.length ? t('Balanço: ', 'Balance: ')+diff.join(', ') : '';
+  }
+  function preview(){
+    if (!current() || check()) return false;
+    const play = plan => {
+      closeModal();
+      return startAnimationPreview(plan);
+    };
+    const common = {
+      title:t('Prévia da reação', 'Reaction preview'), message:equation(), onAdjust:openEditor,
+      adjustLabel:t('Editar reação…', 'Edit reaction…')
+    };
+    const sameLayout = rows.filter(row => row.included).every(row => row.count === row.variants.length);
+    if (!sameLayout || !canAddReactionStep(source,scopedReaction,step)){
+      const pg = buildReactionCopiesPage(included(left),included(right));
+      if (!pg) return false;
+      return play({...common,page:pg,cue:[0,1],fit:true,
+        commitLabel:t('Criar página animada', 'Create animated page'),
+        onCommit:() => { if (current()) commitAnimationPreviewPage(pg); }});
+    }
+    const copy = new Map();
+    const side = original => Object.fromEntries(['atoms','bonds','other'].map(key => [key,original[key].map(o => {
+      if (!copy.has(o.id)) copy.set(o.id,deep(o));
+      return copy.get(o.id);
+    })]));
+    const draftSides = {R:side(scopedReaction.R),P:side(scopedReaction.P)};
+    const draft = {...source,id:uid(),view:{...source.view},objects:source.objects.map(o => copy.get(o.id) || o)};
+    const result = morphAssign(draftSides,step,mode || (isLargeReaction(scopedReaction.P.atoms.length) ? 'out' : 'dim'));
+    if (result.diff.length || result.n !== scopedReaction.P.atoms.length) return false;
+    return play({...common,page:draft,cue:step,fit:false,
+      commitLabel:t('Adicionar passo da reação', 'Add reaction step'),
+      onCommit:() => {
+        if (!current()) return;
+        pushUndo();
+        for (const [id,changed] of copy){
+          const original = getObj(id);
+          for (const key of ['stIn','stOut','stDim','mf']){
+            if (changed[key] === undefined) delete original[key];
+            else original[key] = Array.isArray(changed[key]) ? changed[key].slice() : changed[key];
+          }
+        }
+        afterChange();
+        updateStepBar(true);
+      }});
+  }
+  function openEditor(){
+    if (!current()) return;
+    const status = h('p',{class:'mtext',role:'status'});
+    const submit = h('button',{type:'button',class:'btn',onclick:() => {
+      if (preview() || !current()) return;
+      if (!$('#modalBack')) openEditor();
+      toast(t('Não foi possível abrir a prévia da reação.', 'Could not open the reaction preview.'),'warn');
+    }},t('Pré-visualizar reação', 'Preview reaction'));
+    const inputs = new Map();
+    function update(){
+      const warning = check();
+      const explanation = solution.kind === 'missing'
+        ? t('Elementos ausentes de um lado: ', 'Elements missing from one side: ')+solution.elements.join(', ')+'. '
+        : solution.kind === 'ambiguous'
+          ? t('Ajuste os coeficientes para obter o balanço. ', 'Adjust the coefficients to balance the reaction. ') : '';
+      status.textContent = warning ? explanation+warning : equation();
+      submit.disabled = !!warning;
+    }
+    const section = (group, title, as) => {
+      const names = group.map(reactionSpeciesName), seen = new Map();
+      return h('section',{class:'reaction-side'},h('h3',{},title),group.map((row,i) => {
+        const formula = names[i], ordinal = (seen.get(formula) || 0) + 1;
+        seen.set(formula,ordinal);
+        const name = names.indexOf(formula) === names.lastIndexOf(formula) ? formula : formula+' ('+ordinal+')';
+        const input = h('input',{class:'tinput',type:'number',min:1,max:99,step:1,value:row.count,disabled:!row.included,
+          'aria-label':title+' '+name,oninput:e => { row.count = e.target.valueAsNumber; update(); }});
+        inputs.set(row,input);
+        const toggle = h('input',{type:'checkbox',checked:row.included,'aria-label':as(name),
+          onchange:event => {
+            row.included = event.target.checked;
+            scopedReaction = scoped();
+            balance();
+            for (const [candidate,field] of inputs){
+              field.value = candidate.count;
+              field.disabled = !candidate.included;
+            }
+            update();
+          }});
+        return h('div',{class:'reaction-molecule'},
+          h('label',{class:'reaction-preview-include'},toggle,h('span',{},name,
+            h('small',{},row.variants.length+t(row.variants.length === 1 ? ' desenhada' : ' desenhadas',' drawn')))),input);
+      }));
+    };
+    const box = modal(t('Coeficientes da reação','Reaction coefficients'),
+      h('div',{class:'reaction-copies reaction-preview-editor'},
+        h('p',{class:'mtext'},t('Desmarque as estruturas que não participam da reação.','Uncheck structures that are not part of the reaction.')),
+        section(left,t('Reagentes','Reactants'), name => t('Incluir '+name+' nos reagentes','Include '+name+' as a reactant')),
+        section(right,t('Produtos','Products'), name => t('Incluir '+name+' nos produtos','Include '+name+' as a product')),status),[
+        h('button',{type:'button',class:'btn ghost',onclick:closeModal},t('Cancelar','Cancel')),submit
+      ],'reaction-copy-dialog');
+    update();
+    box.querySelector('input[type="checkbox"]')?.focus();
+  }
+  if (check()) openEditor();
+  else if (!preview()) openEditor();
+}
+
 function authorVisualReaction(reaction,step,mode,left,right){
   if (drawnReactionBalanced(reaction)) return morphMenuAssign(reaction,step,mode);
   openReactionCopies(left || reactionSpecies(reaction.R),right || reactionSpecies(reaction.P));
@@ -29749,9 +30166,10 @@ function renderVisualSteps(){
     colors.every(o => canAddVisualEffect(o,cue));
   const canParameter = canAssign && selected.length === 1 && first.t === 'chart' &&
     first.params?.length > 0 && canAddVisualEffect(first,cue);
-  const canMove = canEdit && !overBudget && selected.length === 2 && canPresentMotion(...selected) &&
+  const poses = canEdit && !overBudget ? motionPoseAnchors(selected) : [];
+  const canMove = poses.length === 2 && canPresentMotion(...poses) &&
     targets.every(o => !isLocked(o) && !complexStepObject(o) && !o.stOut) &&
-    motionPoseGroup(selected[1]).every(o => !o.stIn) &&
+    motionPoseGroup(poses[1]).every(o => !o.stIn) &&
     !pg.objects.some(o => motionReferenceIds(o).some(id => ids.includes(id)));
   const arrows = selected.filter(isRxnArrow);
   const reaction = canEdit && arrows.length === 1 ? morphSidesFor({type:'obj',obj:arrows[0]}) : null;
@@ -29796,7 +30214,7 @@ function renderVisualSteps(){
       html:icon('gear',14), onclick:() => editVisualActionTiming(row)});
   };
   panel.setAttribute('aria-label', stepsText('Passos', 'Steps'));
-  panel.replaceChildren(
+  panel.replaceChildren(...[
     h('div', {class: 'vs-head'}, h('h2', {tabindex: '-1'}, stepsText('Passos', 'Steps')),
       h('button', {type: 'button', class: 'ibtn sm', 'data-control': 'close',
         'aria-label': stepsText('Fechar passos', 'Close steps'), onclick: () => closeVisualSteps(true)}, '×')),
@@ -29815,7 +30233,7 @@ function renderVisualSteps(){
       button(stepsText('Mudar cor…', 'Change color…'), 'color', canColor, () => chooseVisualColor(colors,cue,visualActionTiming(panel))),
       button(stepsText('Animar parâmetro…', 'Animate parameter…'), 'parameter', canParameter,
         () => chooseVisualParameter(first,cue,visualActionTiming(panel))),
-      button(stepsText('Mover entre passos…', 'Move between steps…'), 'move', canMove, () => presentationMotionDialog(...selected,...cue,visualActionTiming(panel))),
+      button(stepsText('Mover entre passos…', 'Move between steps…'), 'move', canMove, () => presentationMotionDialog(...poses,...cue,visualActionTiming(panel))),
       button(stepsText('Transformar reação', 'Transform reaction'), 'reaction', canReact, () =>
         authorVisualReaction(reaction,cue,isLargeReaction(reaction.P.atoms.length) ? 'out' : 'dim',...reactionRows))),
     reaction && h('p',{class:'vs-help',role:'status'},stepsText('Átomos selecionados: ','Selected atoms: ') +
@@ -29834,10 +30252,11 @@ function renderVisualSteps(){
           row.simple && orderButton(row, rows[i - 1], 'up', i), row.simple && orderButton(row, rows[i + 1], 'down', i)))))
       : h('p', {class: 'vs-help'}, stepsText('Nenhum passo nesta página.', 'No steps on this page.')),
     button(stepsText('Ensaiar com PgDn / PgUp', 'Rehearse with PgDn / PgUp'), 'preview', timeline.has && !placing, () => {
+      stepRehearsal = {doc: S.doc, page: pg, view: {...view()}, stop: STOPAT.get(pg.id), selection: [...S.sel], destination: panel.destination};
       closeVisualSteps(true);
       stepRestart();
     }, 'btn')
-  );
+  ].filter(Boolean));
   if (focusKey) (panel.querySelector(`[data-control="${focusKey}"]:enabled`) || panel.querySelector('h2')).focus({preventScroll: true});
   fitVisualSteps(panel);
 }
@@ -29847,7 +30266,7 @@ function fitVisualSteps(panel){
   panel.style.setProperty('--visual-steps-top', Math.max(36, topbar.bottom - 12) + 'px');
 }
 
-function openVisualSteps(){
+function openVisualSteps(destination = 'new'){
   if (stepActive()) stepExit();
   let panel = $('#visualStepsPanel');
   if (!panel){
@@ -29856,6 +30275,10 @@ function openVisualSteps(){
   }
   setTool('select');
   renderVisualSteps();
+  if (destination !== 'new'){
+    panel.destination = destination;
+    renderVisualSteps();
+  }
   panel.querySelector('h2').focus({preventScroll: true});
 }
 
@@ -29876,9 +30299,10 @@ function animMenuItems(hit){
   const last = T.has ? T.kmax[s] : 0, next = last + 1;
   const mol = (hit.type === 'atom' || hit.type === 'bond' || hit.type === 'egroup' || hit.type === 'zone') && !(S.sel.size > 1);
   const items = [{label: mol ? tt('Passo a passo (a molécula inteira)') : 'Passo a passo', header: true}];
-  if (list.length === 2 && list.every(o => !isLocked(o)) && canPresentMotion(...list)){
+  const poses = motionPoseAnchors(list);
+  if (poses.length === 2 && list.every(o => !isLocked(o)) && canPresentMotion(...poses)){
     items.push({label: LANG === 'en' ? 'Move between steps…' : 'Mover entre passos…', icon: 'zap',
-      fn: () => presentationMotionDialog(list[0], list[1], s, next)});
+      fn: () => presentationMotionDialog(...poses,s,next)});
   }
   items.push({label: `${tt('Aparecer no passo')} ${stepLabel(T, s, next)}`, icon: 'play', fn: () => animAssign(ids, 'stIn', [s, next])});
   if (last >= 1) items.push({label: `${tt('Aparecer junto com o passo')} ${stepLabel(T, s, last)}`, fn: () => animAssign(ids, 'stIn', [s, last])});

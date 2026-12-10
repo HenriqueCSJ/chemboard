@@ -159,6 +159,10 @@ While presenting, use Pen or Highlighter to annotate the current cue. The marks 
 
 ### Build steps without a script
 
+Select an editable molecule and choose **Animate to 3D** in the selection toolbar. Preview the atoms and bonds moving on the board, then choose **Add to step**. Select a reaction arrow and choose **Animate reaction** to preview its atom mapping. For a compact equation, check the suggested coefficients and choose **Create animated page**. For a balanced drawing that already has all copies, choose **Add reaction step**. Use **Edit reaction…** to adjust the detected species and **Esc** to cancel a preview.
+
+An empty canvas click keeps rehearsal running. Use **Esc** or the exit button to return to editing. When rehearsal starts from **Steps…**, exiting restores that panel, the original view and the selection.
+
 1. Open **Menu → Steps…**. Select unlocked objects and choose **Show** or **Hide** to add a cue at the current camera stop. With **Move selection…**, click where the center of the selection should end. A connected molecule, multiple pen strokes, an image or a live model can move as a unit.
 2. To morph two poses, select the starting object and Shift-click the destination. In **Move between steps…**, check the direction, choose the transition step and confirm. A closed pen outline can become a filled native shape. Plain text and formulas can carry shared glyphs. For a pair of formulas, you can adjust the term matches. To test an image, duplicate it and move or resize its copy. To test two poses of a model, use two copies of the same live model.
 3. For a Lewis-to-3D morph, select an atom and use **View in 3D → Insert live 3D model**. Select the original 2D atom, Shift-click the live model and choose **Move between steps…**. Matching elements, connectivity and bond types and orders let atoms and bonds move into their projected positions. The model stays rotatable after the cue. For a pair with no compatible geometry, or a detailed pair that exceeds the playback budget, ChemBoard offers an aligned dissolve.
