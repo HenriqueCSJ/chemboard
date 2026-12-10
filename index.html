@@ -8225,11 +8225,7 @@ function frame(t){
   const tn = now();
   const dt = PERF.lastFrame ? tn - PERF.lastFrame : 16; PERF.lastFrame = tn;
   stepViewAnim(tn);
-  if (P?.mode === 'erase'){
-    flushErase(P);
-    const radius = eraserRadius(P,tn);
-    if (P.erasePreviewRadius !== radius){ P.erasePreviewRadius = radius; S.ovDirty = true; }
-  }
+  if (P?.mode === 'erase') flushErase(P);
   else if (P?.mode === 'rotate') flushRotation(P);
   animTick(tn);
   const sceneAnim = S.anims.length > 0 || S._glowing || animSceneActive();
@@ -9445,7 +9441,7 @@ function initPointer(){
   canvas.addEventListener('pointerup', onUp);
   canvas.addEventListener('pointercancel', onCancel);
   canvas.addEventListener('lostpointercapture', onCancel);
-  canvas.addEventListener('pointerleave', () => { S.hover = null; S.moHover = null; S.mouseIn = false; S.ovDirty = true; animHoverClear(); });
+  canvas.addEventListener('pointerleave', () => { S.hover = null; S.moHover = null; S.mouseIn = false; S.ovDirty = true; resetEraserShake(); animHoverClear(); });
   // Safari (macOS): a pinça do trackpad chega como gesture*, não como roda com Ctrl
   let gs = 1;
   canvas.addEventListener('gesturestart', e => { e.preventDefault(); gs = 1; stopViewAnim(); });
@@ -9468,6 +9464,8 @@ function ptr(e){
 }
 
 function onDown(e){
+  const wide = S.tool === 'eraser' && e.button === 0 && e.pointerId === eraserShake.readyPointer;
+  resetEraserShake();
   const rehearsing = stepActive();
   if (!rehearsing && S.placeOrb && e.button === 0){ const q0 = ptr(e); orbPlaceAt(q0.x, q0.y); canvas.style.cursor = ''; return; }
   if (typeof closeMenus === 'function') closeMenus();
@@ -9517,6 +9515,7 @@ function onDown(e){
   if (tool === 'eraser' || e.button === 5 || (e.buttons & 32)){
     stopViewAnim();
     P.mode = 'erase'; P.erasePage = page(); S.mouse = q;
+    if (wide) P.wideEraser = wideEraserRadius();
     queueErase(e, P, true); return;
   }
   if (e.button === 0 && tool === 'lewis' && !S.crop && downCharge(q, e)) return;
@@ -9554,7 +9553,14 @@ function onMove(e){
     S.laser.push({x: q.sx, y: q.sy, t: now()});
   }
   if (S.tool === 'spot') S.ovDirty = true;
-  if (!P || P.id !== e.pointerId){ hoverUpdate(q); return; }
+  if (!P || P.id !== e.pointerId){
+    if (!P && S.tool === 'eraser' && !e.buttons && !S.spaceDown && e.pointerType !== 'touch' && !stepActive()){
+      for (const sample of e.getCoalescedEvents?.() || []) trackEraserShake(sample);
+      trackEraserShake(e);
+    }
+    hoverUpdate(q);
+    return;
+  }
   const dpx = Math.hypot(q.sx - P.sx, q.sy - P.sy);
   if (!P.moved && dpx > (e.pointerType === 'touch' ? 8 : 4)){ P.moved = true; clearHold(); }
   if (P.mode === 'erase'){
@@ -9612,6 +9618,7 @@ function onUp(e){
         if (p.type === 'touch' || p.type === 'pen') flingFrom(p.vel);
         break;
       case 'erase':
+        resetEraserShake();
         queueErase(e, p); flushErase(p, Infinity);
         if (p.eraseNeedsSave && p.erasePage === page()) afterChange();
         break;
@@ -9657,13 +9664,17 @@ function onUp(e){
   }
 }
 function onCancel(e){
+  resetEraserShake();
   touches.delete(e.pointerId);
   if (touches.size < 2) pinch = null;
   if (P && P.id === e.pointerId) cancelGesture();
 }
 function cancelGesture(){
   const gesture = P;
-  if (gesture?.mode === 'erase') flushErase(gesture, Infinity);
+  if (gesture?.mode === 'erase'){
+    resetEraserShake();
+    flushErase(gesture, Infinity);
+  }
   clearHold(); P = null; S.preview = null; S.moPreview = null; S.guides = []; S.dragHide = null;
   canvas.style.cursor = '';
   if (gesture?.mode === 'erase'){
@@ -10635,46 +10646,84 @@ function finishShape(p, q, e){
 }
 
 /* ---------- borracha ---------- */
-const ERASER_IDLE_DELAY = 45;
-function eraserSpeedAt(motion,t){
-  if (!motion) return 0;
-  const idle = Math.max(0,t-motion.t-ERASER_IDLE_DELAY);
-  return motion.speed * Math.exp(-idle/48);
+const eraserShake = {path:null,readyPointer:null,timer:null};
+function baseEraserRadius(){ return clamp(+S.settings.tools.eraser.w || 18,1,80); }
+function wideEraserRadius(){ return Math.min(96,Math.ceil(baseEraserRadius()*2.35)); }
+function eraserRadius(gesture){
+  if (gesture) return gesture.wideEraser ?? baseEraserRadius();
+  return eraserShake.readyPointer == null ? baseEraserRadius() : wideEraserRadius();
 }
-function eraserRadius(gesture,t){
-  const base = clamp(+S.settings.tools.eraser.w || 18,1,80);
-  const speed = eraserSpeedAt(gesture?.eraseMotion,t);
-  const amount = fxSmooth((speed-0.38)/(1.5-0.38));
-  return lerp(base,Math.min(96,base*3.8),amount);
+function resetEraserShake(){
+  eraserShake.path = null;
+  if (eraserShake.timer != null) clearTimeout(eraserShake.timer);
+  if (eraserShake.readyPointer != null) S.ovDirty = true;
+  eraserShake.readyPointer = eraserShake.timer = null;
 }
-function updateEraserMotion(gesture,{clientX:x,clientY:y,timeStamp:t}){
-  const motion = gesture.eraseMotion;
-  if (!motion){ gesture.eraseMotion = {x,y,t,speed:0}; return; }
-  const elapsed = t-motion.t;
-  if (elapsed <= 0) return;
-  // Measure CSS pixels per millisecond, independent of the board zoom.
-  const sample = Math.min(3,Math.hypot(x-motion.x,y-motion.y)/elapsed);
-  const previous = eraserSpeedAt(motion,t);
-  const smoothing = 1-Math.exp(-elapsed/(sample > previous ? 26 : 48));
-  gesture.eraseMotion = {x,y,t,speed:lerp(previous,sample,smoothing)};
+function trackEraserShake({pointerId,clientX:x,clientY:y,timeStamp:t},gesture){
+  if (eraserShake.readyPointer != null || gesture?.wideEraser != null) return;
+  const point = {x,y,t}, path = eraserShake.path;
+  if (!path || path.pointerId !== pointerId || t-path.last.t>240){
+    eraserShake.path = {pointerId,origin:point,peak:point,last:point,distance:0,peakDistance:0,turns:[]};
+    return;
+  }
+  if (t<=path.last.t) return;
+  path.distance += Math.hypot(x-path.last.x,y-path.last.y);
+  path.last = point;
+  const {origin,peak,turns} = path;
+  const span = Math.hypot(x-origin.x,y-origin.y);
+  if (span>96){
+    path.origin = path.peak = point;
+    path.distance = path.peakDistance = 0;
+    turns.length = 0;
+    return;
+  }
+  const dx = peak.x-origin.x, dy = peak.y-origin.y, length = Math.hypot(dx,dy);
+  const leg = 12;
+  if (length<leg){
+    if (span>length){ path.peak = point; path.peakDistance = path.distance; }
+    return;
+  }
+  // Measure a turn from the farthest point of the current leg. Small jitter
+  // and turns around corners don't count as passes back over the same area.
+  const sx = x-peak.x, sy = y-peak.y, step = Math.hypot(sx,sy);
+  const back = -(sx*dx+sy*dy)/length;
+  const distanceAfterPeak = path.distance-path.peakDistance;
+  if (back>=leg && back>=0.78*step){
+    const outward = peak.t-origin.t, returning = t-peak.t;
+    const quick = Math.min(outward,returning)>0 && Math.max(outward,returning)<=145 &&
+      length>=0.16*outward && back>=0.16*returning;
+    const retraces = length>=0.86*path.peakDistance && step>=0.86*distanceAfterPeak;
+    if (quick && retraces){
+      while (turns.length && t-turns[0]>700) turns.shift();
+      turns.push(t);
+    } else turns.length = 0;
+    path.origin = peak; path.peak = point;
+    path.distance = path.peakDistance = distanceAfterPeak;
+    if (turns.length<3) return;
+    eraserShake.path = null;
+    if (gesture) gesture.wideEraser = wideEraserRadius();
+    else {
+      eraserShake.readyPointer = pointerId;
+      eraserShake.timer = setTimeout(resetEraserShake,1600);
+    }
+    S.ovDirty = true;
+  } else if (step>=leg && Math.abs(sy*dx-sx*dy)/length>0.8*step){
+    path.origin = peak; path.peak = point;
+    path.distance = path.peakDistance = distanceAfterPeak;
+    turns.length = 0;
+  } else if (back<=0 && span>length){
+    path.peak = point; path.peakDistance = path.distance;
+  }
 }
 // O quadro processa os pontos em lotes e completa o traço ao soltar ou cancelar.
-function queueErase(e, p, trackMotion = false){
+function queueErase(e, p, detectShake = false){
   const queue = p.eraseQueue || (p.eraseQueue = []);
   const samples = e.getCoalescedEvents?.() || [];
   const append = ev => {
-    let last = queue.at(-1) || p.eraseLast;
-    if (last && p.eraseMotion && ev.timeStamp-p.eraseMotion.t > ERASER_IDLE_DELAY){
-      const idleRadius = tolW(eraserRadius(p,ev.timeStamp));
-      if (idleRadius < last[2]){
-        // Apply the shrink at rest before filling in the resumed movement.
-        last = [last[0],last[1],idleRadius];
-        queue.push(last);
-      }
-    }
-    if (trackMotion) updateEraserMotion(p,ev);
-    const r = tolW(eraserRadius(p,ev.timeStamp));
+    if (detectShake) trackEraserShake(ev,p);
+    const r = tolW(eraserRadius(p));
     const [x, y] = toWorld(ev.clientX, ev.clientY);
+    const last = queue.at(-1) || p.eraseLast;
     if (!last || x !== last[0] || y !== last[1] || r !== last[2]) queue.push([x, y, r]);
   };
   for (const ev of samples) append(ev);
@@ -11040,9 +11089,10 @@ function drawOverlaysScreen(c){
   // borracha
   if ((S.tool === 'eraser' || P?.mode === 'erase') && S.mouseIn){
     const gesture = P?.mode === 'erase' ? P : null;
-    c.save(); c.strokeStyle = fam() === 'light' ? 'rgba(0,0,0,0.55)' : 'rgba(255,255,255,0.7)'; c.lineWidth = 1.5;
+    const radius = eraserRadius(gesture);
+    c.save(); c.strokeStyle = fam() === 'light' ? 'rgba(0,0,0,0.55)' : 'rgba(255,255,255,0.7)'; c.lineWidth = radius>baseEraserRadius() ? 2.5 : 1.5;
     c.fillStyle = fam() === 'light' ? 'rgba(255,255,255,0.4)' : 'rgba(0,0,0,0.25)';
-    c.beginPath(); c.arc(m.sx, m.sy, eraserRadius(gesture,now()), 0, TAU); c.fill(); c.stroke(); c.restore();
+    c.beginPath(); c.arc(m.sx, m.sy, radius, 0, TAU); c.fill(); c.stroke(); c.restore();
   }
   // laser
   if (S.tool === 'laser'){
@@ -11302,6 +11352,7 @@ function chooseTool(t){
   setTool(isPointerTool(t) && S.tool === t ? S.toolBeforePointer : t);
 }
 function setTool(t){
+  if (t !== S.tool) resetEraserShake();
   if (t !== S.tool && S.stepPlacement) cancelStepPlacement();
   if (t !== S.tool && (P?.sp || P?.liveInk || P?.mode === 'erase' || P?.mode === 'rotate' || P?.mode === 'chain' || P?.mode === 'charge' || P?.mode === 'pair')) cancelGesture();
   if (S.editing) commitTextEdit();
@@ -11326,8 +11377,8 @@ function renderHint(){
   const el = $('#hint'); el.innerHTML = '';
   if (S.settings.ui && S.settings.ui.hints === false) return;
   const hints = [...(HINTS[S.tool] || [])];
-  if (S.tool === 'eraser') hints.push([stepsText('Arraste mais rápido','Drag faster'),
-    stepsText('aumenta a borracha durante o traço','widens the eraser during the stroke')]);
+  if (S.tool === 'eraser') hints.push([stepsText('Sacuda de ida e volta','Shake back and forth'),
+    stepsText('aumenta a borracha até soltar','widens the eraser until you release')]);
   if (S.tool === 'pen'){
     const mode = shapeRecognitionMode();
     if (mode === 'hold') hints.unshift(['Segure no fim do traço','vira forma perfeita']);
@@ -12295,6 +12346,7 @@ function updatePageBar(){
 }
 function gotoPage(i, opts = {}){
   if (i < 0 || i >= S.doc.pages.length) return;
+  resetEraserShake();
   closeMenus();
   if (i !== S.doc.cur){
     if (P?.mode === 'erase' || P?.mode === 'rotate' || P?.mode === 'chain' || P?.mode === 'charge' || P?.mode === 'pair') cancelGesture();
@@ -12708,6 +12760,7 @@ function initKeyboard(){
     }
     if (k === 'Escape'){
       closeMenus();
+      resetEraserShake();
       if (P) cancelGesture();
       else if (stepActive()) animEscape();
       else if (cancelOrbitalPlacement(true)) e.preventDefault();
@@ -12776,7 +12829,7 @@ function initKeyboard(){
     if (e.key === 'Alt'){ S.altDown = false; refreshMoveSnap(); }
     if (e.key === 'Shift'){ S.shiftDown = false; refreshDragConstraint(false); S.ovDirty = true; }
   });
-  addEventListener('blur', () => { S.spaceDown = false; S.altDown = false; });
+  addEventListener('blur', () => { S.spaceDown = false; S.altDown = false; resetEraserShake(); });
 }
 
 /* ---------- copiar / colar / arrastar ---------- */
