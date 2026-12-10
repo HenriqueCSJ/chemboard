@@ -720,6 +720,41 @@ test('shake eraser widens the actual next pass, then restores the selected brush
   await expect.poll(ids).toEqual(objects.map(o => o.id));
 });
 
+test('shake eraser widens on a short diagonal shake during an active drag', async ({ page }) => {
+  const x = 400, y = 350;
+  const stroke = { id: 'wide-drag-only', t: 'ink', pts: [x + 80, y + 33, x + 100, y + 33], w: 3, c: '#202020' };
+  await importBoard(page, manualFixture([stroke]));
+  const ids = async () => (await docState(page)).pages[0].objects.map(o => o.id);
+  await expect.poll(ids).toEqual([stroke.id]);
+  await page.locator('[data-tool="eraser"]').click();
+  await page.mouse.move(x, y);
+  await expect.poll(() => eraserPreviewRadius(page, x, y)).toBeGreaterThan(14);
+  const normal = await eraserPreviewRadius(page, x, y);
+  expect(normal).toBeLessThan(23);
+
+  // A quick, one-way scrub while the button is down must keep the usual size.
+  await page.mouse.down();
+  await page.mouse.move(x + 105, y, { steps: 10 });
+  await expect.poll(() => eraserPreviewRadius(page, x + 105, y)).toBe(normal);
+  await page.mouse.up();
+  expect(await ids()).toEqual([stroke.id]);
+
+  await page.mouse.move(x, y);
+  await page.mouse.down();
+  for (const [dx, dy] of [[20, 6], [0, 0], [20, 6]]) {
+    await page.mouse.move(x + dx, y + dy, { steps: 4 });
+    await page.waitForTimeout(125);
+  }
+  await expect.poll(() => eraserPreviewRadius(page, x + 20, y + 6)).toBeGreaterThan(normal + 16);
+  expect(await ids()).toEqual([stroke.id]);
+  await page.mouse.move(x + 90, y, { steps: 8 });
+  await expect.poll(ids).toEqual([]);
+  await page.mouse.up();
+  await expect.poll(() => eraserPreviewRadius(page, x + 90, y)).toBe(normal);
+  await page.keyboard.press('Control+z');
+  await expect.poll(ids).toEqual([stroke.id]);
+});
+
 test('shake eraser ignores ordinary and slow passes, and clears on timeout or tool switch', async ({ page }) => {
   const x = 400, y = 350;
   const radius = () => eraserPreviewRadius(page, x, y);
@@ -731,7 +766,10 @@ test('shake eraser ignores ordinary and slow passes, and clears on timeout or to
   const normal = await radius();
   expect(normal).toBeLessThan(23);
 
-  await shakeEraser(page, x, y, 280);
+  for (const dx of [0, 40, 0, 40, 0]) {
+    await page.mouse.move(x + dx, y);
+    await page.waitForTimeout(460);
+  }
   await expect.poll(radius).toBe(normal);
   await shakeEraser(page, x, y);
   await expect.poll(radius).toBeGreaterThan(normal + 16);
