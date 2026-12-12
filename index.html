@@ -51,11 +51,35 @@ kbd{ font-family: var(--mono); font-size: 11px; padding: 1px 5px; border-radius:
 
 .pill{ background: var(--ui-bg);
   border: 1px solid var(--ui-line); border-radius: var(--r-lg); box-shadow: var(--shadow); }
-#chrome{ position: fixed; inset: 0; pointer-events: none; z-index: 10; }
-#chrome > *{ pointer-events: auto; }
+#chrome{ position: fixed; inset: 0; pointer-events: none; z-index: 10; container: board / size;
+  display: flex; align-items: flex-end; justify-content: flex-end; gap: 12px; padding: 12px; }
+#chrome > :not(#topbar){ pointer-events: auto; }
 body.ui-hidden #chrome, body.ui-hidden .panel{ display: none !important; }
 #uiRestore{ position: fixed; right: 14px; bottom: 14px; z-index: 11; width: 40px; height: 40px; display: none; place-items: center; opacity: .55; }
 #uiRestore:hover{ opacity: 1; }
+body.presenting :is(#chrome, .panel, #flash, #uiRestore){ display:none !important; }
+#classBar{
+  position:fixed; bottom:max(10px,env(safe-area-inset-bottom)); left:50%; transform:translateX(-50%);
+  display:flex; align-items:center; padding:4px; z-index:15; color:var(--ui-fg); touch-action:manipulation;
+}
+#classBar .ibtn{ width:46px; height:46px; }
+#classBar button:disabled{ opacity:.32; cursor:default; }
+#classBar [data-action="next"]:enabled{ background:var(--accent-soft); color:var(--accent); }
+#classPosition{ font-size:13px; font-weight:600; min-width:92px; white-space:pre; text-align:center; font-variant-numeric:tabular-nums; line-height:1.4; }
+#classBlank{ position:fixed; inset:0; background:black; z-index:9999; touch-action:manipulation; cursor:none; }
+.clicker-setup:focus{ outline:none; }
+.clicker-setup:focus-visible [role="status"]{ box-shadow:inset 0 0 0 2px var(--accent); }
+.clicker-setup .btn{ display:flex; width:100%; justify-content:space-between; align-items:center; gap:12px; margin-top:6px; min-height:44px; }
+.clicker-setup kbd{ padding:3px 8px; font-size:13px; }
+#presentBtn{ color:var(--accent); background:var(--accent-soft); }
+#presentBtn:hover{ background:var(--ui-hover); }
+.clicker-setup [role="status"]{ color:var(--ui-fg); font-weight:600; padding:12px; background:var(--ui-hover); border-radius:10px; }
+.clicker-setup [aria-pressed="true"]{ box-shadow:inset 0 0 0 2px var(--accent); }
+@media(max-width:550px){
+  #classBar{ display:grid; grid-template-columns:repeat(6, 1fr); width:min(350px, calc(100vw - 12px)); justify-items:center; }
+  #classPosition{ grid-column:span 3; }
+  #classBar [data-action="exit"]{ grid-row:1; grid-column:6; }
+}
 body.ui-hidden #uiRestore{ display: grid; }
 
 /* barra superior: marca · opções da ferramenta · ações */
@@ -138,8 +162,7 @@ i.dot{ display: inline-block; width: 10px; height: 10px; border-radius: 50%; bac
 #hint{ position: absolute; left: 66px; bottom: 14px; display: flex; flex-wrap: wrap; gap: 6px; max-width: calc(100vw - 420px); pointer-events: none !important; }
 .hchip{ font-size: 12px; color: var(--ui-muted); background: var(--ui-bg); border: 1px solid var(--ui-line); border-radius: 999px; padding: 4px 10px; white-space: nowrap; }
 .hchip b{ color: var(--ui-fg); font-weight: 600; }
-#zoomBox, #pageBox{ position: absolute; bottom: 12px; height: 40px; display: flex; align-items: center; padding: 0 4px; gap: 2px; }
-#zoomBox{ right: 196px; } #pageBox{ right: 12px; }
+#zoomBox, #pageBox{ height: 40px; display: flex; align-items: center; padding: 0 4px; gap: 2px; }
 .zp{ min-width: 52px; height: 30px; font-size: 13px; font-variant-numeric: tabular-nums; border-radius: 8px; color: var(--ui-fg); }
 .zp:hover{ background: var(--ui-hover); }
 
@@ -460,7 +483,7 @@ body.dropping #dropHint{ display: grid; }
 @media (max-width: 1560px){ .bname{ display: none; } #brand{ padding: 0 4px; } }
 @media (max-width: 1100px){
   #topbar{ flex-wrap: wrap; }
-  #optwrap{ order: 3; flex-basis: 100%; justify-content: flex-start; padding-left: 64px; }
+  #optwrap{ order: 3; flex-basis: 100%; justify-content: flex-start; padding-left: var(--opt-indent, 64px); }
   #brand{ margin-right: auto; }
   #flash{ top: 118px; }
   #hint{ display: none; }
@@ -585,7 +608,7 @@ html.uiz .toast{ max-width: min(640px, calc(92vw / var(--uiz, 1))); }
 @media (max-width: 720px){ .prefs{ grid-template-columns: 1fr; } .prefnav{ flex-direction: row; flex-wrap: wrap; border-right: 0; padding-right: 0; } .prefrow{ grid-template-columns: 1fr; } }
 html.uiz #toolrail{ max-height: calc(100vh / var(--uiz, 1) - 150px); }
 html.uiz.ez-w1100 #topbar{ flex-wrap: wrap; }
-html.uiz.ez-w1100 #optwrap{ order: 3; flex-basis: 100%; justify-content: flex-start; padding-left: 64px; }
+html.uiz.ez-w1100 #optwrap{ order: 3; flex-basis: 100%; justify-content: flex-start; padding-left: var(--opt-indent, 64px); }
 html.uiz.ez-w1100 #brand{ margin-right: auto; }
 html.uiz.ez-w1100 #hint{ display: none; }
 html.uiz.ez-w1100 .bname{ display: none; }
@@ -679,6 +702,97 @@ body.animation-preview-active #visualStepsPanel{ visibility: hidden; }
 @media (max-width: 700px) and (orientation: portrait){
   #visualStepsPanel{ top: auto; bottom: 58px; max-height: min(42dvh, 370px); width: calc(100% - 24px); }
 }
+/* One bottom row shares the available width with the step controls.
+   Container queries also follow the user's interface zoom. */
+@container board (max-width: 1210px){
+  #stepBar{ position: static; transform: none; order: -1; margin-inline: auto; }
+}
+@container board (max-width: 830px){
+  body.steps-on #zoomBox{ display: none; }
+}
+@container board (max-width: 680px){
+  #stepBar{ position: absolute; left: auto; right: 12px; bottom: 70px; max-width: calc(100% - 90px); overflow-x: auto; }
+  #stepBar > *{ flex-shrink: 0; }
+  #zoomBox{ display: none; }
+  #visualStepsPanel{ top: auto; right: 12px; bottom: 70px; max-height: min(40%, 370px); width: calc(100% - 88px); }
+  body.steps-on #visualStepsPanel{ bottom: 126px; }
+}
+
+@container board (max-width: 480px){
+  #chrome #stepBar{ height: auto; min-height: 48px; flex-wrap: wrap; justify-content: center; }
+  #stepBar .sbsep{ display: none; }
+}
+
+/* Touch editing. Keep the canvas available between the floating controls. */
+@media (any-pointer: coarse){
+  #chrome{ inset: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left); }
+  #topbar{ gap: 8px; }
+  #brand, #topright, #zoomBox, #pageBox, #stepBar{ height: 48px; }
+  #topright{ max-width: calc(100% - 62px); }
+  #chrome .ibtn, #stepBar .ibtn.sm, #uiRestore, .cclose, .phead .ibtn, .mtitle .ibtn{ min-width: 42px; min-height: 42px; }
+  #chrome .zp, #stepBar .sbstart, #b-opt, .mi, .modal .btn, .prefnav-b, .prefctl .tog{ min-height: 42px; }
+  #b-opt{ min-width: 42px; justify-content: center; }
+  #optbar{ padding: 3px 8px; }
+  :is(#optbar, .toolbar-overflow, .phead, .prefs) :is(.chip, .seg button, .elc){ min-width: 38px; min-height: 38px; }
+  .swatches{ gap: 6px; }
+  .sw{ width: 32px; height: 32px; flex: none; }
+  #optbar .swatches{ max-width: calc(100% - 48px); overflow-x: auto; padding: 5px; scrollbar-width: thin; }
+  #chrome #toolrail{ max-height: calc(100% - 136px); padding: 4px; gap: 1px; overscroll-behavior: contain; scrollbar-width: thin; }
+  #chrome #toolrail .rbtn{ width: 42px; height: 42px; }
+  #chrome #toolrail .rsep{ margin: 0 6px; }
+  #toolrail kbd, #hint{ display: none; }
+  #flash{ max-width: 90%; white-space: normal; text-align: center; }
+  #visualStepsPanel{ grid-template-columns: minmax(0, 1fr); max-height: calc(100% - var(--visual-steps-top, 42px) - 90px); }
+  #visualStepsPanel .btn{ min-height: 40px; max-width: 100%; overflow-wrap: anywhere; white-space: normal; height: auto; }
+  #uiRestore{ right: max(14px, env(safe-area-inset-right)); bottom: max(14px, env(safe-area-inset-bottom)); }
+  .popover{ max-width: calc(100vw / var(--uiz, 1) - 16px); max-height: calc(100dvh / var(--uiz, 1) - 16px); overflow: auto; }
+  .modal-back{ padding: 10px; }
+  .modal, html.uiz .modal{ max-height: calc(100dvh / var(--uiz, 1) - 20px); }
+  .modal .btn{ max-width: 100%; height: auto; padding-block: 8px; white-space: normal; }
+  .modal .tinput, .prefsel{ font-size: 16px; }
+  .prefsel, .prefrange, .prefrange input[type=range]{ min-width: 0; max-width: 100%; }
+  .prefpal{ grid-template-columns: repeat(auto-fit, minmax(min(136px,100%),1fr)); }
+  .panel{ max-width: calc(100vw - 16px); max-height: calc(100dvh - 80px); overflow: auto; overscroll-behavior: contain; }
+  .panel > *{ flex-shrink: 0; }
+  .panel .phead, .panel .chead{ touch-action: none; }
+  .orbfoot, .orbqn .seg{ flex-wrap: wrap; }
+  .calc, .orb, .v3{ right: 8px; }
+  .ptable{ bottom: 8px; max-height: calc(100dvh - 16px); }
+  .ptable .phead{ gap: 6px; }
+  .ptgrid{ grid-template-columns: 24px repeat(18, minmax(35px, 1fr)); overflow-x: auto; }
+  .ptc{ width: 100%; height: clamp(42px, 4.6vw, 54px); aspect-ratio: auto; }
+  .ptdetail{ align-items: center; gap: 8px; }
+  .ptdetail .dbig{ height: 72px; }
+  .ptdetail .ds{ font-size: 30px; }
+  .ptdetail .dgrid{ grid-template-columns: 1fr 1fr; gap: 2px 6px; font-size: 11px; }
+  .ptdetail .dname{ font-size: 15px; }
+  .ptdetail .dconf{ font-size: 11px; }
+  .ptlegend .lg{ min-height: 30px; }
+
+  /* Two columns in landscape keep all tools in reach without shrinking targets. */
+  @container board (min-width: 681px) and (max-height: 992px){
+    #topbar{ --opt-indent: 110px; }
+    #toolrail{ display: grid; grid-template-columns: repeat(2, 42px); }
+    #toolrail .rsep{ display: none; }
+  }
+  @container board (max-width: 680px){
+    #visualStepsPanel{ max-height: min(40%, 370px); }
+    #topright .tsep, #b-opt span{ display: none; }
+    #b-opt{ padding: 0 8px; }
+  }
+  @container board (max-width: 260px){
+    #pageBox .ibtn{ min-width: 30px; }
+    #pageBox .zp{ min-width: 38px; }
+  }
+}
+@media (any-pointer: coarse) and (max-width: 980px){ .ptc .n{ display: none; } }
+@media (any-pointer: coarse) and (max-width: 880px){
+  .prefs{ height: auto; grid-template-columns: minmax(0, 1fr); gap: 8px; }
+  .prefnav{ flex-flow: row wrap; border: 0; padding: 0; }
+  .prefrow{ grid-template-columns: minmax(0, 1fr); gap: 6px; }
+  .prefbody{ overflow: visible; }
+  .prefctl .seg button{ white-space: normal; height: auto; }
+}
 </style>
 </head>
 <body>
@@ -692,7 +806,7 @@ body.animation-preview-active #visualStepsPanel{ visibility: hidden; }
   <nav id="toolrail" class="pill" aria-label="Ferramentas"></nav>
   <div id="hint"></div>
   <div id="zoomBox" class="pill"><button id="zoomOut" class="ibtn sm" title="Afastar" aria-label="Afastar"></button><button id="zoomPct" class="zp" title="Enquadrar tudo (Shift+1)">100%</button><button id="zoomIn" class="ibtn sm" title="Aproximar" aria-label="Aproximar"></button></div>
-  <div id="pageBox" class="pill"><button id="pgPrev" class="ibtn sm" title="Página anterior (PgUp)" aria-label="Página anterior"></button><button id="pgLabel" class="zp" title="Páginas" aria-haspopup="menu" aria-expanded="false" data-menu-anchor>1 / 1</button><button id="pgNext" class="ibtn sm" title="Próxima página (PgDn)" aria-label="Próxima página"></button><button id="pgAdd" class="ibtn sm" title="Nova página" aria-label="Nova página"></button></div>
+  <div id="pageBox" class="pill"><button id="presentBtn" class="ibtn sm" title="Apresentar" aria-label="Apresentar"></button><button id="pgPrev" class="ibtn sm" title="Página anterior (PgUp)" aria-label="Página anterior"></button><button id="pgLabel" class="zp" title="Páginas" aria-haspopup="menu" aria-expanded="false" data-menu-anchor>1 / 1</button><button id="pgNext" class="ibtn sm" title="Próxima página (PgDn)" aria-label="Próxima página"></button><button id="pgAdd" class="ibtn sm" title="Nova página" aria-label="Nova página"></button></div>
 </div>
 <button id="uiRestore" class="pill ibtn" title="Mostrar interface (U)" aria-label="Mostrar interface"></button>
 <div id="flash" role="status"></div>
@@ -4560,6 +4674,9 @@ three/build/three.module.js:
 
 </script>
 <script>
+/* BEGIN GENERATED CLICKER */
+var Clicker=(()=>{var o=Object.defineProperty;var u=Object.getOwnPropertyDescriptor;var l=Object.getOwnPropertyNames;var c=Object.prototype.hasOwnProperty;var f=(t,r)=>{for(var n in r)o(t,n,{get:r[n],enumerable:!0})},p=(t,r,n,s)=>{if(r&&typeof r=="object"||typeof r=="function")for(let e of l(r))!c.call(t,e)&&e!==n&&o(t,e,{get:()=>r[e],enumerable:!(s=u(r,e))||s.enumerable});return t};var m=t=>p(o({},"__esModule",{value:!0}),t);var d={};f(d,{assignable:()=>a,command:()=>x,keyName:()=>w});var i=new Map([...["PageDown","ArrowRight","ArrowDown"," ","Enter","n"].map(t=>[t,"next"]),...["PageUp","ArrowLeft","ArrowUp","Backspace","p"].map(t=>[t,"previous"]),["Home","first"],["End","last"],["F5","first"],["b","blank"],[".","blank"],["Escape","exit"],["f","fullscreen"]]);function w(t){let{key:r}=t;return!r||t.isComposing||t.ctrlKey||t.metaKey||t.altKey||["Shift","Tab","Control","Alt","Meta","CapsLock","Dead","Unidentified","Process"].includes(r)?null:r.length===1?r.toLowerCase():r}function a(t){if(!t)return!1;let r=i.get(t);return r?["next","previous"].includes(r):!/^F\d+$/.test(t)}function x(t,r){if(!t)return null;if(a(t)){if(r?.next===t)return"next";if(r?.previous===t)return"previous"}return i.get(t)||null}return m(d);})();
+/* END GENERATED CLICKER */
 /* BEGIN GENERATED BOARD FILE CODEC */
 var BoardFileCodec=(()=>{var y=Object.defineProperty;var S=Object.getOwnPropertyDescriptor;var O=Object.getOwnPropertyNames;var x=Object.prototype.hasOwnProperty;var M=(e,t)=>{for(var r in t)y(e,r,{get:t[r],enumerable:!0})},I=(e,t,r,i)=>{if(t&&typeof t=="object"||typeof t=="function")for(let n of O(t))!x.call(e,n)&&n!==r&&y(e,n,{get:()=>t[n],enumerable:!(i=S(t,n))||i.enumerable});return e};var B=e=>I(y({},"__esModule",{value:!0}),e);var C={};M(C,{MAX_BOARD_CUES:()=>E,MAX_BOARD_FILE_BYTES:()=>w,isBoardDocument:()=>b,isObjectList:()=>g,normalizeBoardDocument:()=>X,readBoardFile:()=>R,writeBoardFile:()=>T});var p=e=>e!==null&&typeof e=="object"&&!Array.isArray(e),w=67108864,E=8192;function _(e){if(e.length>67108864)return!1;let t=0,r=0,i=!1;for(let n=0;n<e.length;n++){let s=e.charCodeAt(n);if(i)s===92?n++:s===34&&(i=!1);else if(s===34)i=!0;else if(s===123||s===91){if(++t>96||++r>1e6)return!1}else if(s===125||s===93)t--;else if(s===44&&++r>1e6)return!1}return!0}function A(e){let t=Math.max(1,Array.isArray(e.stops)?e.stops.length:0);if(t>8192)return!1;let r=new Uint16Array(t),i=t,n=(s,f=0)=>{if(!Array.isArray(s))return!0;let u=l=>(typeof l=="number"||typeof l=="string")&&Number(l)||0,o=Math.min(t-1,Math.max(0,u(s[0])|0)),a=Math.max(0,Math.trunc(u(s[1]))+f);return a<=r[o]?!0:(i+=a-r[o],i>8192?!1:(r[o]=a,!0))};for(let s of e.objects){if(!n(s.stIn)||!n(s.stOut)||!n(s.stDim))return!1;let f=Array.isArray(s.build)&&s.build.length,u=Array.isArray(s.cols)?s.cols.length:0,o=s.t==="mo"?(f||u+2)-1:0;if(!n(s.stPlay,o))return!1;for(let a of[s.fxDo,s.fxLife])if(Array.isArray(a)&&a.some(l=>!n(l?.at)))return!1}return!Array.isArray(e.scriptCues)||e.scriptCues.every(s=>n(s?.at))}var g=e=>Array.isArray(e)&&e.every(t=>p(t)&&typeof t.t=="string");function b(e){return p(e)&&Array.isArray(e.pages)&&e.pages.length>0&&e.pages.every(t=>p(t)&&g(t.objects))}function N(e,t){for(let r of e.pages){let i=r.motionLesson;if(!p(i)||!Object.hasOwn(i,"sourceIndex"))continue;let n=i.sourceIndex;if(!Array.isArray(t)||!Number.isSafeInteger(n)||n<0||typeof t[n]!="string"||!t[n])return!1;i.source=t[n],delete i.sourceIndex}return!0}function R(e){if(typeof e!="string")return null;if(!_(e))return{kind:"limit",reason:"structure"};let t;try{t=JSON.parse(e)}catch{return null}if(!t)return null;if(t.lousaQuimica&&Array.isArray(t.objects))return g(t.objects)?A(t)?{kind:"clipboard",data:t}:{kind:"limit",reason:"timeline"}:null;let r=t.doc||t;return!b(r)||!N(r,t.lessonSources)?null:r.pages.every(A)?{kind:"board",doc:r,assets:t.assets}:{kind:"limit",reason:"timeline"}}function T(e,t,{includeScripts:r=!0,makeId:i}={}){let n=e.pages.findIndex(l=>!A(l));if(n>=0)throw Object.assign(new RangeError("Too many steps on one page"),{reason:"timeline",pageIndex:n});let s=[],f=new Map,u=new Map,o=e.pages.map(l=>{let c={...l};!r&&c.script&&(c.scriptOmitted=!0,delete c.script);let d=c.motionLesson,m=d?.source;return!m||r&&typeof m!="string"||(c.motionLesson={...d},delete c.motionLesson.source,r?(f.has(m)||(f.set(m,s.length),s.push(m)),c.motionLesson.sourceIndex=f.get(m)):(d.kind==="scene"&&!d.sequenceId&&(u.has(m)||u.set(m,i()),c.motionLesson.sequenceId=u.get(m)),c.motionLesson.sourceOmitted=!0)),c}),a=JSON.stringify({app:"lousa-quimica",v:2,doc:{...e,pages:o},assets:t,...s.length?{lessonSources:s}:{}});if(!_(a))throw Object.assign(new RangeError("Board file exceeds the JSON budget"),{reason:a.length>67108864?"file":"structure"});return a}var h=(e,t,r)=>Math.min(r,Math.max(t,e));function L(e){if(!Array.isArray(e)||e.length!==4||!e.every(Number.isFinite))return!1;let t=e[2]-e[0],r=e[3]-e[1];return Number.isFinite(t)&&t>0&&Number.isFinite(r)&&r>0}function D(e){let t=new Map;for(let r of e)r.t==="atom"&&r.sc&&r.nm&&typeof r.c=="string"&&r.c&&t.set(r.id,r);if(t.size)for(let r of e){if(r.t!=="bond"||!r.sc||!r.nm||r.c)continue;let i=Array.isArray(r.scAuthored)?r.scAuthored:null;if(i?.includes("c"))continue;let n=t.get(r.a),s=t.get(r.b);n?.nm===r.nm&&s?.nm===r.nm&&n.c===s.c&&(r.c=n.c,i?.push("c"))}}function X(e,{defaultView:t,minScale:r,maxScale:i,defaultName:n,makeId:s,fitStop:f}){e.cur=Number.isSafeInteger(e.cur)?h(e.cur,0,e.pages.length-1):0;let u=new Set;for(let o of e.pages){let a=o.view;!a||![a.s,a.ox,a.oy].every(Number.isFinite)||a.s<=0?o.view=t():a.s=h(a.s,r,i),(typeof o.name!="string"||!o.name)&&(o.name=n),(typeof o.id!="string"||!o.id||u.has(o.id))&&(o.id=s()),u.add(o.id),o.stops&&!(Array.isArray(o.stops)&&o.stops.every(L))&&delete o.stops,f&&o.stops?.length&&(o.view=f(...o.stops[0])),D(o.objects)}}return B(C);})();
 /* END GENERATED BOARD FILE CODEC */
@@ -5596,6 +5713,12 @@ function toast(msg, kind = 'info', ms = 2600){
   _toastTimer = setTimeout(() => t.classList.remove('show'), ms);
 }
 
+function placeDraggedPanel(panel, left, top){
+  const touch = matchMedia('(any-pointer: coarse)').matches;
+  const w = panel.offsetWidth, h = panel.offsetHeight;
+  panel.style.left = clamp(left, touch ? 8 : 80 - w, innerWidth - (touch ? w + 8 : 80)) + 'px';
+  panel.style.top = clamp(top, touch ? 8 : 0, innerHeight - (touch ? h + 8 : 40)) + 'px';
+}
 function makeDraggable(panel, handle){
   let sx, sy, ox, oy, dragging = false;
   handle.addEventListener('pointerdown', e => {
@@ -5610,9 +5733,7 @@ function makeDraggable(panel, handle){
   });
   handle.addEventListener('pointermove', e => {
     if (!dragging) return;
-    const nx = clamp(ox + e.clientX - sx, -panel.offsetWidth + 80, innerWidth - 80);
-    const ny = clamp(oy + e.clientY - sy, 0, innerHeight - 40);
-    panel.style.left = nx + 'px'; panel.style.top = ny + 'px';
+    placeDraggedPanel(panel, ox + e.clientX - sx, oy + e.clientY - sy);
   });
   const end = () => { dragging = false; };
   handle.addEventListener('pointerup', end);
@@ -5748,7 +5869,8 @@ function newDoc(){ return {v: 1, pages: [newPage(tt('Página') + ' 1')], cur: 0}
 
 const page = () => S.doc.pages[S.doc.cur];
 const objs = () => page().objects;
-const view = () => page().view;
+let classroom = null;
+const view = () => classroom?.view || page().view;
 const theme = () => THEMES[S.settings.theme] || THEMES.branco;
 const fam = () => theme().fam;
 
@@ -5896,7 +6018,7 @@ function restoreAnimationPageHistory(state,dir){
 function undo(){
   closeMenus();
   if (stepActive()){ presentationInkHistory(-1); return; }
-  if (P?.mode === 'erase' || P?.mode === 'rotate' || P?.mode === 'chain' || P?.mode === 'charge' || P?.mode === 'pair') cancelGesture();
+  if (P?.touchEdit || P?.mode === 'erase' || P?.mode === 'rotate' || P?.mode === 'chain' || P?.mode === 'charge' || P?.mode === 'pair') cancelGesture();
   if (S.crop) S.crop = null;
   const id = page().id, st = S.undo[id];
   if (!st || !st.length){ toast('Nada para desfazer'); return; }
@@ -5908,7 +6030,7 @@ function undo(){
 function redo(){
   closeMenus();
   if (stepActive()){ presentationInkHistory(1); return; }
-  if (P?.mode === 'erase' || P?.mode === 'rotate' || P?.mode === 'chain' || P?.mode === 'charge' || P?.mode === 'pair') cancelGesture();
+  if (P?.touchEdit || P?.mode === 'erase' || P?.mode === 'rotate' || P?.mode === 'chain' || P?.mode === 'charge' || P?.mode === 'pair') cancelGesture();
   const id = page().id, st = S.redo[id];
   if (!st || !st.length){ toast('Nada para refazer'); return; }
   const {state:target} = st.pop();
@@ -6045,8 +6167,12 @@ async function idbDel(key){
 const PENDING_DOC_KEY = 'lousaQ.pendingDoc';
 let _saveTimer = null, _saveIdle = null, _saveInFlight = 0, _saveKind = 'view', _recoveredDoc = null;
 function serializeDoc(){
-  if (P?.mode !== 'rotate' || !P.turnApplied) return JSON.stringify(S.doc);
-  const live = objs(), original = JSON.parse(P.turnBefore);
+  if (classroom && classroom.doc === S.doc) return JSON.stringify({...S.doc,cur:classroom.index});
+  // A second contact may still cancel an in-progress touch edit.
+  const before = P?.touchEdit?.page === page() ? P.touchEdit.before :
+    P?.mode === 'rotate' && P.turnApplied ? P.turnBefore : null;
+  if (!before) return JSON.stringify(S.doc);
+  const live = objs(), original = JSON.parse(before);
   return JSON.stringify(S.doc, (key, value) => value === live ? original : value);
 }
 async function persistDoc(){
@@ -8546,8 +8672,19 @@ function shapeName(shape){
   const triangle = shape.s === 'poly' && shape.pts.length === 3;
   return tt(triangle ? 'Triângulo' : ({line: 'Linha', arrow: 'Seta', curve: 'Seta curva', rect: 'Retângulo', ellipse: 'Elipse', poly: 'Polígono'})[shape.s] || 'Forma');
 }
-function inkPreview(p){
-  return {kind: 'ink', pts: p.pts, pr: p.pr, smooth: p.liveInk ? p.liveInk.tool === 'pen' && p.liveInk.style.smooth : S.tool === 'pen' && S.settings.tools.pen.smooth};
+// Dois passes de suavização usam dois vizinhos de cada lado. Ao receber
+// novos pontos só os dois últimos da prévia anterior podem ter mudado.
+function inkPreviewPoints(pv){
+  const flat = pv.flat || (pv.flat = []), n = flat.length / 2;
+  if (n === pv.pts.length) return flat;
+  const start = pv.smooth ? Math.max(0, n - 2) : n;
+  const base = pv.smooth ? Math.max(0, start - 2) : 0;
+  const pts = pv.smooth ? smoothInkPoints(pv.pts.slice(base)) : pv.pts;
+  for (let i = start; i < pv.pts.length; i++){
+    const pt = pts[i - base];
+    flat[2*i] = pt[0]; flat[2*i+1] = pt[1];
+  }
+  return flat;
 }
 
 function strokeAxes(points){
@@ -9466,11 +9603,19 @@ function initPointer(){
   canvas.addEventListener('pointerup', onUp);
   canvas.addEventListener('pointercancel', onCancel);
   canvas.addEventListener('lostpointercapture', onCancel);
-  canvas.addEventListener('pointerleave', () => { S.hover = null; S.moHover = null; S.mouseIn = false; S.ovDirty = true; resetEraserShake(); animHoverClear(); });
+  canvas.addEventListener('pointerleave', e => {
+    if (P && P.id !== e.pointerId) return;
+    S.hover = null; S.moHover = null; S.mouseIn = false; S.ovDirty = true; resetEraserShake(); animHoverClear();
+  });
   // Safari (macOS): a pinça do trackpad chega como gesture*, não como roda com Ctrl
   let gs = 1;
   canvas.addEventListener('gesturestart', e => { e.preventDefault(); gs = 1; stopViewAnim(); });
-  canvas.addEventListener('gesturechange', e => { e.preventDefault(); zoomAt(e.clientX, e.clientY, e.scale / gs); gs = e.scale; });
+  canvas.addEventListener('gesturechange', e => {
+    e.preventDefault();
+    // No iPad o mesmo gesto pode chegar também pelos Pointer Events.
+    if (!touches.size && !P) zoomAt(e.clientX, e.clientY, e.scale / gs);
+    gs = e.scale;
+  });
   canvas.addEventListener('gestureend', e => e.preventDefault());
   canvas.addEventListener('pointerenter', () => { S.mouseIn = true; });
   canvas.addEventListener('wheel', onWheel, {passive: false});
@@ -9479,7 +9624,7 @@ function initPointer(){
   canvas.addEventListener('dblclick', onDblClick);
   canvas.addEventListener('contextmenu', e => {
     e.preventDefault();
-    if (stepActive() || animationPreview) return;
+    if (stepActive() || animationPreview || pinch || P?.type === 'pen' || P?.mode === 'ink' || P?.mode === 'erase') return;
     const [x, y] = toWorld(e.clientX, e.clientY);
     if (typeof showContextMenu === 'function') showContextMenu(e.clientX, e.clientY, hitTest(x, y), x, y);
   });
@@ -9489,7 +9634,34 @@ function ptr(e){
   return {sx: e.clientX, sy: e.clientY, x, y, p: e.pointerType === 'pen' ? (e.pressure || 0.5) : null};
 }
 
+// A transformação se ancora nos contatos atuais. Se um dedo sair, o que
+// sobrou continua arrastando, sem iniciar uma nova ação da ferramenta.
+function touchFrame(){
+  const [a, b = a] = touches.values();
+  return {mx: (a.x + b.x) / 2, my: (a.y + b.y) / 2, d: Math.max(20, Math.hypot(a.x - b.x, a.y - b.y))};
+}
+function releaseTouch(id){
+  if (!touches.delete(id) || !pinch) return false;
+  pinch = touches.size ? {...touchFrame(), ...view()} : null;
+  return true;
+}
+
 function onDown(e){
+  // A caneta tem prioridade sobre a mão apoiada, mesmo se a mão chegou antes.
+  if (P && P.id !== e.pointerId && !touches.has(P.id)) return;
+  if (touches.size && e.pointerType === 'mouse') return;
+  if (e.pointerType === 'pen' && touches.size) cancelPageGestures();
+  if (e.pointerType === 'touch'){
+    touches.set(e.pointerId, {x: e.clientX, y: e.clientY});
+    if (touches.size === 2){
+      if (P) cancelGesture();
+      stopViewAnim();
+      pinch = {...touchFrame(), ...view()};
+      return;
+    }
+    if (touches.size > 2) return;
+  }
+  if (e.pointerType === 'touch' || e.pointerType === 'pen') stopViewAnim();
   const wide = S.tool === 'eraser' && e.button === 0 && e.pointerId === eraserShake.readyPointer;
   resetEraserShake();
   const rehearsing = stepActive();
@@ -9500,18 +9672,6 @@ function onDown(e){
   canvas.focus({preventScroll: true});
   const q = ptr(e);
   if (S.stepPlacement && e.isPrimary && e.button === 0 && !S.spaceDown){ finishStepPlacement(q); return; }
-  if (e.pointerType === 'touch'){
-    touches.set(e.pointerId, {x: e.clientX, y: e.clientY});
-    if (touches.size === 2){
-      cancelGesture();
-      const [a, b] = Array.from(touches.values());
-      const v = view();
-      stopViewAnim();
-      pinch = {d: Math.max(20, Math.hypot(a.x - b.x, a.y - b.y)), mx: (a.x + b.x) / 2, my: (a.y + b.y) / 2, s: v.s, ox: v.ox, oy: v.oy};
-      return;
-    }
-    if (touches.size > 2) return;
-  }
   if (e.button === 2) return;
   if (!rehearsing && e.button === 0 && S.crop && cropPointerDown(e, q)) return;
   if (e.button === 0 && mediaPointerDown(e, q)) return;
@@ -9537,6 +9697,7 @@ function onDown(e){
     return;
   }
   const tool = S.tool;
+  if (P.type === 'touch' && (tool === 'select' || tool === 'eraser')) P.touchSelection = new Set(S.sel);
   // Borracha da barra ou botão traseiro da caneta.
   if (tool === 'eraser' || e.button === 5 || (e.buttons & 32)){
     stopViewAnim();
@@ -9552,9 +9713,17 @@ function onDown(e){
     P.mode = 'ink';
     if (liveInk) P.liveInk = {page: page(), cue: STEP.p, tool, style: {...S.settings.tools[tool]}, recognition: shapeRecognitionMode()};
     if (tool === 'hl' || shapeRecognitionMode() === 'hold') armHold();
+    S.preview = {kind: 'ink', pts: P.pts, pr: P.pr, smooth: tool === 'pen' && S.settings.tools.pen.smooth};
+    S.ovDirty = true;
+    return;
   }
   else if (tool === 'shape' || tool === 'arrow'){ P.mode = 'shape'; }
-  else if (tool === 'text'){ e.preventDefault(); downText(q); }
+  else if (tool === 'text'){
+    e.preventDefault();
+    // Espere o fim do toque para não abrir o teclado durante uma pinça.
+    if (P.type === 'touch') P.mode = 'text-tap';
+    else downText(q);
+  }
   else if (tool === 'laser'){ P.mode = 'laser'; }
   else if (tool === 'ring'){ P.mode = 'ring'; }
   else if (tool === 'mo'){ moDown(q, e); }
@@ -9562,25 +9731,35 @@ function onDown(e){
   S.dirty = true;
 }
 
+function appendStrokePoint(p, q){
+  const last = p.pts[p.pts.length - 1];
+  if (Math.hypot(q.x - last[0], q.y - last[1]) <= tolW(1.2)) return;
+  p.pts.push([q.x, q.y]);
+  if (p.pr) p.pr.push(q.p ?? 0.5);
+  if (p.shape && Math.hypot(q.sx - p.shapeAt[0], q.sy - p.shapeAt[1]) > 7) p.shape = null;
+}
+
 function onMove(e){
-  const q = ptr(e);
-  S.mouse = q;
-  if (pinch && touches.has(e.pointerId)){
-    touches.set(e.pointerId, {x: e.clientX, y: e.clientY});
-    if (touches.size >= 2){
-      const [a, b] = Array.from(touches.values());
-      const d = Math.hypot(a.x - b.x, a.y - b.y), mx = (a.x + b.x) / 2, my = (a.y + b.y) / 2;
+  if (P && P.id !== e.pointerId) return;
+  if (e.pointerType === 'touch'){
+    const contact = touches.get(e.pointerId);
+    if (!contact) return;
+    contact.x = e.clientX; contact.y = e.clientY;
+    if (pinch){
+      const {mx, my, d} = touchFrame();
       const s = clamp(pinch.s * d / pinch.d, ZMIN, ZMAX);
       setView(s, mx - (pinch.mx - pinch.ox) * (s / pinch.s), my - (pinch.my - pinch.oy) * (s / pinch.s));
+      return;
     }
-    return;
   }
+  const q = ptr(e);
+  S.mouse = q;
   if (S.tool === 'laser'){
     S.laser.push({x: q.sx, y: q.sy, t: now()});
   }
   if (S.tool === 'spot') S.ovDirty = true;
-  if (!P || P.id !== e.pointerId){
-    if (!P && S.tool === 'eraser' && !e.buttons && !S.spaceDown && e.pointerType !== 'touch' && !stepActive()){
+  if (!P){
+    if (S.tool === 'eraser' && !e.buttons && !S.spaceDown && e.pointerType !== 'touch' && !stepActive()){
       for (const sample of e.getCoalescedEvents?.() || []) trackEraserShake(sample);
       trackEraserShake(e);
     }
@@ -9595,11 +9774,13 @@ function onMove(e){
   if (P.mode === 'chain'){ previewCarbonChain(P, q, e.shiftKey); return; }
   if (P.mode === 'charge'){ previewChargeDrag(P, q); return; }
   if (P.mode === 'pair'){ previewPairDrag(P, q); return; }
-  const lastPt = P.pts[P.pts.length - 1];
-  if (Math.hypot(q.x - lastPt[0], q.y - lastPt[1]) > tolW(1.2)){
-    P.pts.push([q.x, q.y]); if (P.pr) P.pr.push(q.p ?? 0.5);
-    if (P.shape && Math.hypot(q.sx - P.shapeAt[0], q.sy - P.shapeAt[1]) > 7) P.shape = null;
-    if (P.holdArmed){ clearTimeout(P.holdTimer); P.holdTimer = setTimeout(holdFire, 480); }
+  if (P.mode === 'text-tap') return;
+  if (P.mode === 'ink' || (S.tool === 'lewis' && P.mode !== 'pan') || (P.mode === 'shape' && S.tool === 'arrow' && S.settings.tools.arrow.free)){
+    const n = P.pts.length;
+    // O navegador pode agrupar várias leituras da caneta no mesmo quadro.
+    for (const sample of e.getCoalescedEvents?.() || []) appendStrokePoint(P, ptr(sample));
+    appendStrokePoint(P, q);
+    if (P.holdArmed && n !== P.pts.length){ clearTimeout(P.holdTimer); P.holdTimer = setTimeout(holdFire, 480); }
   }
   P.x = q.x; P.y = q.y;
   switch (P.mode){
@@ -9607,11 +9788,12 @@ function onMove(e){
     case 'aslide': animSlideMove(q); return;
     case 'crop': if (P.moved) cropDrag(q); return;
     case 'pan': {
+      if (P.type === 'touch' && !P.moved) return;
       setView(view().s, P.v0.ox + q.sx - P.sx, P.v0.oy + q.sy - P.sy);
       P.vel.push([now(), q.sx, q.sy]); if (P.vel.length > 6) P.vel.shift();
       return;
     }
-    case 'ink': S.preview = inkPreview(P); break;
+    case 'ink': break;
     case 'shape': S.preview = S.tool === 'arrow' && S.settings.tools.arrow.free ? {kind: 'ink', pts: P.pts} : {kind: 'shape', obj: buildShapeFromDrag(P.x0, P.y0, q.x, q.y, e.shiftKey)}; break;
     case 'laser': animHoverCursor(q); break;      // o laser também lê os gráficos enquanto é arrastado (telas de toque)
     case 'spot': if (P.moved) S.spotRect = {x1: P.sx, y1: P.sy, x2: q.sx, y2: q.sy}; break;
@@ -9631,7 +9813,7 @@ function onMove(e){
 }
 
 function onUp(e){
-  if (touches.has(e.pointerId)){ touches.delete(e.pointerId); if (pinch){ if (touches.size < 2) pinch = null; return; } }
+  if (releaseTouch(e.pointerId)) return;
   if (!P || P.id !== e.pointerId) return;
   clearHold();
   const q = ptr(e);
@@ -9640,7 +9822,7 @@ function onUp(e){
     switch (p.mode){
       case 'pan':
         canvas.style.cursor = '';
-        if (p.middle && !p.moved && typeof togglePTable === 'function') togglePTable();
+        if (!classroom && p.middle && !p.moved && typeof togglePTable === 'function') togglePTable();
         if (p.type === 'touch' || p.type === 'pen') flingFrom(p.vel);
         break;
       case 'erase':
@@ -9658,6 +9840,7 @@ function onUp(e){
         if (p.shape && Math.hypot(q.sx - p.shapeAt[0], q.sy - p.shapeAt[1]) > 7) p.shape = null;
         finishInk(p, e); break;
       }
+      case 'text-tap': if (S.tool === 'text' && !p.moved) downText(q); break;
       case 'shape': finishShape(p, q, e); break;
       case 'marquee': finishMarquee(p, q, e); break;
       case 'rotate':
@@ -9682,17 +9865,16 @@ function onUp(e){
       case 'spot': if (!p.moved) S.spotRect = null; break;
       default: if (S.tool === 'lewis') upLewis(p, q, e); else if (S.tool === 'mo') moUp(p, q, e);
     }
+    if (p.touchEdit && p.touchEdit.page === page()) pushUndo(p.touchEdit.before);
   } finally {
     P = null; S.preview = null;
-    if (p.mode === 'erase') S.ovDirty = true;
+    if (p.mode === 'erase' || p.liveInk || p.mode === 'pan') S.ovDirty = true;
     else S.dirty = true;
     hoverUpdate(q);
   }
 }
 function onCancel(e){
-  resetEraserShake();
-  touches.delete(e.pointerId);
-  if (touches.size < 2) pinch = null;
+  releaseTouch(e.pointerId);
   if (P && P.id === e.pointerId) cancelGesture();
 }
 function cancelPageGestures(){
@@ -9703,10 +9885,16 @@ function cancelGesture(){
   const gesture = P;
   if (gesture?.mode === 'erase'){
     resetEraserShake();
-    flushErase(gesture, Infinity);
+    if (gesture.type !== 'touch') flushErase(gesture, Infinity);
   }
   clearHold(); P = null; S.preview = null; S.moPreview = null; S.guides = []; S.dragHide = null;
   canvas.style.cursor = '';
+  if (gesture?.touchSelection) S.sel = gesture.touchSelection;
+  if (gesture?.touchEdit && gesture.touchEdit.page === page()){
+    restoreHistory(gesture.touchEdit.before);
+    return;
+  }
+  if (gesture?.touchSelection) updateSelectionUI();
   if (gesture?.mode === 'erase'){
     if (gesture.eraseNeedsSave && gesture.erasePage === page()) afterChange();
     S.ovDirty = true;
@@ -9718,6 +9906,7 @@ function cancelGesture(){
     S.dirty = true;
   }
   else if (gesture?.undoPushed) afterChange();
+  else if (gesture?.mode === 'ink' || gesture?.mode === 'pan') S.ovDirty = true;
   else S.dirty = true;
 }
 
@@ -9728,7 +9917,7 @@ function holdFire(){
   if (P.mode === 'ink' && P.moved && P.pts.length >= 2 && (S.tool === 'hl' || shapeRecognitionMode() === 'hold')){
     const sh = S.tool === 'hl' ? {s: 'line', x1: P.pts[0][0], y1: P.pts[0][1], x2: P.x, y2: P.y} : recognizeShape(P.pts, tolW(12));
     if (sh){
-      P.shape = sh; P.shapeAt = [S.mouse.sx, S.mouse.sy]; S.preview = inkPreview(P); S.ovDirty = true;
+      P.shape = sh; P.shapeAt = [S.mouse.sx, S.mouse.sy]; S.ovDirty = true;
       flashHint(shapeName(sh) + ' · ' + tt('Forma reconhecida: solte para confirmar'));
     }
   } else if (P.mode === 'lewis-atom' && !P.moved){
@@ -9783,7 +9972,8 @@ function onWheel(e){
 function setView(s, ox, oy){
   const v = view();
   v.s = s; v.ox = ox; v.oy = oy;
-  S.viewDirty = true; updateZoomLabel(); scheduleSave('view');
+  S.viewDirty = true; updateZoomLabel();
+  if (!classroom) scheduleSave('view');
 }
 function zoomAt(sx, sy, f){
   const v = view();
@@ -9931,10 +10121,18 @@ function downSelect(q, e){
   updateSelectionUI();
 }
 function clickSelectAfter(p){ S.sel = new Set([p.clickSelect]); updateSelectionUI(); }
+// Ao mover, redimensionar ou apagar com um dedo, só confirme o histórico
+// ao soltar. Uma pinça ou caneta pode interromper o gesto a qualquer momento.
+function beginPointerEdit(p){
+  if (p.undoPushed) return;
+  if (p.type === 'touch') p.touchEdit = {page: page(), before: snapshot()};
+  else pushUndo();
+  p.undoPushed = true;
+}
 function dragMove(q){
   if (!P.moveIds.length) return;
   if (!P.undoPushed){
-    pushUndo(); P.undoPushed = true; P.applied = [0, 0];
+    beginPointerEdit(P); P.applied = [0, 0];
     // seta presa a átomos que não se movem junto: solta
     const moving = new Set(P.moveIds);
     for (const id of P.moveIds){
@@ -10012,7 +10210,7 @@ function handleAt(sx, sy){
   return null;
 }
 function dragHandle(q, e){
-  if (!P.undoPushed){ pushUndo(); P.undoPushed = true; }
+  beginPointerEdit(P);
   const o = getObj(P.handle.id), O = P.orig, k = P.handle.k;
   let x = q.x, y = q.y;
   if (k === 'pt'){ o.pts[P.handle.idx] = [x, y]; delete o.pr; return; }
@@ -10797,7 +10995,7 @@ function eraseBatch(points, p){
     bounds.x2 = Math.max(bounds.x2, x + r * 1.5); bounds.y2 = Math.max(bounds.y2, y + r * 1.5);
   }
   const overlaps = b => !b || !(b.x2 < bounds.x1 || b.x1 > bounds.x2 || b.y2 < bounds.y1 || b.y1 > bounds.y2);
-  const recordUndo = () => { if (!p.undoPushed){ pushUndo(); p.undoPushed = true; } };
+  const recordUndo = () => beginPointerEdit(p);
   // A forma de um traço de tinta fica estável durante o gesto de apagar.
   const inkBounds = p.inkBounds || (p.inkBounds = new WeakMap());
   for (const o of objs()){
@@ -11000,9 +11198,7 @@ function drawOverlaysWorld(c, g){
         if (P.shape.s === 'line' && isHL) drawInk(c, {pts: [P.shape.x1, P.shape.y1, P.shape.x2, P.shape.y2], c: T.c, w: T.w, hl: true});
         else drawShape(c, {...P.shape, c: T.c, w: Math.max(2, T.w)});
       } else {
-        const pts = pv.smooth ? smoothInkPoints(pv.pts) : pv.pts, flat = [];
-        pts.forEach(v => flat.push(v[0], v[1]));
-        drawInk(c, {pts: flat, pr: pv.pr && pv.pr.length === pts.length ? pv.pr : null, c: T.c, w: T.w, hl: isHL});
+        drawInk(c, {pts: inkPreviewPoints(pv), pr: pv.pr?.length === pv.pts.length ? pv.pr : null, c: T.c, w: T.w, hl: isHL});
       }
     } else if (pv.kind === 'chain'){
       c.strokeStyle = acc; c.lineWidth = Math.max(2 / s, 0.085 * S.settings.lewis.fontSize);
@@ -11206,6 +11402,7 @@ const ICONS = {
   spaceY: '<path d="M5 3h14M5 12h14M5 21h14M12 6v3M12 15v3"/>',
   magnet: '<path d="M5 4h4v7a3 3 0 006 0V4h4v7a7 7 0 01-14 0zM5 8h4M15 8h4"/>',
   wand: '<path d="M15 4V2M15 10V8M12 6h-2M20 6h-2M17.8 3.2L19 2M12.2 8.8L11 10M4 20l9.5-9.5M3 21l1-1"/><path d="M13 9l2 2"/>',
+  focus: '<path d="M3 8V3h5M16 3h5v5M3 16v5h5M21 16v5h-5"/><rect x="7" y="8" width="10" height="8" rx="1"/>',
   full: '<path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/>',
   eye: '<path d="M3 3l18 18M10.6 6.1A9.6 9.6 0 0112 6c5 0 9 6 9 6a16 16 0 01-2.6 3.2M6.6 6.6C4.2 8.2 3 12 3 12s4 6 9 6a9.4 9.4 0 004.2-1"/>',
   help: '<circle cx="12" cy="12" r="9"/><path d="M9.5 9a2.6 2.6 0 015 .6c0 1.6-2.5 2.1-2.5 3.6M12 17h.01"/>',
@@ -11360,6 +11557,8 @@ function initUI(){
   $('#pgPrev').onclick = () => navigatePage(S.doc.cur - 1);
   $('#pgNext').onclick = () => navigatePage(S.doc.cur + 1);
   $('#pgAdd').onclick = addPage;
+  $('#presentBtn').innerHTML = icon('play', 18);
+  $('#presentBtn').onclick = () => startClassroom();
   $('#pgLabel').onclick = e => openPageMenu(e.currentTarget);
   document.addEventListener('fullscreenchange', syncFullscreenButton);
 
@@ -11390,7 +11589,7 @@ function chooseTool(t){
 function setTool(t){
   if (t !== S.tool) resetEraserShake();
   if (t !== S.tool && S.stepPlacement) cancelStepPlacement();
-  if (t !== S.tool && (P?.sp || P?.liveInk || P?.mode === 'erase' || P?.mode === 'rotate' || P?.mode === 'chain' || P?.mode === 'charge' || P?.mode === 'pair')) cancelGesture();
+  if (t !== S.tool && (P?.sp || P?.mode === 'ink' || P?.touchEdit || P?.mode === 'erase' || P?.mode === 'rotate' || P?.mode === 'chain' || P?.mode === 'charge' || P?.mode === 'pair')) cancelGesture();
   if (S.editing) commitTextEdit();
   if (S.crop && t !== 'select') endCrop(true);
   if (isPointerTool(t) && !isPointerTool(S.tool)) S.toolBeforePointer = S.tool;
@@ -12169,6 +12368,8 @@ function openMainMenu(anchor){
     {label: stepsText('Exportar vídeo (WebM)…', 'Export video (WebM)…'), icon: 'play', fn: openVideoExport},
     {label: 'Copiar imagem da página', icon: 'copy', fn: () => copyImage(false)},
     '-',
+    {label: 'Apresentar', icon: 'play', fn: () => startClassroom()},
+    {label: stepsText('Configurar passador…','Set up clicker…'), icon: 'gear', fn: openClickerSetup},
     {label: 'Ocultar a interface', icon: 'eye', key: 'U', fn: toggleUI},
     {label: 'Aulas prontas…', icon: 'book', fn: openLectures},
     {label: stepsText('Passos…', 'Steps…'), icon: 'play', on: !!$('#visualStepsPanel'), fn: toggleVisualSteps},
@@ -12406,7 +12607,8 @@ function gotoPage(i, opts = {}){
   }
   if (S.editing) commitTextEdit();
   if (S.crop) endCrop(true);
-  S.doc.cur = i; S.sel.clear(); reindex(); updatePageBar(); updateZoomLabel(); S.dirty = true; scheduleSave();
+  S.doc.cur = i; S.sel.clear(); reindex(); updatePageBar(); updateZoomLabel(); S.dirty = true;
+  if (!classroom) scheduleSave();
   if (!S.uiHidden || page().motionLesson?.kind !== 'scene') flashHint(`${tt('Página')} ${i + 1}: ${tt(page().name)}`);
   fxLand(opts.land !== false);
 }
@@ -12487,6 +12689,16 @@ function openHelp(){
   const t = stepsText;
   const sec = (t, rows) => h('section', {}, h('h3', {}, t), h('dl', {}, ...rows.flatMap(([k, v]) => [h('dt', {html: k}), h('dd', {html: v})])));
   const body = h('div', {class: 'help'},
+    sec(t('Apresentar no tablet ou com passador','Present with a tablet or clicker'), [
+      [t('▶ ao lado das páginas','▶ beside the page counter'), t('entra em Apresentar na página atual. Use a caneta temporária ou o laser e toque de novo para voltar à mão.', 'starts Present on this page. Tap the temporary pen or laser again to return to the Hand tool.')],
+      ['PgDn · → · ↓ · Enter · N', t('avançam um passo ou uma página. Espaço também avança.', 'advance one step or page. Space also advances.')],
+      ['PgUp · ← · ↑ · Backspace · P', t('voltam um passo ou uma página', 'go back one step or page')],
+      ['Home / End', t('início ou fim do quadro', 'first or last position in the board')],
+      ['B / .', t('tela preta. Toque ou avance para retomar no mesmo ponto.', 'black screen. Tap or advance to resume in place.')],
+      ['F / Esc', t('tela cheia / voltar ao editor', 'full screen / return to the editor')],
+      [t('Menu → Configurar passador…','Menu → Set up clicker…'), t('teste as teclas e atribua os botões de avançar e voltar', 'test the keys and assign Next and Previous')],
+      [t('Preferências → Um dedo na tela','Preferences → One finger on the screen'), t('use a ferramenta ou mova o quadro. Com dois dedos, arraste ou faça o gesto de pinça.', 'draw or pan with a finger. Use two fingers to pan and pinch to zoom.')],
+    ]),
     sec('Caneta química (L)', [
       ['Clique no vazio', 'coloca o elemento escolhido'],
       ['Arraste de um átomo', 'cria ligação com outro átomo ou um átomo novo'],
@@ -12772,8 +12984,240 @@ function commitTextEdit(cancel = false){
 }
 
 /* ---------- teclado ---------- */
+// Test and learn the keys on this device without changing the open board.
+function openClickerSetup(){
+  const t = stepsText, draft = {...S.settings.clicker};
+  const info = h('p', {class:'mtext'}, t(
+    'Conecte o passador ao dispositivo e pressione um botão para testá-lo. PgDn e PgUp, as setas, Espaço e Enter já funcionam em Apresentar.',
+    'Connect your clicker and press a button to test it. Page Down and Page Up, arrows, Space and Enter already work in Present.'));
+  const labels = {next:t('Avançar','Next'), previous:t('Voltar','Previous'), first:t('Início','First'),
+    last:t('Fim','Last'), blank:t('Tela preta','Black screen'), fullscreen:t('Tela cheia','Full screen')};
+  const status = h('p', {class:'mtext', role:'status'}, t('Aguardando o passador…','Waiting for a key…'));
+  const keyLabel = k => k === ' ' ? t('Espaço','Space') : k;
+  const binding = action => {
+    if (draft[action]) return draft[action];
+    const keys = action === 'next' ? ['PageDown','ArrowRight'] : ['PageUp','ArrowLeft'];
+    return keys.find(k => Clicker.command(k,draft) === action);
+  };
+  let learning = null;
+  function refresh(){
+    for (const button of buttons){
+      const action = button.dataset.bind;
+      button.setAttribute('aria-pressed',String(learning === action));
+      const key = binding(action);
+      button.lastChild.textContent = learning === action ? t('Pressione a tecla…','Press a key…') : keyLabel(key);
+    }
+  }
+  const buttons = ['previous','next'].map(action => h('button', {class:'btn ghost', 'data-bind':action, onclick(){
+    learning = learning === action ? null : action;
+    refresh();
+    status.textContent = learning ? t('Pressione o botão do passador. Esc cancela a leitura.','Press the clicker button. Esc cancels capture.') : '';
+    body.focus({preventScroll:true});
+  }}, labels[action], h('kbd')));
+  const body = h('div', {class:'clicker-setup', tabindex:'-1'}, info, status,
+    h('p', {class:'mtext'}, t('Para usar outra tecla, escolha a direção e pressione o botão correspondente.',
+      'To use a different key, choose a direction and press the matching button.')), ...buttons);
+  modal(t('Configurar passador','Set up clicker'),body,[
+    h('button',{class:'btn ghost',onclick(){
+      learning = null; delete draft.next; delete draft.previous; refresh();
+      status.textContent = t('Padrões restaurados. Salve para aplicar.','Defaults restored. Save to apply.');
+      body.focus();
+    }},t('Restaurar padrões','Restore defaults')),
+    h('button',{class:'btn',onclick(){ S.settings.clicker = draft; saveSettingsNow(); closeModal(); canvas.focus(); }},'Salvar')
+  ]);
+  refresh();
+  body.focus();
+  body.parentElement.addEventListener('keydown',e => {
+    if (e.key === 'Tab'){ learning = null; refresh(); return; }
+    if (e.key === 'Escape' && !learning) return;
+    if (!learning && e.target.closest('button') && [' ','Enter'].includes(e.key)) return;
+    const key = Clicker.keyName(e);
+    if (!key) return;
+    e.preventDefault(); e.stopPropagation();
+    if (e.repeat) return;
+    if (key === 'Escape'){ learning = null; refresh(); status.textContent = ''; return; }
+    if (learning){
+      if (!Clicker.assignable(key)){ status.textContent = t('Tecla reservada. Tente outra.','Reserved key. Try another.'); return; }
+      if (draft[learning === 'next' ? 'previous' : 'next'] === key){
+        status.textContent = t('Tecla já usada na outra direção.','Already assigned to the other direction.'); return;
+      }
+      draft[learning] = key;
+      learning = null;
+      refresh();
+    }
+    const action = Clicker.command(key,draft);
+    status.textContent = keyLabel(key) + ' → ' + (labels[action] || t('Sem ação','Unassigned'));
+  });
+}
+
+// A lesson uses the ordinary Steps timeline, including still pages. Camera
+// changes are local to the session so a projector never rewrites tablet framing.
+function startClassroom(){
+  if (classroom || animationPreview || $('#modalBack')) return;
+  closeMenus();
+  cancelPageGestures();
+  stopViewAnim();
+  if (S.editing) commitTextEdit();
+  if (S.crop) endCrop(true);
+  if (S.cellEdit) tableCommitEdit();
+  const panel = $('#visualStepsPanel');
+  classroom = {doc:S.doc, index:S.doc.cur, view:{...page().view}, stops:new Map(STOPAT),
+    tool:S.tool, beforePointer:S.toolBeforePointer, selection:[...S.sel], paused:ACLK.paused,
+    cue:stepActive() ? STEP.p : null, rehearsal:stepRehearsal, panel:panel ? panel.destination || 'new' : null,
+    fullscreen:!!document.fullscreenElement, blank:false};
+  stepRehearsal = null;
+  closeVisualSteps();
+  document.body.classList.add('presenting');
+  setTool('hand');
+  ACLK.paused = false;
+  buildClassBar();
+  const initial = classroom.cue ?? 0;
+  STEP.pg = null;
+  stepGo(initial, initial ? {} : fxIntro(page(),stepTimeline(),0));
+  fitClassPage();
+  canvas.focus({preventScroll:true});
+}
+
+function endClassroom(){
+  const session = classroom;
+  if (!session) return;
+  cancelPageGestures();
+  stopViewAnim();
+  classroom = null;
+  $('#classBar').remove();
+  $('#classBlank').remove();
+  document.body.classList.remove('presenting');
+  if (!session.fullscreen && document.fullscreenElement) document.exitFullscreen().catch(() => {});
+  ACLK.paused = session.paused;
+  stepExit();
+  if (session.doc !== S.doc) return;
+  const pg = S.doc.pages[session.index];
+  if (S.doc.cur !== session.index) gotoPage(session.index,{land:false});
+  if (session.cue != null){
+    const saved = {...pg.view};
+    stepRehearsal = session.rehearsal;
+    stepGo(session.cue);
+    Object.assign(pg.view,saved);
+  }
+  STOPAT.clear();
+  for (const [id,stop] of session.stops) STOPAT.set(id,stop);
+  S.sel = new Set(session.selection.filter(id => getObj(id)));
+  setTool(session.tool);
+  S.toolBeforePointer = session.beforePointer;
+  if (session.panel != null) openVisualSteps(session.panel);
+  else canvas.focus({preventScroll:true});
+  $('#flash').classList.remove('show');
+  updateZoomLabel(); updateSelectionUI(); fitTopToolbars();
+  S.dirty = true;
+}
+
+function fitClassPage(){
+  if (!classroom || !stepActive()) return;
+  const stop = page().stops?.[stepTimeline().pos[STEP.p][0]];
+  if (stop){ focusRect(stop); return; }
+  const bb = contentBBox(objs());
+  if (!bb) return;
+  const area = freeArea(), w = area.r - area.l, h = area.b - area.t;
+  const s = clamp(Math.min((w - 48) / (bb.x2 - bb.x1 || 1), (h - 48) / (bb.y2 - bb.y1 || 1)), ZMIN, 3);
+  stopViewAnim();
+  setView(s, (area.r + area.l - (bb.x1 + bb.x2) * s) / 2, (area.b + area.t - (bb.y1 + bb.y2) * s) / 2);
+  S.dirty = true;
+}
+
+function classAction(action){
+  if (!classroom || !action) return;
+  if (action === 'exit'){ endClassroom(); return; }
+  if (classroom.blank || action === 'blank'){
+    cancelPageGestures();
+    classroom.blank = !classroom.blank;
+    $('#classBlank').hidden = !classroom.blank;
+    $('#classBar').inert = classroom.blank;
+    if (classroom.blank) classroom.wasPaused = ACLK.paused;
+    animSetPaused(classroom.blank || classroom.wasPaused);
+    canvas.focus({preventScroll:true});
+    return;
+  }
+  if (action === 'fullscreen'){ toggleFullscreen(); return; }
+  if (action === 'fit'){ fitClassPage(); return; }
+  if (action === 'erase'){ presentationInkClear(); return; }
+  if (action === 'pen' || action === 'laser'){
+    setTool(S.tool === action ? 'hand' : action);
+    updateClassBar();
+    return;
+  }
+  cancelPageGestures();
+  if (action === 'first' || action === 'last'){
+    const last = action === 'last', i = last ? S.doc.pages.length - 1 : 0;
+    if (i !== S.doc.cur) gotoPage(i,{land:false});
+    stepGo(last ? stepTimeline().n - 1 : 0);
+    fitClassPage();
+  } else if (action === 'next' || action === 'previous'){
+    stepStop(action === 'next' ? 1 : -1);
+  }
+}
+
+function classKey(e){
+  if (!classroom || $('#modalBack') || e.target?.closest?.('input,textarea,select,[contenteditable],#calcPanel')) return;
+  if (e.key === 'Tab' || (e.target?.closest?.('#classBar button') && ['Enter',' '].includes(e.key))) return;
+  e.stopImmediatePropagation();
+  if ((e.ctrlKey || e.metaKey) && ['z','y'].includes(e.key.toLowerCase())){
+    e.preventDefault();
+    if (!classroom.blank && !e.repeat) presentationInkHistory(e.shiftKey || e.key.toLowerCase() === 'y' ? 1 : -1);
+    return;
+  }
+  const action = Clicker.command(Clicker.keyName(e), S.settings.clicker);
+  if (!action) return;
+  e.preventDefault();
+  if (!e.repeat) classAction(action);
+}
+
+function buildClassBar(){
+  const t = stepsText;
+  const button = (action,ic,title) => h('button',{class:'ibtn', 'data-action':action,
+    title, 'aria-label':title, html:icon(ic,20), onclick:e => {
+      classAction(action);
+      if (e.detail && classroom) canvas.focus({preventScroll:true});
+    }});
+  const bar = h('div',{id:'classBar',class:'pill',role:'group','aria-label':t('Apresentação','Presentation')},
+    button('previous','left',t('Voltar (PgUp)','Previous (Page Up)')),
+    h('span',{id:'classPosition',role:'status','aria-atomic':'true'}),
+    button('next','right',t('Avançar (PgDn)','Next (Page Down)')),
+    button('pen','pen',t('Caneta temporária','Temporary pen')),
+    button('erase','eraser',t('Limpar anotações deste passo','Clear ink on this step')),
+    button('laser','laser',t('Ponteiro laser','Laser pointer')),
+    button('fit','focus',t('Reenquadrar','Refit view')),
+    button('blank','eye',t('Tela preta (B)','Black screen (B)')),
+    button('fullscreen','full',t('Tela cheia (F)','Full screen (F)')),
+    button('exit','x',t('Sair da apresentação (Esc)','End presentation (Esc)')));
+  document.body.append(bar, h('button',{id:'classBlank',hidden:true,
+    'aria-label':t('Retomar apresentação','Resume presentation'),onclick:() => classAction('blank')}));
+}
+
+function updateClassBar(){
+  if (!classroom || !stepActive()) return;
+  const bar = $('#classBar'), pos = $('#classPosition'), n = stepTimeline().n;
+  const button = name => bar.querySelector('[data-action="' + name + '"]');
+  const label = (S.doc.cur + 1) + ' / ' + S.doc.pages.length;
+  const cue = n > 1 ? (STEP.p + 1) + ' / ' + n : '';
+  pos.textContent = tt('Página') + ' ' + label + (cue ? stepsText('\nPasso ','\nStep ') + cue : '');
+  pos.title = tt(page().name);
+  pos.setAttribute('aria-label',tt('Página') + ' ' + label + (cue ? stepsText(', posição ', ', position ') + cue : ''));
+  button('previous').disabled = !S.doc.cur && !STEP.p;
+  button('next').disabled = S.doc.cur === S.doc.pages.length - 1 && STEP.p === n - 1;
+  button('erase').disabled = !presentationInkState()?.ink.length;
+  for (const tool of ['pen','laser']){
+    button(tool).setAttribute('aria-pressed',String(S.tool === tool));
+    button(tool).classList.toggle('on', S.tool === tool);
+  }
+  button('fullscreen').setAttribute('aria-pressed',String(!!document.fullscreenElement));
+}
+
 function initKeyboard(){
+  addEventListener('keydown', classKey, true);
+  addEventListener('resize', () => { if (classroom) fitClassPage(); });
+  document.addEventListener('fullscreenchange', updateClassBar);
   addEventListener('keydown', e => {
+    if (classroom) return;
     if (e.key === 'Alt'){
       if (!S.altDown){ S.altDown = true; refreshMoveSnap(); }
       e.preventDefault();
@@ -12975,6 +13419,7 @@ function pasteObjects(data, dx, dy, at){
 }
 function initPasteDrop(){
   document.addEventListener('paste', async e => {
+    if (classroom){ e.preventDefault(); return; }
     const tgt = e.target;
     if (tgt && (tgt.tagName === 'INPUT' || tgt.tagName === 'TEXTAREA')) return;
     if (tgt && tgt.closest && tgt.closest('#calcPanel')) return;
@@ -12986,7 +13431,7 @@ function initPasteDrop(){
   addEventListener('dragleave', e => { if (!e.relatedTarget) document.body.classList.remove('dropping'); });
   addEventListener('drop', async e => {
     e.preventDefault(); document.body.classList.remove('dropping');
-    await handleDataTransfer(e.dataTransfer, toWorld(e.clientX, e.clientY));
+    if (!classroom) await handleDataTransfer(e.dataTransfer, toWorld(e.clientX, e.clientY));
   });
 }
 async function handleDataTransfer(dt, at){
@@ -13646,7 +14091,10 @@ function buildPTable(){
     const row = e.row <= 7 ? e.row + 1 : e.row + 1;
     const cell = h('button', {class: 'ptc', 'data-z': e.Z, style: {gridRow: row, gridColumn: e.col + 1}, 'aria-label': e.nome},
       h('span', {class: 'z'}, String(e.Z)), h('span', {class: 's'}, e.sym), h('span', {class: 'n'}, e.nome), h('span', {class: 'v'}));
-    cell.addEventListener('pointerdown', ev => cellDown(ev, e));
+    // On touch, native scrolling cancels the pointer before release.
+    // Selecting on contact would close the table as soon as a swipe started.
+    cell.addEventListener('pointerdown', ev => { if (ev.pointerType !== 'touch') cellDown(ev, e); });
+    cell.addEventListener('pointerup', ev => { if (ev.pointerType === 'touch' && ev.isPrimary) cellDown(ev, e); });
     cell.addEventListener('pointerenter', () => { showDetail(e); if (PT.paint) paintCell(e); });
     cell.addEventListener('dblclick', () => insertCard(e.Z));
     grid.appendChild(cell);
@@ -15990,8 +16438,8 @@ function showWelcome(){
       h('li', {html: 'Metal + ametal vira <b>interação iônica</b> com transferência de elétron; arrastar um <b>par</b> até outro átomo faz uma <b>dativa</b>.'}),
       h('li', {html: '<kbd>Tab</kbd> abre a tabela periódica, <kbd>C</kbd> a calculadora, <kbd>D</kbd> mostra a molécula em 3D, <kbd>K</kbd> gera estruturas pela fórmula.'}),
       h('li', {html: '<kbd>R</kbd> desenha anéis (benzeno, ciclo-hexano…), <kbd>W</kbd> abre os orbitais atômicos em 2D e 3D e <kbd>Y</kbd> monta diagramas de orbitais moleculares.'})),
-    h('p', {class: 'chhelp'}, stepsText('Abra Química em movimento para experimentar sete cenas editáveis. PgDn avança e PgUp volta.',
-      'Open Química em movimento to explore seven editable scenes in Portuguese. Use PgDn to advance and PgUp to go back.')));
+    h('p', {class: 'chhelp'}, stepsText('Experimente as sete cenas de Química em movimento. Toque em ▶ ao lado das páginas para apresentar. Use as setas na tela ou o passador.',
+      'Try seven editable scenes in Portuguese with Química em movimento. Tap ▶ beside the page counter to present. Use the on-screen arrows or your clicker.')));
   modal('ChemBoard', body, [
     h('button', {class: 'btn ghost', onclick: () => { closeModal(); }}, 'Começar com o quadro vazio'),
     h('button', {class: 'btn', onclick: () => { closeModal(); loadExample(); }}, 'Abrir um exemplo'),
@@ -20167,7 +20615,20 @@ function applyUIScale(){
   el.classList.toggle('ez-h740', on && innerHeight / z <= 740);
   fitTopToolbars();
 }
-addEventListener('resize', applyUIScale);
+addEventListener('resize', () => {
+  applyUIScale();
+  if (!matchMedia('(any-pointer: coarse)').matches) return;
+  for (const panel of $$('.panel')){
+    if (!panel.style.left) continue;
+    if (panel.offsetWidth) placeDraggedPanel(panel, panel.offsetLeft, panel.offsetTop);
+    else for (const prop of ['left','right','top','bottom','transform']) panel.style[prop] = '';
+  }
+  for (const popup of $$('.menu, .popover')){
+    const r = popup.getBoundingClientRect();
+    popup.style.left = '0';
+    placeMenu(popup, r.left, r.top);
+  }
+});
 /* ao abrir: quadro, grade e tamanho da interface escolhidos nas preferências */
 function applyStartupPrefs(){
   const u = S.settings.ui || {};
@@ -25058,9 +25519,10 @@ function fitLecturePage(){
 const STOPAT = new Map();       // id da página → índice da parada em que se está
 function freeArea(){
   let l = 0, t = 0, r = innerWidth, b = innerHeight;
+  if (classroom) return {l,t,r,b:$('#classBar')?.getBoundingClientRect().top ?? b};
   if (!S.uiHidden){
     const q = id => { const el = $(id); if (!el) return null; const k = el.getBoundingClientRect(); return k.width > 0 && k.height > 0 ? k : null; };
-    const rail = q('#toolrail'), top = q('#brand'), pg = q('#pageBox');
+    const rail = q('#toolrail'), top = q('#topbar'), pg = q('#pageBox');
     if (rail){ if (rail.height > rail.width){ if (rail.left < innerWidth / 2) l = Math.max(l, rail.right); else r = Math.min(r, rail.left); } else if (rail.top > innerHeight / 2) b = Math.min(b, rail.top); }
     if (top) t = Math.max(t, top.bottom);
     if (pg && pg.top > innerHeight / 2) b = Math.min(b, pg.top);
@@ -26823,6 +27285,7 @@ function stepGo(j, opts = {}){
 }
 let stepRehearsal = null;
 function stepExit(msg, returnToSteps = false){
+  if (classroom){ endClassroom(); return true; }
   const editor = returnToSteps ? stepRehearsal : null;
   stepRehearsal = null;
   if (!stepActive()) return false;
@@ -26869,7 +27332,7 @@ function stepNav(dir){
 function stepArrive(dir, bridge){
   const pg = page(), T = stepTimeline(pg);
   // No ensaio, a página sem passos ainda tem uma posição por parada e mantém o retorno por Esc.
-  if (T.has || stepRehearsal?.doc === S.doc) stepGo(dir > 0 ? 0 : T.n - 1, {
+  if (T.has || classroom || stepRehearsal?.doc === S.doc) stepGo(dir > 0 ? 0 : T.n - 1, {
     arrive:true, animate:dir > 0 && !bridge && (pg.motionLesson?.kind !== 'scene' || pg.motionLesson.pageSyntax), bridge
   });
   else { STEP.pg = null; stepRehearsal = null; updateStepBar(true); }
@@ -26894,6 +27357,7 @@ function gotoPageStep(i, dir){
   const np = page();
   if (np.stops && np.stops.length){ STOPAT.set(np.id, 0); focusRect(np.stops[0]); }
   stepArrive(dir, bridge);
+  if (classroom && !np.stops?.length) fitClassPage();
 }
 function stepRestart(){
   const pg = page(), T = stepTimeline(pg);
@@ -26907,6 +27371,7 @@ function stepRestart(){
 let _sbSig = '';
 function updateStepBar(force){
   if (!S.doc) return;
+  if (classroom){ updateClassBar(); return; }
   let bar = $('#stepBar');
   const chrome = $('#chrome');
   if (!bar && chrome){ bar = h('div', {id: 'stepBar', class: 'pill', role: 'toolbar', 'aria-label': 'Passo a passo'}); chrome.appendChild(bar); }
@@ -31176,8 +31641,7 @@ function renderVisualSteps(){
 }
 
 function fitVisualSteps(panel){
-  const topbar = $('#topbar').getBoundingClientRect();
-  panel.style.setProperty('--visual-steps-top', Math.max(36, topbar.bottom - 12) + 'px');
+  panel.style.setProperty('--visual-steps-top', Math.max(36, $('#topbar').offsetHeight) + 'px');
 }
 
 function openVisualSteps(destination = 'new'){
@@ -31464,6 +31928,7 @@ Object.assign(ICONS, {
   x: '<path d="M6 6l12 12M18 6L6 18"/>',
 });
 Object.assign(EN, {
+  'Apresentar': 'Present',
   'Passo a passo': 'Step by step', 'Passo a passo (a molécula inteira)': 'Step by step (the whole molecule)',
   'Passo a passo encerrado: o quadro inteiro voltou para editar (→ recomeça)': 'Step-by-step ended: the whole board is back for editing (→ starts again)',
   'Passo a passo encerrado: tudo visível': 'Step-by-step ended: everything visible',

@@ -11,6 +11,12 @@ if (typeof version !== 'string' || !/^\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?(?:\+[0-9
 const versionTag = /(<meta name="chemboard-version" content=")[^"]*(">)/;
 const sections = [
   {
+    name: 'classroom clicker',
+    source: new URL('../src/clicker.mjs', import.meta.url),
+    globalName: 'Clicker',
+    marker: /(\/\* BEGIN GENERATED CLICKER \*\/)(\r?\n)[\s\S]*?(\/\* END GENERATED CLICKER \*\/)/,
+  },
+  {
     name: 'board file codec',
     source: new URL('../src/board-file.mjs', import.meta.url),
     globalName: 'BoardFileCodec',
