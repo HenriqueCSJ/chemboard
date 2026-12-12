@@ -12903,9 +12903,37 @@ function copySel(){
   try { navigator.clipboard.writeText(JSON.stringify(data)).catch(() => {}); } catch (e) {}
   flashHint('Copiado');
 }
+// A manual paste keeps the authored appearance and cues. It must never become
+// another instance of the page script's generated member on the next Apply.
+function detachPastedScriptObjects(list){
+  const names = new Map(), used = new Set(objs().map(o => o.nm).filter(Boolean));
+  for (const o of list) if (o.nm && !names.has(o.nm)){
+    let name = o.nm;
+    if (used.has(name) || o.sc){
+      const base = name + '_copy';
+      name = base;
+      for (let i = 2; used.has(name); i++) name = base + i;
+    }
+    names.set(o.nm,name);
+    used.add(name);
+  }
+  // One new name per group, including all atoms and bonds of a molecule.
+  const remapEffect = effect => {
+    if (effect?.k === 'tf' && names.has(effect.from)) effect.from = names.get(effect.from);
+    if ((effect?.k === 'bind' || effect?.k === 'prop') && names.has(effect.g)) effect.g = names.get(effect.g);
+  };
+  for (const o of list){
+    delete o.sc; delete o.scMember; delete o.scAuthored; delete o.scOwned;
+    if (o.nm) o.nm = names.get(o.nm);
+    remapEffect(o.fxIn);
+    if (Array.isArray(o.fxLife)) for (const event of o.fxLife) remapEffect(event?.effect);
+    if (Array.isArray(o.fxDo)) for (const effect of o.fxDo) remapEffect(effect);
+  }
+}
 function pasteObjects(data, dx, dy, at){
   const list = deep(data.objects || []);
   if (!list.length) return;
+  detachPastedScriptObjects(list);
   if (data.assets) importAssets(data.assets);
   list.forEach(migrateMediaObj);
   const map = Object.create(null);
@@ -20488,11 +20516,14 @@ function insertMetalLattice(el, cx, cy, cols = 4, rows = 3){
 const API = {tools: new Map(), log: []};
 const COLOR_NAMES = {main: 'p0', black: 'p0', white: 'p0', default: 'p0', blue: 'p1', red: 'p2', green: 'p3', orange: 'p4', violet: 'p5', purple: 'p5', pink: 'p6', magenta: 'p6', yellow: 'p7', gold: 'p7'};
 const COLOR_SCHEMA = {type: 'string', description: 'Color: main, blue, red, green, orange, violet, pink, yellow (or p0–p7, or #rrggbb).'};
+function isHexColor(value){
+  return /^#(?:[0-9a-f]{3,4}|[0-9a-f]{6}|[0-9a-f]{8})$/i.test(value);
+}
 function apiColor(c){
   if (c == null || c === '') return undefined;
   const k = String(c).trim().toLowerCase();
   if (COLOR_NAMES[k]) return COLOR_NAMES[k];
-  if (/^p[0-7]$/.test(k) || /^#[0-9a-f]{3,8}$/.test(k)) return k;
+  if (/^p[0-7]$/.test(k) || isHexColor(k)) return k;
   throw new Error(`unknown color "${c}"`);
 }
 function apiObj(id, type){
@@ -25074,7 +25105,55 @@ function addStopHere(){
   pg.stops.push(r); STOPAT.set(pg.id, pg.stops.length - 1); scheduleSave(); renderVisualSteps();
   toast(`Parada ${pg.stops.length} guardada. Percorra as paradas com → e ← (ou PgDn e PgUp).`, 'ok', 4200);
 }
-function clearStops(){ const pg = page(); delete pg.stops; STOPAT.delete(pg.id); scheduleSave(); renderVisualSteps(); toast('Paradas desta página apagadas', 'ok'); }
+function clearStops(){
+  const pg = page(), t = stepsText;
+  if (!pg.stops?.length || stepActive()) return;
+  if (pg.motionLesson?.source || (pg.script && (pg.fxStops || pg.fxCam || pg.scPageOwned?.applied?.stops))){
+    return toast(t('Edite as paradas de câmera no roteiro que as criou.',
+      'Edit these camera stops in the script that created them.'),'warn',5000);
+  }
+  const timeline = stepTimeline(pg);
+  const labels = Array.isArray(pg.scriptCues) ? pg.scriptCues : [];
+  if (labels.some(c => Array.isArray(c?.at) && timeline.P(c.at) > SC_PAGE_CUES)){
+    return toast(t('Divida os passos entre páginas antes de apagar as paradas.',
+      'Split the steps across pages before removing the stops.'),'warn',5000);
+  }
+  const before = pageSnapshot(pg);
+  if (before.length * 2 > HISTORY_BYTES){
+    return toast(t('Esta página é grande demais para desfazer a remoção das paradas. Divida a página primeiro.',
+      'This page is too large to undo stop removal. Split the page first.'),'warn',5000);
+  }
+  pushUndo(before);
+  // Keep each event at the same absolute click, including the first frame of every stop.
+  const flatten = (owner,key) => {
+    if (Array.isArray(owner?.[key])) owner[key] = [0,timeline.P(owner[key])];
+  };
+  const track = list => { if (Array.isArray(list)) for (const event of list) flatten(event,'at'); };
+  for (const o of pg.objects){
+    // Script-managed objects may retain both the manual and the last applied timing.
+    const own = o.scOwned;
+    for (const key of ['stIn','stOut','stDim','stPlay']){
+      flatten(o,key);
+      flatten(own?.base,key);
+      flatten(own?.applied?.[key],'v');
+    }
+    for (const key of ['fxDo','fxLife']){
+      track(o[key]);
+      track(own?.base?.[key]);
+      track(own?.applied?.[key]?.v);
+    }
+  }
+  track(labels);
+  for (const key of ['stops','fxStops','fxCam']){
+    delete pg[key];
+    delete pg.scPageOwned?.base?.[key];
+    delete pg.scPageOwned?.applied?.[key];
+  }
+  STOPAT.delete(pg.id);
+  afterChange();
+  updateStepBar(true);
+  toast('Paradas desta página apagadas', 'ok');
+}
 // A aula mede os textos para centralizar, alinhar e quebrar linhas: as fontes precisam estar carregadas antes
 // (o navegador só baixa cada peso e cada alfabeto quando ele aparece pela primeira vez). Sem rede, segue com as fontes do sistema.
 function ensureFonts(ms = 3500){
@@ -31997,7 +32076,7 @@ function fxRGBA(s){
   if (typeof s !== 'string') return null;
   if (s[0] === '#'){
     let x = s.slice(1); if (x.length === 3 || x.length === 4) x = [...x].map(ch => ch + ch).join('');
-    if (x.length !== 6 && x.length !== 8) return null;
+    if (!isHexColor(s)) return null;
     const n = parseInt(x.slice(0, 6), 16); if (isNaN(n)) return null;
     return [n >> 16 & 255, n >> 8 & 255, n & 255, x.length === 8 ? parseInt(x.slice(6), 16) / 255 : 1];
   }
@@ -35019,7 +35098,7 @@ function scColor(C, ln){
   const v = t.t === 's' ? t.v.trim() : t.raw, k = scNorm(v);
   if (SC_COLORS[k]) return SC_COLORS[k];
   if (/^p[0-7]$/.test(k)) return k;
-  if (/^#[0-9a-f]{3,8}$/i.test(v)) return v;
+  if (isHexColor(v)) return v;
   throw scErr(ln, `${tt('cor desconhecida')}: ${v}`);
 }
 // posição de um objeto novo: em X Y · centro X Y · abaixo/acima/direita/esquerda de N [distância] · sobre N
