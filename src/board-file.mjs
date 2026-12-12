@@ -94,6 +94,10 @@ export function readBoardFile(text) {
 }
 
 export function writeBoardFile(doc, assets, { includeScripts = true, makeId } = {}) {
+  const pageIndex = doc.pages.findIndex(page => !pageTimelineInBudget(page));
+  if (pageIndex >= 0) {
+    throw Object.assign(new RangeError('Too many steps on one page'), { reason: 'timeline', pageIndex });
+  }
   const lessonSources = [];
   const sourceIndices = new Map();
   const sequenceIds = new Map();
@@ -124,10 +128,17 @@ export function writeBoardFile(doc, assets, { includeScripts = true, makeId } = 
     }
     return copy;
   });
-  return JSON.stringify({
+  const text = JSON.stringify({
     app: 'lousa-quimica', v: 2, doc: { ...doc, pages }, assets,
     ...(lessonSources.length ? { lessonSources } : {})
   });
+  // Check the packed envelope, including assets, without parsing a second copy.
+  if (!boardTextInBudget(text)) {
+    throw Object.assign(new RangeError('Board file exceeds the JSON budget'), {
+      reason: text.length > MAX_BOARD_FILE_BYTES ? 'file' : 'structure'
+    });
+  }
+  return text;
 }
 
 const clamp = (value, min, max) => Math.min(max, Math.max(min, value));

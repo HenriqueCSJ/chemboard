@@ -94,6 +94,20 @@ test('rejects sparse and cumulative timeline expansion before the document is op
   assert.deepEqual(readBoardFile(JSON.stringify({lousaQuimica:true,objects:effects})),{kind:'limit',reason:'timeline'});
 });
 
+test('save checks the final wrapper and timeline against the same limits as open', () => {
+  // The bare legacy document sits exactly at the depth limit. Its v2 wrapper adds a level.
+  const extra = Array.from({length:93}).reduce(value => [value], 0);
+  const doc = {pages:[{objects:[], extra}]};
+  assert.equal(readBoardFile(JSON.stringify(doc)).kind, 'board');
+  assert.throws(() => writeBoardFile(doc, {}), {name:'RangeError', reason:'structure'});
+
+  const cue = {t:'text', stIn:[0, MAX_BOARD_CUES - 1]};
+  const pages = [{objects:[]}, {objects:[cue]}];
+  assert.deepEqual(readBoardFile(writeBoardFile({pages}, {})).doc.pages, pages);
+  cue.stIn[1]++;
+  assert.throws(() => writeBoardFile({pages}, {}), {name:'RangeError', reason:'timeline', pageIndex:1});
+});
+
 test('repairs metadata and fits the first valid camera stop on import', () => {
   let id = 0;
   const doc = { cur: 90, pages: [

@@ -4561,7 +4561,7 @@ three/build/three.module.js:
 </script>
 <script>
 /* BEGIN GENERATED BOARD FILE CODEC */
-var BoardFileCodec=(()=>{var y=Object.defineProperty;var h=Object.getOwnPropertyDescriptor;var S=Object.getOwnPropertyNames;var _=Object.prototype.hasOwnProperty;var b=(e,t)=>{for(var r in t)y(e,r,{get:t[r],enumerable:!0})},M=(e,t,r,a)=>{if(t&&typeof t=="object"||typeof t=="function")for(let n of S(t))!_.call(e,n)&&n!==r&&y(e,n,{get:()=>t[n],enumerable:!(a=h(t,n))||a.enumerable});return e};var O=e=>M(y({},"__esModule",{value:!0}),e);var D={};b(D,{MAX_BOARD_CUES:()=>I,MAX_BOARD_FILE_BYTES:()=>x,isBoardDocument:()=>g,isObjectList:()=>d,normalizeBoardDocument:()=>T,readBoardFile:()=>w,writeBoardFile:()=>E});var m=e=>e!==null&&typeof e=="object"&&!Array.isArray(e),x=67108864,I=8192;function B(e){if(e.length>67108864)return!1;let t=0,r=0,a=!1;for(let n=0;n<e.length;n++){let s=e.charCodeAt(n);if(a)s===92?n++:s===34&&(a=!1);else if(s===34)a=!0;else if(s===123||s===91){if(++t>96||++r>1e6)return!1}else if(s===125||s===93)t--;else if(s===44&&++r>1e6)return!1}return!0}function p(e){let t=Math.max(1,Array.isArray(e.stops)?e.stops.length:0);if(t>8192)return!1;let r=new Uint16Array(t),a=t,n=(s,c=0)=>{if(!Array.isArray(s))return!0;let f=u=>(typeof u=="number"||typeof u=="string")&&Number(u)||0,o=Math.min(t-1,Math.max(0,f(s[0])|0)),i=Math.max(0,Math.trunc(f(s[1]))+c);return i<=r[o]?!0:(a+=i-r[o],a>8192?!1:(r[o]=i,!0))};for(let s of e.objects){if(!n(s.stIn)||!n(s.stOut)||!n(s.stDim))return!1;let c=Array.isArray(s.build)&&s.build.length,f=Array.isArray(s.cols)?s.cols.length:0,o=s.t==="mo"?(c||f+2)-1:0;if(!n(s.stPlay,o))return!1;for(let i of[s.fxDo,s.fxLife])if(Array.isArray(i)&&i.some(u=>!n(u?.at)))return!1}return!Array.isArray(e.scriptCues)||e.scriptCues.every(s=>n(s?.at))}var d=e=>Array.isArray(e)&&e.every(t=>m(t)&&typeof t.t=="string");function g(e){return m(e)&&Array.isArray(e.pages)&&e.pages.length>0&&e.pages.every(t=>m(t)&&d(t.objects))}function N(e,t){for(let r of e.pages){let a=r.motionLesson;if(!m(a)||!Object.hasOwn(a,"sourceIndex"))continue;let n=a.sourceIndex;if(!Array.isArray(t)||!Number.isSafeInteger(n)||n<0||typeof t[n]!="string"||!t[n])return!1;a.source=t[n],delete a.sourceIndex}return!0}function w(e){if(typeof e!="string")return null;if(!B(e))return{kind:"limit",reason:"structure"};let t;try{t=JSON.parse(e)}catch{return null}if(!t)return null;if(t.lousaQuimica&&Array.isArray(t.objects))return d(t.objects)?p(t)?{kind:"clipboard",data:t}:{kind:"limit",reason:"timeline"}:null;let r=t.doc||t;return!g(r)||!N(r,t.lessonSources)?null:r.pages.every(p)?{kind:"board",doc:r,assets:t.assets}:{kind:"limit",reason:"timeline"}}function E(e,t,{includeScripts:r=!0,makeId:a}={}){let n=[],s=new Map,c=new Map,f=e.pages.map(o=>{let i={...o};!r&&i.script&&(i.scriptOmitted=!0,delete i.script);let u=i.motionLesson,l=u?.source;return!l||r&&typeof l!="string"||(i.motionLesson={...u},delete i.motionLesson.source,r?(s.has(l)||(s.set(l,n.length),n.push(l)),i.motionLesson.sourceIndex=s.get(l)):(u.kind==="scene"&&!u.sequenceId&&(c.has(l)||c.set(l,a()),i.motionLesson.sequenceId=c.get(l)),i.motionLesson.sourceOmitted=!0)),i});return JSON.stringify({app:"lousa-quimica",v:2,doc:{...e,pages:f},assets:t,...n.length?{lessonSources:n}:{}})}var A=(e,t,r)=>Math.min(r,Math.max(t,e));function L(e){if(!Array.isArray(e)||e.length!==4||!e.every(Number.isFinite))return!1;let t=e[2]-e[0],r=e[3]-e[1];return Number.isFinite(t)&&t>0&&Number.isFinite(r)&&r>0}function R(e){let t=new Map;for(let r of e)r.t==="atom"&&r.sc&&r.nm&&typeof r.c=="string"&&r.c&&t.set(r.id,r);if(t.size)for(let r of e){if(r.t!=="bond"||!r.sc||!r.nm||r.c)continue;let a=Array.isArray(r.scAuthored)?r.scAuthored:null;if(a?.includes("c"))continue;let n=t.get(r.a),s=t.get(r.b);n?.nm===r.nm&&s?.nm===r.nm&&n.c===s.c&&(r.c=n.c,a?.push("c"))}}function T(e,{defaultView:t,minScale:r,maxScale:a,defaultName:n,makeId:s,fitStop:c}){e.cur=Number.isSafeInteger(e.cur)?A(e.cur,0,e.pages.length-1):0;let f=new Set;for(let o of e.pages){let i=o.view;!i||![i.s,i.ox,i.oy].every(Number.isFinite)||i.s<=0?o.view=t():i.s=A(i.s,r,a),(typeof o.name!="string"||!o.name)&&(o.name=n),(typeof o.id!="string"||!o.id||f.has(o.id))&&(o.id=s()),f.add(o.id),o.stops&&!(Array.isArray(o.stops)&&o.stops.every(L))&&delete o.stops,c&&o.stops?.length&&(o.view=c(...o.stops[0])),R(o.objects)}}return O(D);})();
+var BoardFileCodec=(()=>{var y=Object.defineProperty;var S=Object.getOwnPropertyDescriptor;var O=Object.getOwnPropertyNames;var x=Object.prototype.hasOwnProperty;var M=(e,t)=>{for(var r in t)y(e,r,{get:t[r],enumerable:!0})},I=(e,t,r,i)=>{if(t&&typeof t=="object"||typeof t=="function")for(let n of O(t))!x.call(e,n)&&n!==r&&y(e,n,{get:()=>t[n],enumerable:!(i=S(t,n))||i.enumerable});return e};var B=e=>I(y({},"__esModule",{value:!0}),e);var C={};M(C,{MAX_BOARD_CUES:()=>E,MAX_BOARD_FILE_BYTES:()=>w,isBoardDocument:()=>b,isObjectList:()=>g,normalizeBoardDocument:()=>X,readBoardFile:()=>R,writeBoardFile:()=>T});var p=e=>e!==null&&typeof e=="object"&&!Array.isArray(e),w=67108864,E=8192;function _(e){if(e.length>67108864)return!1;let t=0,r=0,i=!1;for(let n=0;n<e.length;n++){let s=e.charCodeAt(n);if(i)s===92?n++:s===34&&(i=!1);else if(s===34)i=!0;else if(s===123||s===91){if(++t>96||++r>1e6)return!1}else if(s===125||s===93)t--;else if(s===44&&++r>1e6)return!1}return!0}function A(e){let t=Math.max(1,Array.isArray(e.stops)?e.stops.length:0);if(t>8192)return!1;let r=new Uint16Array(t),i=t,n=(s,f=0)=>{if(!Array.isArray(s))return!0;let u=l=>(typeof l=="number"||typeof l=="string")&&Number(l)||0,o=Math.min(t-1,Math.max(0,u(s[0])|0)),a=Math.max(0,Math.trunc(u(s[1]))+f);return a<=r[o]?!0:(i+=a-r[o],i>8192?!1:(r[o]=a,!0))};for(let s of e.objects){if(!n(s.stIn)||!n(s.stOut)||!n(s.stDim))return!1;let f=Array.isArray(s.build)&&s.build.length,u=Array.isArray(s.cols)?s.cols.length:0,o=s.t==="mo"?(f||u+2)-1:0;if(!n(s.stPlay,o))return!1;for(let a of[s.fxDo,s.fxLife])if(Array.isArray(a)&&a.some(l=>!n(l?.at)))return!1}return!Array.isArray(e.scriptCues)||e.scriptCues.every(s=>n(s?.at))}var g=e=>Array.isArray(e)&&e.every(t=>p(t)&&typeof t.t=="string");function b(e){return p(e)&&Array.isArray(e.pages)&&e.pages.length>0&&e.pages.every(t=>p(t)&&g(t.objects))}function N(e,t){for(let r of e.pages){let i=r.motionLesson;if(!p(i)||!Object.hasOwn(i,"sourceIndex"))continue;let n=i.sourceIndex;if(!Array.isArray(t)||!Number.isSafeInteger(n)||n<0||typeof t[n]!="string"||!t[n])return!1;i.source=t[n],delete i.sourceIndex}return!0}function R(e){if(typeof e!="string")return null;if(!_(e))return{kind:"limit",reason:"structure"};let t;try{t=JSON.parse(e)}catch{return null}if(!t)return null;if(t.lousaQuimica&&Array.isArray(t.objects))return g(t.objects)?A(t)?{kind:"clipboard",data:t}:{kind:"limit",reason:"timeline"}:null;let r=t.doc||t;return!b(r)||!N(r,t.lessonSources)?null:r.pages.every(A)?{kind:"board",doc:r,assets:t.assets}:{kind:"limit",reason:"timeline"}}function T(e,t,{includeScripts:r=!0,makeId:i}={}){let n=e.pages.findIndex(l=>!A(l));if(n>=0)throw Object.assign(new RangeError("Too many steps on one page"),{reason:"timeline",pageIndex:n});let s=[],f=new Map,u=new Map,o=e.pages.map(l=>{let c={...l};!r&&c.script&&(c.scriptOmitted=!0,delete c.script);let d=c.motionLesson,m=d?.source;return!m||r&&typeof m!="string"||(c.motionLesson={...d},delete c.motionLesson.source,r?(f.has(m)||(f.set(m,s.length),s.push(m)),c.motionLesson.sourceIndex=f.get(m)):(d.kind==="scene"&&!d.sequenceId&&(u.has(m)||u.set(m,i()),c.motionLesson.sequenceId=u.get(m)),c.motionLesson.sourceOmitted=!0)),c}),a=JSON.stringify({app:"lousa-quimica",v:2,doc:{...e,pages:o},assets:t,...s.length?{lessonSources:s}:{}});if(!_(a))throw Object.assign(new RangeError("Board file exceeds the JSON budget"),{reason:a.length>67108864?"file":"structure"});return a}var h=(e,t,r)=>Math.min(r,Math.max(t,e));function L(e){if(!Array.isArray(e)||e.length!==4||!e.every(Number.isFinite))return!1;let t=e[2]-e[0],r=e[3]-e[1];return Number.isFinite(t)&&t>0&&Number.isFinite(r)&&r>0}function D(e){let t=new Map;for(let r of e)r.t==="atom"&&r.sc&&r.nm&&typeof r.c=="string"&&r.c&&t.set(r.id,r);if(t.size)for(let r of e){if(r.t!=="bond"||!r.sc||!r.nm||r.c)continue;let i=Array.isArray(r.scAuthored)?r.scAuthored:null;if(i?.includes("c"))continue;let n=t.get(r.a),s=t.get(r.b);n?.nm===r.nm&&s?.nm===r.nm&&n.c===s.c&&(r.c=n.c,i?.push("c"))}}function X(e,{defaultView:t,minScale:r,maxScale:i,defaultName:n,makeId:s,fitStop:f}){e.cur=Number.isSafeInteger(e.cur)?h(e.cur,0,e.pages.length-1):0;let u=new Set;for(let o of e.pages){let a=o.view;!a||![a.s,a.ox,a.oy].every(Number.isFinite)||a.s<=0?o.view=t():a.s=h(a.s,r,i),(typeof o.name!="string"||!o.name)&&(o.name=n),(typeof o.id!="string"||!o.id||u.has(o.id))&&(o.id=s()),u.add(o.id),o.stops&&!(Array.isArray(o.stops)&&o.stops.every(L))&&delete o.stops,f&&o.stops?.length&&(o.view=f(...o.stops[0])),D(o.objects)}}return B(C);})();
 /* END GENERATED BOARD FILE CODEC */
 (() => {
 'use strict';
@@ -13115,23 +13115,62 @@ function saveBoard(){
     h('button', {class:'btn', onclick:() => { closeModal(); saveBoardFile(scripts.checked); }}, 'Salvar')
   ]);
 }
-async function saveBoardFile(includeScripts = true){
+// Each part needs its own click so browsers can download it without a multi-file permission.
+function offerBoardPart(includeScripts, first, last, message){
+  const t = stepsText, range = (first+1)+'–'+last;
+  const save = h('button', {class:'btn', onclick:() => {
+    closeModal();
+    saveBoardFile(includeScripts,first,last);
+  }}, t('Salvar páginas ', 'Save pages ')+range);
+  modal(t('Salvar em partes', 'Save in parts'), h('div', {},
+    h('p', {class:'mtext'}, message),
+    h('p', {class:'mtext'}, t('Cada arquivo abre separadamente. O quadro atual continua inteiro.',
+      'Each file opens separately. Your current board stays intact.'))),
+    [h('button', {class:'btn ghost', onclick:closeModal}, 'Cancelar'), save]);
+  save.focus();
+}
+async function saveBoardFile(includeScripts = true, first = 0, last = S.doc.pages.length){
   if (S.editing) commitTextEdit();
   if (S.cellEdit) tableCommitEdit();
-  const limit = BoardFileCodec.MAX_BOARD_FILE_BYTES, json = serializeDoc();
-  const tooLarge = () => toast(stepsText('O quadro excede 64 MiB em JSON. Retire mídia grande ou divida o quadro.',
-    'The board exceeds 64 MiB as JSON. Remove large media or split the board.'),'warn',5000);
+  const t = stepsText, limit = BoardFileCodec.MAX_BOARD_FILE_BYTES;
+  const source = S.doc, total = source.pages.length, count = last-first;
+  const partial = first !== 0 || last !== total;
+  const tooLarge = (reason = 'file') => {
+    if (source !== S.doc) return;
+    const message = reason === 'structure'
+      ? t('O conteúdo é complexo demais para um arquivo.', 'This content is too complex for one file.')
+      : t('O arquivo excede 64 MiB.', 'The file exceeds 64 MiB.');
+    if (count === 1) return toast(message+' '+t(`Simplifique a página ${last} ou retire mídias grandes.`,
+      `Simplify page ${last} or remove large media.`),'warn',6000);
+    offerBoardPart(includeScripts,first,first+Math.ceil(count/2),message);
+  };
+  const json = partial ? JSON.stringify({...source, pages:source.pages.slice(first,last),
+    cur:source.cur >= first && source.cur < last ? source.cur-first : 0}) : serializeDoc();
   if (json.length > limit) return tooLarge();
   const doc = JSON.parse(json);
   const assets = await exportBoardAssets(doc,limit-json.length);
+  if (assets === false) return;
   if (!assets) return tooLarge();
-  const data = BoardFileCodec.writeBoardFile(doc, assets, {includeScripts, makeId: uid});
-  if (data.length > limit) return tooLarge();
+  let data;
+  try {
+    data = BoardFileCodec.writeBoardFile(doc, assets, {includeScripts, makeId: uid});
+  } catch (error){
+    if (error.reason === 'timeline'){
+      const n = first+error.pageIndex+1;
+      return toast(t(`A página ${n} tem passos demais. Divida os passos entre páginas.`,
+        `Page ${n} has too many steps. Spread the steps across pages.`),'warn',6000);
+    }
+    if (error.reason === 'structure' || error.reason === 'file') return tooLarge(error.reason);
+    throw error;
+  }
   const blob = new Blob([data], {type:'application/json'});
   if (blob.size > limit) return tooLarge();
-  const d = new Date();
-  const name = `quadro-${d.getFullYear()}${String(d.getMonth() + 1).padStart(2, '0')}${String(d.getDate()).padStart(2, '0')}.json`;
-  await saveFile(name,blob);
+  const d = new Date(), suffix = partial ? `-p${first+1}-${last}` : '';
+  const name = `quadro-${d.getFullYear()}${String(d.getMonth() + 1).padStart(2, '0')}${String(d.getDate()).padStart(2, '0')}${suffix}.json`;
+  if (await saveFile(name,blob) && last < total && source === S.doc){
+    offerBoardPart(includeScripts,last,Math.min(last+count,total),
+      t(`Faltam as páginas ${last+1} a ${total}.`, `Pages ${last+1} to ${total} remain.`));
+  }
 }
 function normalizeBoardDoc(doc, fitStops = false){
   BoardFileCodec.normalizeBoardDocument(doc, {
@@ -21646,8 +21685,15 @@ async function exportBoardAssets(doc, remaining){
   const assets = [];
   for (const id of referencedAssets(doc)){
     const a = ASSETS.get(id);
-    if (!a) continue;
-    remaining -= typeof a.data === 'string' ? a.data.length : 4 * Math.ceil(a.data.size/3);
+    const encodedLength = typeof a?.data === 'string' ? a.data.length :
+      a?.data instanceof Blob ? 4 * Math.ceil(a.data.size/3) : 0;
+    if (!encodedLength){
+      const n = doc.pages.findIndex(pg => pg.objects.some(o => o.asset === id)) + 1;
+      toast(stepsText(`Faltam arquivos de mídia na página ${n}. Reinsira ou remova a mídia ausente antes de salvar.`,
+        `Missing media on page ${n}. Reinsert or remove the missing media before saving.`),'warn',5000);
+      return false;
+    }
+    remaining -= encodedLength;
     if (remaining < 0) return null;
     assets.push(a);
   }
@@ -21665,9 +21711,14 @@ function syncAssets(list){
 }
 async function pruneAssets(){
   try {
-    const used = referencedAssets();
     const keys = await idbKeys();
-    for (const k of keys) if (typeof k === 'string' && k.startsWith('asset:') && !used.has(k.slice(6))) idbDel(k);
+    // ASSETS also retains media reachable via Undo, Redo and the clipboard.
+    // Reclaim only leftovers from past sessions, without parsing history snapshots.
+    const used = referencedAssets();
+    for (const k of keys) if (typeof k === 'string' && k.startsWith('asset:')){
+      const id = k.slice(6);
+      if (!used.has(id) && !ASSETS.has(id)) idbDel(k);
+    }
   } catch (e) {}
 }
 
