@@ -1,6 +1,10 @@
 # ChemBoard script reference
 
-ChemBoard 0.1.0 · [Guia prático em português](roteiros.pt-BR.md) · [App guide](../README.md)
+ChemBoard 0.1.0 · [Guia em português](roteiros.pt-BR.md) · [App guide](../README.md) · [Tablet and presenter controls](classroom.md)
+
+Choose an editor by what you want to keep. **Page script** changes one existing page. **Animation script** inserts a new sequence of pages. **Steps** lets you build or rehearse a sequence visually.
+
+[First page](#page-scripts) · [Objects](#objects) · [Cues](#scene) · [Loops](#repeat-instructions) · [Present and save](#presenting) · [Multi-page lessons](#combine-page-scripts-and-scene-transitions) · [Limits](#compilation-limits)
 
 | Editor | Use it for | What **Apply** or **Compile** does |
 | --- | --- | --- |
@@ -11,7 +15,7 @@ ChemBoard 0.1.0 · [Guia prático em português](roteiros.pt-BR.md) · [App guid
 
 ## Page scripts
 
-A page script turns a ChemBoard page into an animated slide. Write one instruction per line. Declare each object before its first use, then add cues with `step` or `passo`. Open **Menu → Page script…** or right-click an empty part of the board. To try the example below, paste it on an empty page, choose **Apply and present**, and press **PgDn** for the first cue.
+A page script turns a ChemBoard page into an animated slide. Write one instruction per line. Declare each object before its first use, then add cues with `step` or `passo`. On an empty page, open **Menu → Page script…**. Choose **Example** for the built-in Arrhenius script or paste the block below. Choose **Apply and present**, then press **PgDn** for the first cue.
 
 Applying a script creates editable board objects and sets the page's cues. Applying it again updates the objects and effects owned by the script. Existing drawings stay on the page and can take part in cues by name. A script error identifies its line and preserves the last applied page. Use **Undo** to restore the previous version after a successful apply.
 
@@ -35,7 +39,7 @@ step "Bring down the exponent"
 rewrite e3 into e4
 ```
 
-Page scripts accept English and Portuguese keywords, including mixed use in one script. Use names such as `sample1` or `sample_a`. References are case-sensitive. Use a simple name without dots to avoid confusion with references of the form `chart.T`. Numbers accept a decimal comma or point (`1,5` or `1.5`). Separate list items with a comma followed by a space. A line starting with `#` or `//` is a comment. In a page script, write LaTeX commands with literal backslashes, as in the example.
+Page scripts accept English and Portuguese keywords, including mixed use in one script. Names such as `sample1` and `sample_a` are case-sensitive. Avoid spaces, dots and reserved words such as `x`, `y`, `center` or `all`. A dot addresses a parameter, as in `chart.T`. Numbers accept a decimal comma or point (`1,5` or `1.5`). Separate list items with a comma followed by a space. A line starting with `#` or `//` is a comment. In a page script, write LaTeX commands with literal backslashes, as in the example.
 
 ## Page
 
@@ -57,7 +61,6 @@ The name comes right after the instruction. Coordinates are board units, with th
 | `panel p 100 300 1100 900 color green` | `painel p 100 300 1100 900 cor verde` | A soft background panel (x, y, width, height), locked and behind everything. |
 | `chart g center 1200 800 size 900 520 font 28` | `grafico g centro 1200 800 tamanho 900 520 letra 28` | Followed by the chart lines below. |
 | `table tb at 200 700 font 30` | `tabela tb em 200 700 letra 30` | Followed by one line per row, such as `\| a \| b \| c`. `width 600` limits the width of a column. |
-
 | `slider amount "T = 0 [0; 1]" at 120 100 size 410` | `controle amount "T = 0 [0; 1]" em 120 100 tamanho 410` | Adds a standalone control. Bind it to geometry, color or a number using [shared parameters](#shared-parameters-paths-and-insets). |
 | `path routeName "300,600 480,410 715,380" hidden` | `trajeto routeName "300,600 480,410 715,380" oculto` | Defines a route for `travel`. Use decimal points within the list of coordinate pairs. |
 | `inset detail at 1350 400 size 800 460 source 300 400 650 300` | `detalhe detail em 1350 400 tamanho 800 460 origem 300 400 650 300` | Shows a live magnified region. |
@@ -86,11 +89,11 @@ Keep these settings immediately after their chart. A function definition may inc
 | `below e 40`, `above e`, `right of e`, `left of e` | `abaixo de e 40`, `acima de e`, `direita de e`, `esquerda de e` | Next to another object, centered on it. The number is the gap. |
 | `over e` | `sobre e` | Same center as another object, which suits the target of a transformation. |
 
-Where the declaration supports relative positioning, an object without a position goes below the previous one. Colors are `blue`, `red`, `green`, `orange`, `violet`, `pink`, `yellow`, `gray` and `main`, or `p0` to `p7` for the board pens, or a hex value such as `#1f6feb`.
+Where the declaration supports relative positioning, an object without a position goes below the previous one. Colors include `blue`, `red`, `green`, `orange`, `violet`, `pink`, `yellow`, `gray` and `main`. Use `p0` to `p7` for the board pens. Page scripts accept hex colors with 3, 4, 6 or 8 digits (`#RGB`, `#RGBA`, `#RRGGBB`, `#RRGGBBAA`). The last component in the 4- and 8-digit forms is alpha.
 
 ## Scene
 
-`step` (or `click`, `passo`, `clique`, or a line of dashes) waits for a click. Lines before the first step play when the presenter arrives at the page. Inside a step, each line starts when the previous one ends.
+`step` (or `click`, `passo`, `clique`, or a line of dashes) waits for the presenter to advance. Lines before the first step play when the presenter arrives at the page. Inside a step, each line starts when the previous one ends. Use a short quoted label after `step` to identify the cue in **Steps**.
 
 | English | Portuguese | What it does |
 | --- | --- | --- |
@@ -109,7 +112,7 @@ Where the declaration supports relative positioning, an object without a positio
 | `underline a "part" keep` | `sublinha a "trecho" fica` | Draws a line under the object or part. |
 | `strike a "part" 2 keep` | `risca a "trecho" 2 fica` | Draws a cancellation slash through the second occurrence. Omit the number to strike every occurrence. `keep` leaves the slash attached while the object remains visible. |
 | `color a "part" red` | `cor a "trecho" vermelho` | Changes the color for the rest of the page. |
-| `move a to X Y` or `move a by DX DY scale 0.8` | `move a para X Y` or `move a por DX DY escala 0,8` | Moves the center to a point, or by an offset. `scale a 1.5` and `rotate a 30` also work alone. |
+| `move a to 1200 600` or `move a by 300 0 scale 0.8` | `move a para 1200 600` or `move a por 300 0 escala 0,8` | Moves the center to a point, or by an offset. `scale a 1.5` and `rotate a 30` also work alone. |
 | `count n to 1200` | `conta n ate 1200` | The first number in text `n` counts up or down to the value. `from 0` and `decimals 2` are optional. |
 | `vary g.T to 1200` | `varia g.T ate 1200` | Parameter `T` of chart `g` sweeps to the value, and the curves follow. |
 | `follow n g.T` or `follow v g "sqrt(2*8.314*T/0.028)"` | `segue n g.T` or `segue v g "sqrt(2*8,314*T/0,028)"` | From this step on, the first number in text `n` shows parameter `T` of chart `g`, or a formula of the chart's parameters. It tracks scripted sweeps and the slider moved by hand. The number keeps the decimals written in the text, or `decimals 1` sets them. |
@@ -121,7 +124,17 @@ A quoted part is a piece of the text or equation written the way it appears in t
 
 A declaration can serve several cues. After an object disappears or transforms into another object, bring it back on a later step with `appear`, `write`, or by making it the target of a transformation. Its name and board ID stay the same. Use a separate `step` before the return.
 
-An object with no entrance cue is visible at the opening. `write`, `appear` and transformation targets schedule an entrance when the page compiles. For `react`, declare product objects that have never entered the scene and reactants that have not left and returned. A mismatch in the element counts generates a warning. For automatic coefficient suggestions, use **Steps… → Transform reaction** on the drawn equation.
+An object with no entrance cue is visible at the opening. `write`, `appear` and transformation targets schedule an entrance when the page compiles. For `react`, declare product objects that have never entered the scene and reactants that have not left and returned. A mismatch in the element counts generates a warning.
+
+### Reactions and 3D previews
+
+For a scripted reaction, name every molecule separately. For instance, `react h1, h2, oxygen into w1, w2` needs two hydrogen objects, one oxygen object and two water objects. A number in a text label does not create additional molecules.
+
+For a compact equation, start on a page without a script. Draw editable molecules on both sides of a reaction arrow. Select the arrow and choose **Animate reaction**. Include the other structures in the selection if the equation spans multiple rows.
+
+- A balanced drawing keeps its copy counts. Otherwise ChemBoard can suggest a unique positive ratio that conserves atoms and charge. If several ratios work, enter the counts. If none work, check the included structures and their charges.
+- Use whole-number counts from 1 to 99, up to 128 atoms per side. Check the preview and choose **Add reaction step** to keep a compatible layout or **Create animated page** when ChemBoard needs a new layout or page.
+- To move an editable 2D molecule into a live model, select the molecule and choose **Animate to 3D → Add to step** after watching the preview. To insert a model for subsequent script commands, use [View in 3D](#spatial-drawings-and-matrices).
 
 ### Timing
 
@@ -162,6 +175,7 @@ In Portuguese, use `defina`, `atribua`, `para i = 1 até 3 [passo valor]`, `enqu
 | Tables and molecules | Up to 8,192 cells in a table after padding. A scripted Lewis structure or a side of a reaction can contain up to 128 atoms. |
 | Animation script | Up to 400,000 characters and 128 scenes. The compiler checks the cumulative work of the lesson, including each reused scene. |
 | Compact motion syntax | Up to 64,000 characters when scripting an existing page, 5,000 source objects, 1,000 names, 256 steps and 2,048 actions. |
+| Board JSON | Up to 64 MiB per file and 8,192 timeline positions per page, including the initial position at each stop. The loader also limits JSON depth and structural complexity. |
 
 The compiler also limits the total work of creating objects and effects. Rendering a large lattice, mapping a reaction, applying a long path to many objects or reusing a dense scene can hit that limit earlier. Reduce the repeated geometry or divide the lesson into smaller scripts if you reach it. A failed compilation preserves the page, and the Animation editor inserts its new pages only after the whole script compiles.
 
@@ -188,27 +202,40 @@ Use `appear` and `disappear` to fade in or out images, videos, orbital drawings,
 
 ## Presenting
 
-A scripted page opens at the start of its scene. **→** or **PgDn** plays the next step. **←** or **PgUp** restores the previous step, or reverses an authored scene handoff. **Esc** returns to editing. **F** enters full screen and **U** hides the controls. Outside the presentation, objects that leave the scene are drawn faint so that successive versions of an equation do not pile up. A selected object is drawn in full.
+**Apply and present** starts the script at its opening. Advance with **→** or **PgDn** and return with **←** or **PgUp**. A camera cue takes its own advance. Moving back across a scene boundary reverses a compatible handoff.
+
+For class, choose **Menu → Present**. It starts on the current page and keeps the current cue if one is active. The class controls also work on pages without cues. Use **Menu → Set up clicker…** to test or assign the remote’s buttons. **F** toggles full screen. In the editor, **U** hides the interface. See [tablet and presenter controls](classroom.md) for the full key map and touch workflow.
+
+**Esc** leaves **Present** and restores the session you had open, including an active rehearsal. When you exit a rehearsal launched from **Steps**, **Esc** restores the original page, view, selection and panel, even after a page without animation. Leave rehearsal or close the preview before opening an editing menu. Objects that have left a scene appear faint in the editor so successive versions of an equation remain distinguishable. Selecting one shows it at full strength.
+
+During rehearsal you can annotate a cue with Pen or Highlighter. In **Present**, use the temporary pen on the class toolbar. The marks belong to the current position for the session. Undo or clear them without changing the saved page. To keep a note in the JSON, add it while editing.
+
+A chart slider stays live during the presentation. Drag it or press **▶** at any step. The curves and linked numbers respond where the chart is drawn, even after a scripted move, scale or rotation.
+
+- A chart created by the script, or a parameter used by a sweep or a linked number, keeps your adjustment for the scene. The next sweep starts from that value. Going back to an earlier step restores the earlier state. Reopening the scene starts from the saved value.
+- Other charts save the adjustment as an ordinary page edit.
+
+### Saving and editing a lesson
 
 **Save board (.json)** includes the compiled pages and presentation cues. Leave **Include editable scripts** checked to keep the page and lecture scripts in the same JSON. After reopening it, use **Page script…** or **Animation script…** to edit the embedded source. Clear the checkbox to share the presentation with its cues and animations while omitting the source text. **Save script** in the animation editor still exports a separate `.chemboard` file.
+
+If export offers **Save in parts**, save each suggested range. Each file opens independently. Keep the entire board open until all downloads are complete. If a single page exceeds the [limits](#compilation-limits), simplify it or remove large media before exporting. Keep an editable copy of the lesson source if you need to rebuild the complete sequence.
 
 To keep a manual variation of a scripted object, select it and press **Ctrl+D**. The duplicate gets its own name, such as `seed_copy`. Applying the script again rebuilds the original and keeps the copy. When you duplicate a whole group, the new members still share one name.
 
 Removing camera stops on a manually authored page preserves cue order. Use **Undo** to restore the views. To change camera stops generated by an editable script, edit the camera instructions in the script.
 
-Pen and Highlighter marks belong to the current presentation cue for the session. You can undo or clear those marks without changing the saved page.
-
-A chart slider stays live during the presentation. Drag it or press **▶** at any step, and the curves and the numbers that follow the chart respond. On a chart that the script created, and on any parameter that the script varies or that a number follows, what you do by hand belongs to the scene. It lasts until the script varies that parameter again (the sweep starts from where you left it) or until you go back to an earlier step. The chart keeps its saved value, so the slide starts the same way next time. On other charts the slider saves the value, as it does on any page. A chart that the script has moved, scaled or rotated answers where it is drawn.
-
 An image of a scripted page (**Export image (PNG)**, **Copy page image** and the image an assistant requests) leaves out the objects that have left the scene. Numbers that count and objects that move appear in their starting state. An image of a selection contains exactly what is selected.
 
 ## For AI assistants
 
-`get_page_script` returns the current page script, its available object names and a compact syntax reference. `set_page_script` applies a whole page script and reports a failed compilation by line. `name_objects` gives existing objects names so the Page script can animate them. These are Page script tools. Use the Animation editor in the board to compile full `.chemboard` lessons. [Connector guide](../connectors/README.md)
+`get_page_script` returns the current page script, its available object names and a compact syntax reference. An empty script can mean the source was omitted when the JSON was saved. Check `get_presentation` before overwriting a page that already has cues. Use `name_objects` to name hand-drawn objects and `set_page_script` to apply a whole page script. Inspect any `warnings` in the result. Compile full `.chemboard` lessons in the Animation editor. [Connector examples](../connectors/README.md#example-calls)
 
 ## Combine page scripts and scene transitions
 
 Open **Menu → Animation script…** for a multi-page lesson. Start a page with `scene "Title" [background #rrggbb]` or `cena "Título" [fundo #rrggbb]`. Put `page script` or `roteiro pagina` after its header to use the rich Page script commands on that scene. **Open file…** loads a plain-text `.chemboard` or `.txt` file. **Save script** saves the text as `.chemboard`. **Compile into new pages** builds the lesson after the current page. A board export with editable scripts stores each distinct full lesson script once, even when many pages share it.
+
+Each compilation adds new pages. Select the last page of an existing sequence before compiling another lesson so its pages stay together. **Page script…** can update an individual scripted page. If an edit would break a transition to or from a neighboring scene, ChemBoard keeps the page intact. Change the matching objects and transition together in **Animation script…** and compile the revised lesson.
 
 For a handoff, write `transition MS NAME [NAME ...]` or `transicao MS NOME [NOME ...]` in the receiving scene before its first cue. Use a duration from 100 to 6,000 ms. Separate the names with spaces. Each named object must be visible in the previous scene's final state and in the receiving scene's opening state. The poses must be compatible for a continuous handoff. For a plain text label, for example, keep its text and font the same across the boundary. In the example below, one click morphs the circle and counts to 100. The next click carries the rectangle to its new location.
 
@@ -236,7 +263,7 @@ Page-script effects preserve their timing within each cue. Formula poses that co
 
 `scene "Replay" from "Shape and measure"` adds another occurrence with the same background, objects, and cues. It starts at the original opening and advances normally with the clicker. In Portuguese, use `cena "Revisão" de "Shape and measure"`.
 
-`scene "A different total" using "Shape and measure"` keeps the background and object declarations so you can write new cues. In Portuguese, use `cena "Outro total" usando "Shape and measure"`. Here the reused scene inherits page-script syntax.
+`scene "A different total" using "Shape and measure"` keeps the background and object declarations so you can write new cues. In Portuguese, use `cena "Outro total" usando "Shape and measure"`. The reused scene inherits page-script syntax. Append the following block to the previous example before compiling.
 
 ```text
 scene "Replay" from "Shape and measure"
@@ -321,7 +348,7 @@ step "Move the marker along the curve"
 travel marker along routeName in 2s trail color blue
 ```
 
-`path` (`trajeto`) makes a smooth path through the given board coordinates. Add `polyline` (`angular`) for straight segments, or `hidden` (`oculto`) to hide the guide. `travel` (`percorre`) also accepts a named free line, arrow or ink stroke. `trail` (`rastro`) draws the part of the path already traveled. Going back removes the trail and restores the object's prior position.
+`path` (`trajeto`) makes a smooth path through 2 to 128 coordinate pairs. Add `polyline` (`angular`) for straight segments, or `hidden` (`oculto`) to hide the guide. `travel` (`percorre`) also accepts a named free line, arrow or ink stroke. `trail` (`rastro`) draws the part of the path already traveled. Going back removes the trail and restores the object's prior position.
 
 ## Areas and Riemann sums
 
