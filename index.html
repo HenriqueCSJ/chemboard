@@ -14471,6 +14471,17 @@ function factorial(n){
   if (n < 0 || !Number.isInteger(n) || n > 69) throw new Error('math');
   let r = 1; for (let i = 2; i <= n; i++) r *= i; return r;
 }
+function calcRealPower(base, exponent){
+  if (base === 0 && exponent < 0) throw new Error('math');
+  if (base >= 0 || Number.isInteger(exponent)) return Math.pow(base, exponent);
+  // A negative base has a real rational power only for an odd reduced denominator.
+  // Never round a near-fraction into one. Preserve large integer root indices too.
+  const index = 1 / exponent;
+  const ratio = Number.isSafeInteger(index) ? [1,index] : toFraction(exponent);
+  if (!ratio || !Number.isSafeInteger(ratio[0]) || ratio[1] % 2 === 0 || ratio[0]/ratio[1] !== exponent)
+    throw new Error('math');
+  return (ratio[0] % 2 ? -1 : 1) * Math.pow(-base, exponent);
+}
 function calcParse(toks,{x:tableX,sideEffects = true} = {}){
   let i = 0;
   const C = CALC;
@@ -14483,7 +14494,7 @@ function calcParse(toks,{x:tableX,sideEffects = true} = {}){
   };
   const toRad = x => C.angle === 'D' ? x * Math.PI / 180 : C.angle === 'G' ? x * Math.PI / 200 : x;
   const fromRad = x => C.angle === 'D' ? x * 180 / Math.PI : C.angle === 'G' ? x * 200 / Math.PI : x;
-  let transcendental = false;
+  let transcendental = false, coordinates = null;
   function err(){ const e = new Error('syntax'); e.pos = i; throw e; }
   function number(){
     let s = '';
@@ -14503,26 +14514,40 @@ function calcParse(toks,{x:tableX,sideEffects = true} = {}){
     } else if (s === '') err();
     return v;
   }
-  function args(){
+  let implicitClosures = 0;
+  function closeGroup(){
+    if (peek() === ')') i++;
+    else if (i === toks.length) implicitClosures++;
+    else err();
+  }
+  function args(fn){
     const out = [expr()];
-    while (peek() === ','){ i++; out.push(expr()); }
-    if (peek() === ')') i++; else if (peek() != null) err();
+    if (peek() === ',' && ['log(', 'frac(', 'Pol(', 'Rec('].includes(fn)){
+      i++; out.push(expr());
+    }
+    closeGroup();
     return out;
   }
   function primary(){
     const t = peek();
     if (t == null) err();
     if (/^[0-9.]$/.test(t) || t === 'E') return number();
-    if (t === '('){ i++; const v = expr(); if (peek() === ')') i++; else if (peek() != null) err(); return v; }
+    if (t === '('){ i++; const v = expr(); closeGroup(); return v; }
     if (t === 'pi'){ i++; transcendental = true; return Math.PI; }
     if (t === 'e'){ i++; transcendental = true; return Math.E; }
     if (t === 'Ans'){ i++; return C.ans; }
     if (t === 'Ran#'){ i++; transcendental = true; return Math.round(Math.random() * 1000) / 1000; }
-    if (/^v[A-FXYM]$/.test(t)){ i++; return t === 'vX' && tableX !== undefined ? tableX : C.vars[t[1]]; }
+    if (/^v[A-FXYM]$/.test(t)){
+      i++;
+      if (t === 'vX' && tableX !== undefined) return tableX;
+      if (coordinates && t === 'vX') return coordinates.r;
+      if (coordinates && t === 'vY') return coordinates.t;
+      return C.vars[t[1]];
+    }
     if (t.startsWith('stat:')){ i++; return calcStatValue(t.slice(5)); }
     if (/\($/.test(t)){
       i++;
-      const A = args();
+      const A = args(t);
       const x = A[0];
       transcendental = transcendental || !['abs(', 'Rnd(', 'frac('].includes(t);
       switch (t){
@@ -14548,13 +14573,13 @@ function calcParse(toks,{x:tableX,sideEffects = true} = {}){
         case 'Pol(': {
           if (A.length !== 2) err();
           const r = Math.hypot(A[0],A[1]), theta = fromRad(Math.atan2(A[1],A[0]));
-          if (sideEffects){ C.vars.X = r; C.vars.Y = theta; C.polMsg = {r,t:theta,kind:'Pol'}; }
+          if (sideEffects) coordinates = {r,t:theta,kind:'Pol'};
           return r;
         }
         case 'Rec(': {
           if (A.length !== 2) err();
           const xx = A[0]*Math.cos(toRad(A[1])), yy = A[0]*Math.sin(toRad(A[1]));
-          if (sideEffects){ C.vars.X = xx; C.vars.Y = yy; C.polMsg = {r:xx,t:yy,kind:'Rec'}; }
+          if (sideEffects) coordinates = {r:xx,t:yy,kind:'Rec'};
           return xx;
         }
       }
@@ -14589,16 +14614,17 @@ function calcParse(toks,{x:tableX,sideEffects = true} = {}){
   function power(){
     let v = postfix();
     for (;;){
-      if (peek() === '^('){ i++; const ex = expr(); if (peek() === ')') i++; else if (peek() != null) err();
-        if (v < 0 && !Number.isInteger(ex)){ const inv = 1 / ex; if (Number.isInteger(inv) && inv % 2 === 1) v = -Math.pow(-v, ex); else throw new Error('math'); }
-        else { if (v === 0 && ex < 0) throw new Error('math'); v = Math.pow(v, ex); }
+      if (peek() === '^('){
+        i++; const ex = expr(); closeGroup();
         if (!Number.isInteger(ex)) transcendental = true;
-        v = postfixOps(v);
-      } else if (peek() === 'xroot('){ i++; const rad = expr(); if (peek() === ')') i++; else if (peek() != null) err();
-        if (v === 0) throw new Error('math'); transcendental = true;
-        v = rad < 0 && Math.round(v) % 2 === 1 ? -Math.pow(-rad, 1 / v) : Math.pow(rad, 1 / v);
-        if (isNaN(v)) throw new Error('math');
+        v = calcRealPower(v,ex);
+      } else if (peek() === 'xroot('){
+        i++; const rad = expr(); closeGroup();
+        if (v === 0) throw new Error('math');
+        transcendental = true;
+        v = calcRealPower(rad,1/v);
       } else break;
+      v = postfixOps(v);
     }
     return v;
   }
@@ -14657,9 +14683,11 @@ function calcParse(toks,{x:tableX,sideEffects = true} = {}){
   }
   if (!toks.length) return {v: null};
   const v = expr();
-  if (i < toks.length){ if (toks[i] === ')'){ i++; } if (i < toks.length) err(); }
+  if (i !== toks.length) err();
   if (!isFinite(v) || Math.abs(v) >= 1e100) throw new Error('math');
-  return {v,transcendental,hasDecimal:toks.includes('.') || toks.includes('E'),
+  // Pol and Rec update X/Y only once the complete expression is valid.
+  if (coordinates){ C.vars.X = coordinates.r; C.vars.Y = coordinates.t; C.polMsg = coordinates; }
+  return {v,transcendental,implicitClosures,hasDecimal:toks.includes('.') || toks.includes('E'),
     hasFractionKey:toks.includes('frac') || toks.includes('frac(')};
 }
 function calcDefaultFraction(meta){
@@ -14960,7 +14988,8 @@ function calcToBoard(){
   let text = value;
   if (!literal){
     const tmp = document.createElement('div');
-    tmp.innerHTML = exprHTML(C.toks,-1,false).replace(/<sup>([^<]*)<\/sup>/g,(_,part) => toSup(part.replace('−','-')));
+    const completed = C.toks.concat(Array(C.resultMeta.implicitClosures).fill(')'));
+    tmp.innerHTML = exprHTML(completed,-1,false).replace(/<sup>([^<]*)<\/sup>/g,(_,part) => toSup(part.replace('−','-')));
     if (tmp.textContent !== value) text = tmp.textContent+' = '+value;
   }
   const T = S.settings.tools.text;
