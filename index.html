@@ -5940,7 +5940,8 @@ function addObj(o, opts = {}){
   if (!opts.silent) scheduleSave();
   return o;
 }
-function removeIds(ids, beforeRemove){
+// A borracha fornece seu próprio registro para agrupar uma passada inteira.
+function removeIds(ids, beforeRemove = pushUndo){
   const list = objs();
   const requested = new Set(ids);
   const set = new Set([...requested].filter(id => {
@@ -5962,7 +5963,7 @@ function removeIds(ids, beforeRemove){
     return 0;
   }
   closeMenus();
-  beforeRemove?.();
+  beforeRemove();
   // remover átomo remove ligações, colchetes e orbitais presos a ele
   for (const o of objs()){
     if (o.t === 'bond' && (set.has(o.a) || set.has(o.b))) set.add(o.id);
@@ -5981,16 +5982,17 @@ function removeIds(ids, beforeRemove){
   if (deleted < requested.size) flashHint('Destrave o objeto antes de editar.');
   return deleted;
 }
-function bringToFront(ids){
-  const set = new Set(ids);
-  const keep = objs().filter(o => !set.has(o.id)), moved = objs().filter(o => set.has(o.id));
-  page().objects = keep.concat(moved); afterChange();
+function moveLayers(ids, toFront){
+  const set = new Set(ids), list = objs(), keep = [], moved = [];
+  for (const o of list) (set.has(o.id) ? moved : keep).push(o);
+  const ordered = toFront ? keep.concat(moved) : moved.concat(keep);
+  if (ordered.every((o,i) => o === list[i])) return;
+  pushUndo();
+  page().objects = ordered;
+  afterChange();
 }
-function sendToBack(ids){
-  const set = new Set(ids);
-  const keep = objs().filter(o => !set.has(o.id)), moved = objs().filter(o => set.has(o.id));
-  page().objects = moved.concat(keep); afterChange();
-}
+function bringToFront(ids){ moveLayers(ids,true); }
+function sendToBack(ids){ moveLayers(ids,false); }
 
 /* ---------- salvamento automático (IndexedDB, com localStorage de reserva) ---------- */
 let _db = null;
@@ -9477,6 +9479,7 @@ function initPointer(){
   canvas.addEventListener('dblclick', onDblClick);
   canvas.addEventListener('contextmenu', e => {
     e.preventDefault();
+    if (stepActive() || animationPreview) return;
     const [x, y] = toWorld(e.clientX, e.clientY);
     if (typeof showContextMenu === 'function') showContextMenu(e.clientX, e.clientY, hitTest(x, y), x, y);
   });
@@ -9691,6 +9694,10 @@ function onCancel(e){
   touches.delete(e.pointerId);
   if (touches.size < 2) pinch = null;
   if (P && P.id === e.pointerId) cancelGesture();
+}
+function cancelPageGestures(){
+  if (P) cancelGesture();
+  touches.clear(); pinch = null;
 }
 function cancelGesture(){
   const gesture = P;
@@ -11350,8 +11357,8 @@ function initUI(){
   $('#zoomIn').onclick = () => zoomSmooth(innerWidth / 2, innerHeight / 2, 1.25);
   $('#zoomPct').onclick = () => fitAll(true);
   $('#pgPrev').innerHTML = icon('left', 16); $('#pgNext').innerHTML = icon('right', 16); $('#pgAdd').innerHTML = icon('plus', 16);
-  $('#pgPrev').onclick = () => gotoPage(S.doc.cur - 1);
-  $('#pgNext').onclick = () => gotoPage(S.doc.cur + 1);
+  $('#pgPrev').onclick = () => navigatePage(S.doc.cur - 1);
+  $('#pgNext').onclick = () => navigatePage(S.doc.cur + 1);
   $('#pgAdd').onclick = addPage;
   $('#pgLabel').onclick = e => openPageMenu(e.currentTarget);
   document.addEventListener('fullscreenchange', syncFullscreenButton);
@@ -11848,7 +11855,7 @@ function removeHydrogens(ids = [...S.sel]){
     }
   }
   if (!hydrogens.size){ flashHint('Nenhum H explícito na seleção.',2500); return; }
-  const count = removeIds([...hydrogens],pushUndo);
+  const count = removeIds([...hydrogens]);
   if (!count) return;
   updateSelectionUI();
   flashHint(tt('H removidos')+' · '+count,2500);
@@ -12204,7 +12211,7 @@ function openOtherModels(anchor){
 }
 function openPageMenu(anchor){
   const r = anchor.getBoundingClientRect();
-  const items = S.doc.pages.map((pg, i) => ({label: `${i + 1}. ${tt(pg.name)}`, on: i === S.doc.cur, fn: () => gotoPage(i)}));
+  const items = S.doc.pages.map((pg, i) => ({label: `${i + 1}. ${tt(pg.name)}`, on: i === S.doc.cur, fn: () => navigatePage(i)}));
   items.push('-', {label: 'Renomear página', fn: renamePage}, {label: 'Duplicar página', icon: 'dup', fn: duplicatePage}, {label: 'Excluir página', icon: 'trash', danger: true, fn: deletePage});
   const m = toggleAnchoredMenu(anchor,items,r.left,r.top - 10);
   if (!m) return;
@@ -12384,12 +12391,17 @@ function updatePageBar(){
   l.title = page().name;
   renderVisualSteps();
 }
+function navigatePage(i){
+  if (i < 0 || i >= S.doc.pages.length) return;
+  if (i !== S.doc.cur && stepRehearsal?.doc === S.doc && stepActive()) gotoPageStep(i, Math.sign(i - S.doc.cur));
+  else gotoPage(i);
+}
 function gotoPage(i, opts = {}){
   if (i < 0 || i >= S.doc.pages.length) return;
   resetEraserShake();
   closeMenus();
   if (i !== S.doc.cur){
-    if (P?.mode === 'erase' || P?.mode === 'rotate' || P?.mode === 'chain' || P?.mode === 'charge' || P?.mode === 'pair') cancelGesture();
+    cancelPageGestures();
     stopViewAnim(); STEP.bridge = null; MO.sel = null; S.moHover = null; S.moPreview = null;
   }
   if (S.editing) commitTextEdit();
@@ -12412,7 +12424,7 @@ function renamePage(){
 }
 function clearPage(){
   const msg = objs().some(o => o.lock) ? 'Objetos travados ficam na página. Você pode desfazer com Ctrl+Z.' : 'Você pode desfazer com Ctrl+Z.';
-  confirmDialog('Limpar esta página?', msg, 'Limpar página', () => { pushUndo(); removeIds(objs().map(o => o.id)); popUndoIfUnchanged(); });
+  confirmDialog('Limpar esta página?', msg, 'Limpar página', () => removeIds(objs().map(o => o.id)));
 }
 function newBoard(){
   confirmDialog('Começar um quadro novo?', 'O quadro atual será substituído. Salve antes se quiser guardá-lo.', 'Novo quadro', () => {
@@ -12748,8 +12760,8 @@ function commitTextEdit(cancel = false){
   if (o.id){
     const {fs, chem, math} = draft;
     if (s === o.s && fs === o.fs && chem === o.chem && math === o.math) return;
-    pushUndo();
     if (!s.trim()){ removeIds([o.id]); return; }
+    pushUndo();
     Object.assign(o, {s, fs, chem, math});
     afterChange();
   } else if (s.trim()){
@@ -13211,9 +13223,9 @@ function openBoardFile(text, mode){
     h('button', {class: 'btn', onclick: () => { closeModal(); load(true); }}, 'Adicionar ao quadro atual')]);
 }
 function loadBoardDoc(doc, assets, append){
-  if (P?.mode === 'erase' || P?.mode === 'rotate' || P?.mode === 'chain' || P?.mode === 'charge' || P?.mode === 'pair') cancelGesture();
   normalizeBoardDoc(doc, true);
   return prepareDocAssets(doc, assets).then(() => {
+    cancelPageGestures();
     if (S.editing) commitTextEdit();
     if (S.cellEdit) tableCommitEdit();
     if (S.crop) endCrop(true);
@@ -19947,9 +19959,8 @@ function formatBoardText(o){
   moEditText('Formatar texto…', o.s, value => {
     const s = formatBoardSource(value, o);
     if (s === o.s) return;
-    pushUndo();
-    if (s.trim()){ o.s = s; afterChange(); }
-    else removeIds([o.id]);
+    if (!s.trim()){ removeIds([o.id]); return; }
+    pushUndo(); o.s = s; afterChange();
   }, [], null, {board: o});
 }
 
@@ -20695,7 +20706,7 @@ function defineLousaTools(){
   defTool('clear_page', 'Clear unlocked content from the current page. Locked objects are preserved. Undo restores the cleared content.',
     {confirm: bool('Must be true')}, a => {
       if (a.confirm !== true) throw new Error('set confirm: true');
-      const deleted = removeIds(objs().map(o => o.id), pushUndo);
+      const deleted = removeIds(objs().map(o => o.id));
       return {ok: true, deleted};
     }, {required: ['confirm'], own: true});
   defTool('fit_view', 'Zoom and pan so that all content (or the given objects) is visible.', {ids: ids('Object ids to frame (default: everything)')}, a => {
@@ -21087,7 +21098,7 @@ function defineLousaTools(){
     }
     return {moved: a.ids.length};
   }, {required: ['ids']});
-  defTool('delete_objects', 'Delete objects (deleting an atom also removes its bonds and attached orbitals).', {ids: ids('Object ids')}, a => { a.ids.forEach(id => apiObj(id)); return {deleted: removeIds(a.ids)}; }, {required: ['ids']});
+  defTool('delete_objects', 'Delete objects (deleting an atom also removes its bonds and attached orbitals).', {ids: ids('Object ids')}, a => { a.ids.forEach(id => apiObj(id)); return {deleted: removeIds(a.ids)}; }, {required: ['ids'], own: true});
   defTool('set_color', 'Set the color of objects.', {ids: ids('Object ids'), color: COLOR_SCHEMA}, a => { const c = apiColor(a.color), targets = a.ids.map(id => apiRequireEditable(apiObj(id))); targets.forEach(o => { o.c = c; }); return {count: targets.length}; }, {required: ['ids', 'color']});
   defTool('select', 'Select objects on the board (so the teacher sees them highlighted); empty list clears the selection.', {ids: ids('Object ids')}, a => { S.sel = new Set((a.ids || []).filter(id => getObj(id))); updateSelectionUI(); S.dirty = true; return {selected: S.sel.size}; }, {mutates: false});
 
@@ -26671,6 +26682,7 @@ function stepGo(j, opts = {}){
   const pg = page(), T = stepTimeline(pg);
   j = clamp(j, 0, T.n - 1);
   const wasActive = stepActive(), prev = wasActive ? STEP.p : null;
+  if (!wasActive) closeMenus();
   const from = opts.arrive ? -1 : prev;
   LC_VIEW.clear();
   STEP.pg = pg.id; STEP.p = j; STEP.from = from == null ? -1 : from;
@@ -26727,7 +26739,7 @@ function stepExit(msg, returnToSteps = false){
 /* → (dir = 1) e ← (dir = −1). Devolve null quando a página não tem passo a passo (vale o comportamento das paradas). */
 function stepNav(dir){
   const pg = page(), T = stepTimeline(pg);
-  if (!T.has) return null;
+  if (!T.has && !stepActive()) return null;
   if (S.editing) commitTextEdit();
   if (!stepActive()){
     if (dir < 0) return null;
@@ -26748,7 +26760,8 @@ function stepNav(dir){
 /* Emenda duas páginas de apresentação pelo primeiro ou último passo, conforme o sentido. */
 function stepArrive(dir, bridge){
   const pg = page(), T = stepTimeline(pg);
-  if (T.has) stepGo(dir > 0 ? 0 : T.n - 1, {
+  // No ensaio, a página sem passos ainda tem uma posição por parada e mantém o retorno por Esc.
+  if (T.has || stepRehearsal?.doc === S.doc) stepGo(dir > 0 ? 0 : T.n - 1, {
     arrive:true, animate:dir > 0 && !bridge && (pg.motionLesson?.kind !== 'scene' || pg.motionLesson.pageSyntax), bridge
   });
   else { STEP.pg = null; stepRehearsal = null; updateStepBar(true); }
@@ -26776,7 +26789,7 @@ function gotoPageStep(i, dir){
 }
 function stepRestart(){
   const pg = page(), T = stepTimeline(pg);
-  if (!T.has) return;
+  if (!T.has && !stepActive()) return;
   STEP.pg = null;
   if (pg.stops && pg.stops.length){ STOPAT.set(pg.id, 0); }
   stepGo(0, fxIntro(pg, T, 0));
@@ -26792,7 +26805,7 @@ function updateStepBar(force){
   if (!bar) return;
   const pg = page(), T = stepTimeline(pg), act = stepActive();
   const live = AN_RUNS.some(r => r.pg === pg.id);
-  const on = T.has || live;
+  const on = T.has || act || live;
   const cueName = (Array.isArray(pg.scriptCues) && pg.scriptCues.find(cue => Array.isArray(cue?.at) && T.P(cue.at) === STEP.p)?.label) ||
     pg.motionLesson?.cues?.[STEP.p] || tt(pg.name);
   const sig = [pg.id, on, act, act ? STEP.p : -1, T.n, ACLK.paused, stepsPrefs().speed, LANG, live].join('|');
@@ -26808,7 +26821,7 @@ function updateStepBar(force){
   const pauseBtn = btn(ACLK.paused ? 'play' : 'pause', ACLK.paused ? 'Continuar as animações' : 'Pausar as animações', () => animSetPaused(!ACLK.paused));
   pauseBtn.setAttribute('aria-label',stepsText('Pausa das animações','Animation pause'));
   pauseBtn.setAttribute('aria-pressed',String(ACLK.paused));
-  if (!T.has){
+  if (!T.has && !act){
     bar.append(pauseBtn, speedBtn, btn('x', 'Parar as animações (Esc)', animStopAll));
     return;
   }
@@ -26822,7 +26835,7 @@ function updateStepBar(force){
   bar.append(
     btn('first', 'Voltar ao começo da página', stepRestart),
     btn('left', 'Passo anterior (←)', () => stepStop(-1)),
-    h('span', {class: 'zp sblab', title: cueName}, `${STEP.p} / ${T.n - 1}`),
+    h('span', {class: 'zp sblab', title: cueName}, T.has ? `${STEP.p} / ${T.n - 1}` : `${tt('Página')} ${S.doc.cur + 1}`),
     btn('right', 'Próximo passo (→)', () => stepStop(1)),
     h('span', {class: 'sbsep'}),
     pauseBtn, speedBtn, inkClear,
