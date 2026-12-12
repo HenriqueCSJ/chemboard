@@ -154,7 +154,9 @@ Open a board JSON in **Menu → Open board…**. To read or edit a standalone `.
 | Protect a finished drawing | Right-click an object and choose **Lock**, or use the lock icon on a selection. Right-click a locked object and choose **Unlock** when you need to edit it. |
 | Share the lesson | **Save board (.json)** keeps the pages, cues, animations and embedded local media in one file. **Include editable scripts** also saves the source text. **Export image (PNG)** captures the page or selection as a still image. |
 
-Board JSON files can be up to 64 MiB. For larger lessons, split the board into files or reduce embedded media. A rejected import keeps the current board open. Undo keeps recent edits within a shared limit across pages.
+Board JSON files can be up to 64 MiB. Dense handwriting can also reach the object and point limit. If you see **Save in parts**, click each suggested page range in turn. Each file opens independently with its own media. The board on screen stays intact. If a single page is too complex, spread its content across pages. If media is missing, reinsert it or remove the affected item before saving.
+
+A rejected import keeps the current board open. Undo keeps recent edits within a shared limit across pages. During rehearsal, **Esc** returns to the original Steps panel and selection even after you advance onto a page without cues.
 
 While presenting, use Pen or Highlighter to annotate the current cue. The marks stay with that cue for the session. The step toolbar clears them, and **Ctrl+Z** undoes the last annotation on the current cue.
 
@@ -247,7 +249,7 @@ The app entry point is [`index.html`](index.html). The [example boards](examples
 
 The app version lives in [`package.json`](package.json). Use `npm version <version> --no-git-tag-version` to update the package and lockfile, then run `npm run build` to embed the version in the offline HTML. Tag the checked commit with the matching `v<version>`.
 
-The board JSON codec lives in [`src/board-file.mjs`](src/board-file.mjs), and the reaction coefficient solver lives in [`src/reaction-balance.mjs`](src/reaction-balance.mjs). The calculator tools are bundled from [`src/calculator-tools.mjs`](src/calculator-tools.mjs). Run `npm ci` and `npm run build` to refresh the embedded modules and example source in `index.html`. Run `npm run check:offline` to check that the committed HTML matches the source. `npm test` checks JSON, coefficient balancing, calculator behavior, and the intermolecular model. `npm run test:browser` opens the HTML directly with networking disabled and uses Edge on Windows or Playwright Chromium elsewhere. For Chromium, run `npx playwright install chromium` once.
+The board JSON codec lives in [`src/board-file.mjs`](src/board-file.mjs), and the reaction coefficient solver lives in [`src/reaction-balance.mjs`](src/reaction-balance.mjs). The calculator tools are bundled from [`src/calculator-tools.mjs`](src/calculator-tools.mjs). Run `npm ci` and `npm run build` to refresh the embedded modules and example source in `index.html`. Run `npm run check:offline` to check that the committed HTML matches the source. `npm test` checks JSON, coefficient balancing, calculator behavior, and the intermolecular model. `npm run test:browser` opens the HTML directly with networking disabled and uses Edge on Windows or Playwright Chromium elsewhere. For Chromium, run `npx playwright install chromium` once. Run `npm ci --prefix connectors` and `npm --prefix connectors test` to check the MCP companion and its providers.
 
 The Pages check runs after each push to `main` and daily. It compares the public homepage, lesson downloads and media with the current branch, allowing time for deployment to propagate. [Pages verification runs](https://github.com/HenriqueCSJ/chemboard/actions/workflows/verify-pages.yml)
 

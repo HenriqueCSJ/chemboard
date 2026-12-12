@@ -141,7 +141,9 @@ Abra um quadro JSON em **Menu → Abrir quadro…**. Para ler ou editar um arqui
 - Clique com o botão direito e escolha **Travar** para proteger um objeto. Use **Destravar** quando quiser editá-lo de novo.
 - Use **Salvar quadro (.json)** para guardar as páginas, os passos, as animações e as mídias locais incorporadas. Marque **Incluir roteiros editáveis** para levar também o texto dos roteiros. **Exportar imagem (PNG)** captura a página atual ou os objetos selecionados.
 
-A caneta e o marca-texto criam anotações no passo atual durante a sessão. Use **Ctrl+Z** ou a barra de passos para apagá-las. O JSON do quadro aceita até 64 MiB. Para aulas maiores, divida o quadro ou reduza a mídia incorporada. Uma importação recusada mantém o quadro aberto. O histórico de desfazer é compartilhado entre as páginas e preserva as edições recentes.
+A caneta e o marca-texto criam anotações no passo atual durante a sessão. Use **Ctrl+Z** ou a barra de passos para apagá-las. Durante o ensaio, **Esc** recupera o painel Passos e a seleção de origem mesmo depois de avançar para uma página sem passos. O histórico de desfazer é compartilhado entre as páginas e preserva as edições recentes.
+
+O JSON do quadro aceita até 64 MiB. Muitos traços à mão livre também podem atingir o limite de objetos e pontos. Se aparecer **Salvar em partes**, clique em cada intervalo de páginas na sequência. Cada arquivo abre separadamente com as mídias correspondentes. O quadro na tela continua inteiro. Se uma única página exceder o limite, distribua o conteúdo entre páginas. Se faltar uma mídia, reinsira ou remova o item antes de salvar. Uma importação recusada mantém o quadro aberto.
 
 ### Monte passos pela interface
 

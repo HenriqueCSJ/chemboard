@@ -22,5 +22,7 @@ jobs:
       - run: npm ci
       - run: npm run check:offline
       - run: npm test
+      - run: npm ci --prefix connectors
+      - run: npm --prefix connectors test
       - run: npx playwright install --with-deps chromium
       - run: npm run test:browser
