@@ -36,7 +36,8 @@ test('pinch uses the current finger position and hands off to a pan without leav
   await finger('Move', 1, 400, 300);
   await finger('Start', 2, 600, 300);
   await finger('Move', 2, 700, 300);
-  expect((await currentPage(page)).view).toEqual({s: 1.5, ox: -200, oy: -150});
+  // Chromium can acknowledge the touch command before it dispatches pointermove.
+  await expect.poll(async () => (await currentPage(page)).view).toEqual({s: 1.5, ox: -200, oy: -150});
 
   await finger('End', 2, 700, 300);
   await finger('Move', 1, 440, 320);
