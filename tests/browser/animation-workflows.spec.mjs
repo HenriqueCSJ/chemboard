@@ -589,3 +589,22 @@ for (const {size, zoom} of [{size:0.45,zoom:1.6}, {size:1.6,zoom:0.85}]) {
     expect(result.centerError).toBeLessThan(1);
   });
 }
+
+test('Animate reaction distinguishes an impossible mixture from multiple valid ratios', async ({page}) => {
+  // H2 + H2O -> O2 + H2O2 has no positive balance.
+  const chain = (name, elements, start) => [...elements].flatMap((el,i) => {
+    const id = name+i;
+    return [atom(id, el, start+45*i, 300),
+      ...(i ? [bond('link'+id, name+(i-1), id, name === 'oxygen' ? 2 : 1)] : [])];
+  });
+  await openFixture(page, [
+    ...chain('hydrogen','HH',160),...chain('water','HOH',320),
+    waterReaction().find(o => o.id === 'reaction-arrow'),
+    ...chain('oxygen','OO',760),...chain('peroxide','HOOH',930),
+  ]);
+  await page.mouse.click(600,300);
+  await page.getByRole('button',{name:'Animar reação',exact:true}).click();
+  const dialog = page.getByRole('dialog',{name:'Coeficientes da reação'});
+  await expect(dialog.getByRole('status')).toContainText('Nenhum conjunto de coeficientes positivos');
+  await expect(dialog.getByRole('button',{name:'Pré-visualizar reação'})).toBeDisabled();
+});

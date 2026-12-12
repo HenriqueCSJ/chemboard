@@ -29828,7 +29828,7 @@ function drawnReactionBalanced({R,P}){
     reactionNetCharge(R.atoms,R.other) === reactionNetCharge(P.atoms,P.other);
 }
 /* BEGIN GENERATED REACTION BALANCE */
-var ReactionBalanceSolver=(()=>{var S=Object.defineProperty;var E=Object.getOwnPropertyDescriptor;var N=Object.getOwnPropertyNames;var B=Object.prototype.hasOwnProperty;var C=(n,t)=>{for(var i in t)S(n,i,{get:t[i],enumerable:!0})},M=(n,t,i,s)=>{if(t&&typeof t=="object"||typeof t=="function")for(let o of N(t))!B.call(n,o)&&o!==i&&S(n,o,{get:()=>t[o],enumerable:!(s=E(t,o))||s.enumerable});return n};var R=n=>M(S({},"__esModule",{value:!0}),n);var _={};C(_,{solveReactionCoefficients:()=>D});var w=n=>n<0n?-n:n;function I(n,t){for(n=w(n),t=w(t);t;)[n,t]=[t,n%t];return n}function q(n,t){let i=[];for(let s=0;s<t&&i.length<n.length;s++){let o=i.length,d=n.findIndex((r,f)=>f>=o&&r[s]!==0n);if(d<0)continue;[n[o],n[d]]=[n[d],n[o]];let m=n[o];for(let r=0;r<n.length;r++){let f=n[r],p=f[s];if(r===o||!p)continue;let u=I(m[s],p),g=m[s]/u,v=p/u,h=f.map((a,k)=>g*a-v*m[k]),l=h.reduce(I,0n);n[r]=l>1n?h.map(a=>a/l):h}i.push(s)}return i}function z({counts:n,charge:t=0}={}){return n instanceof Map&&n.size>0&&[...n].every(([i,s])=>typeof i=="string"&&Number.isSafeInteger(s)&&s>0)&&Number.isSafeInteger(t)}function D(n,t,i=99){let s=[...n,...t];if(!n.length||!t.length||!s.every(z))return{kind:"impossible"};if(!Number.isSafeInteger(i)||i<1)return{kind:"limit"};let o=e=>new Set(e.flatMap(({counts:c})=>[...c.keys()])),d=o(n),m=o(t),r=[...new Set([...d,...m])].sort(),f=r.filter(e=>!d.has(e)||!m.has(e));if(f.length)return{kind:"missing",elements:f};let p=e=>s.map((c,b)=>BigInt(e(c))*(b<n.length?1n:-1n)),u=r.map(e=>p(({counts:c})=>c.get(e)??0));if(s.some(({charge:e})=>e)&&u.push(p(({charge:e=0})=>e)),s.length>u.length+1)return{kind:"ambiguous"};let g=q(u,s.length);if(g.length===s.length)return{kind:"impossible"};if(g.length!==s.length-1)return{kind:"ambiguous"};let v=s.findIndex((e,c)=>!g.includes(c)),h=g.reduce((e,c,b)=>{let y=w(u[b][c]);return e*(y/I(e,y))},1n),l=s.map(()=>0n);if(l[v]=h,g.forEach((e,c)=>{l[e]=-u[c][v]*h/u[c][e]}),l.some(e=>e<=0n))return{kind:"impossible"};let a=l.reduce(I,0n),k=l.map(e=>e/a);return k.some(e=>e>BigInt(i))?{kind:"limit"}:{kind:"unique",counts:k.map(Number)}}return R(_);})();
+var ReactionBalanceSolver=(()=>{var I=Object.defineProperty;var M=Object.getOwnPropertyDescriptor;var _=Object.getOwnPropertyNames;var C=Object.prototype.hasOwnProperty;var R=(n,e)=>{for(var o in e)I(n,o,{get:e[o],enumerable:!0})},q=(n,e,o,t)=>{if(e&&typeof e=="object"||typeof e=="function")for(let i of _(e))!C.call(n,i)&&i!==o&&I(n,i,{get:()=>e[i],enumerable:!(t=M(e,i))||t.enumerable});return n};var w=n=>q(I({},"__esModule",{value:!0}),n);var j={};R(j,{solveReactionCoefficients:()=>K});var b=n=>n<0n?-n:n;function v(n,e){for(n=b(n),e=b(e);e;)[n,e]=[e,n%e];return n}function E(n,e,o){n[e][o]<0n&&(n[e]=n[e].map(i=>-i));let t=n[e];for(let i=0;i<n.length;i++){let c=n[i],l=c[o];if(i===e||!l)continue;let d=v(t[o],l),p=t[o]/d,m=l/d,r=c.map((f,a)=>p*f-m*t[a]),g=r.reduce(v,0n);n[i]=g>1n?r.map(f=>f/g):r}}function z(n,e){let o=[];for(let t=0;t<e&&o.length<n.length;t++){let i=o.length,c=n.findIndex((l,d)=>d>=i&&l[t]!==0n);c<0||([n[i],n[c]]=[n[c],n[i]],E(n,i,t),o.push(t))}return o}function A(n,e,o){for(;;){let t=-1;for(let c=0;c<e.length;c++)t>=0&&e[c]>e[t]||n[c].reduce((l,d)=>l+d,0n)>0n&&(t=c);if(t<0)return"ambiguous";let i=n[t].findIndex(c=>c<0n);if(i<0)return"impossible";if(o--<=0)return"undetermined";E(n,t,i),e[t]=i}}function D({counts:n,charge:e=0}={}){return n instanceof Map&&n.size>0&&[...n].every(([o,t])=>typeof o=="string"&&Number.isSafeInteger(t)&&t>0)&&Number.isSafeInteger(e)}function K(n,e,o=99){let t=[...n,...e];if(!n.length||!e.length||!t.every(D))return{kind:"impossible"};if(!Number.isSafeInteger(o)||o<1)return{kind:"limit"};let i=s=>new Set(s.flatMap(({counts:u})=>[...u.keys()])),c=i(n),l=i(e),d=[...new Set([...c,...l])].sort(),p=d.filter(s=>!c.has(s)||!l.has(s));if(p.length)return{kind:"missing",elements:p};let m=s=>t.map((u,k)=>BigInt(s(u))*(k<n.length?1n:-1n)),r=d.map(s=>m(({counts:u})=>u.get(s)??0));t.some(({charge:s})=>s)&&r.push(m(({charge:s=0})=>s));let g=Math.floor(1e6/(r.length*t.length));if(t.length>r.length+1&&g<r.length)return{kind:"undetermined"};let f=z(r,t.length);if(f.length===t.length)return{kind:"impossible"};if(f.length!==t.length-1)return{kind:A(r,f,g-f.length)};let a=t.findIndex((s,u)=>!f.includes(u)),S=f.reduce((s,u,k)=>{let B=b(r[k][u]);return s*(B/v(s,B))},1n),h=t.map(()=>0n);if(h[a]=S,f.forEach((s,u)=>{h[s]=-r[u][a]*S/r[u][s]}),h.some(s=>s<=0n))return{kind:"impossible"};let N=h.reduce(v,0n),y=h.map(s=>s/N);return y.some(s=>s>BigInt(o))?{kind:"limit"}:{kind:"unique",counts:y.map(Number)}}return w(j);})();
 /* END GENERATED REACTION BALANCE */
 const isLargeReaction = atoms => atoms > 18;
 const reactionMorphDuration = atoms => anDur(AN_MORPH + clamp((atoms-18)*85,0,3500));
@@ -30465,6 +30465,22 @@ function createReactionCopiesPage(left,right){
   updateStepBar(true);
   return true;
 }
+function reactionSolutionNote(solution){
+  const pt = stepsText;
+  const notes = {
+    unique: pt('Coeficientes calculados a partir das estruturas desenhadas.','Coefficients calculated from the drawn structures.'),
+    missing: pt('Elementos ausentes de um lado: ','Elements missing from one side: ')+(solution.elements || []).join(', ')+'.',
+    ambiguous: pt('As estruturas não determinam uma única proporção. Informe os coeficientes.',
+      'The structures do not determine a unique ratio. Enter the coefficients.'),
+    impossible: pt('Nenhum conjunto de coeficientes positivos conserva átomos e carga. Confira as estruturas selecionadas.',
+      'No set of positive coefficients conserves atoms and charge. Check the selected structures.'),
+    undetermined: pt('Não foi possível confirmar uma proporção válida. Confira as estruturas selecionadas.',
+      'A valid ratio could not be confirmed. Check the selected structures.'),
+    limit: pt('Os coeficientes calculados ultrapassam o limite de 99 cópias por espécie.',
+      'The calculated coefficients exceed 99 copies per species.')
+  };
+  return notes[solution.kind] || '';
+}
 function openReactionCopies(left,right){
   const source = page(), atRevision = S.rev, pt = stepsText, limit = 99;
   // Keep the species inventory immutable while the author edits proposed counts.
@@ -30473,16 +30489,6 @@ function openReactionCopies(left,right){
   const rows = [...left,...right];
   const solution = ReactionBalanceSolver.solveReactionCoefficients(left,right,limit);
   if (solution.kind === 'unique') rows.forEach((row,i) => { row.count = solution.counts[i]; });
-  const notes = {
-    unique: pt('Coeficientes calculados a partir das estruturas desenhadas.','Coefficients calculated from the drawn structures.'),
-    missing: pt('Elementos ausentes de um lado: ','Elements missing from one side: ')+(solution.elements || []).join(', ')+'.',
-    ambiguous: pt('As estruturas não determinam uma única proporção. Informe os coeficientes.',
-      'The structures do not determine a unique ratio. Enter the coefficients.'),
-    impossible: pt('Nenhum conjunto de coeficientes positivos conserva átomos e carga. Confira as estruturas selecionadas.',
-      'No set of positive coefficients conserves atoms and charge. Check the selected structures.'),
-    limit: pt('Os coeficientes calculados ultrapassam o limite de 99 cópias por espécie.',
-      'The calculated coefficients exceed 99 copies per species.')
-  };
   const summary = h('p',{class:'mtext',role:'status'});
   const create = h('button',{type:'button',class:'btn',disabled:true},pt('Criar página da reação','Create reaction page'));
   const sideSection = (group,title) => {
@@ -30518,7 +30524,7 @@ function openReactionCopies(left,right){
     }
   };
   modal(pt('Coeficientes da reação','Reaction coefficients'),h('div',{class:'reaction-copies'},
-    h('p',{class:'mtext'},notes[solution.kind]),sideSection(left,pt('Reagentes','Reactants')),
+    h('p',{class:'mtext'},reactionSolutionNote(solution)),sideSection(left,pt('Reagentes','Reactants')),
     sideSection(right,pt('Produtos','Products')),summary),[
       h('button',{type:'button',class:'btn ghost',onclick:closeModal},pt('Cancelar','Cancel')),create
     ],'reaction-copy-dialog');
@@ -30635,11 +30641,9 @@ function openAnimateReaction(arrow, cue, mode){
     const inputs = new Map();
     function update(){
       const warning = check();
-      const explanation = solution.kind === 'missing'
-        ? t('Elementos ausentes de um lado: ', 'Elements missing from one side: ')+solution.elements.join(', ')+'. '
-        : solution.kind === 'ambiguous'
-          ? t('Ajuste os coeficientes para obter o balanço. ', 'Adjust the coefficients to balance the reaction. ') : '';
-      status.textContent = warning ? explanation+warning : equation();
+      const explanation = solution.kind === 'unique' || !included(left).length || !included(right).length
+        ? '' : reactionSolutionNote(solution);
+      status.textContent = warning ? [explanation,warning].filter(Boolean).join(' ') : equation();
       submit.disabled = !!warning;
     }
     const section = (group, title, as) => {
