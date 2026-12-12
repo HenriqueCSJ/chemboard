@@ -2,7 +2,7 @@
 
 The ChemBoard companion connects the open board to MCP clients and to the in-board assistant. Use your chat client to read, draw, and control presentations, or press **J** in ChemBoard and choose a model configured on the companion.
 
-This guide covers ChemBoard **0.1.0** and companion **1.0.0**. The board supplies its own tool catalog at pairing, so a different app build can expose different tools through the same companion.
+This guide covers ChemBoard [v0.2.0-rc.1](../CHANGELOG.md) and companion **1.0.0**. The board supplies its own tool catalog at pairing, so a different app build can expose different tools through the same companion.
 
 [Application guide](../README.md) · [Configuração em português](#resumo-em-português) · [Script reference](../docs/scenes.md) · [Tool catalog](#board-capabilities) · [Example calls](#example-calls)
 
@@ -87,7 +87,7 @@ If the browser offers `document.modelContext` or `navigator.modelContext` with `
 
 ## Board capabilities
 
-ChemBoard 0.1.0 registers **81 MCP tools**. Use the paired board’s `tools/list` response for the JSON schemas and required arguments. Start with `get_board` to read world coordinates, object IDs, the selection, lock owners, and drawing defaults. Page, table row, table column and camera stop indices are zero-based. The world x-axis points right and the y-axis points down.
+This version of ChemBoard registers **81 MCP tools**. Use the paired board’s `tools/list` response for the JSON schemas and required arguments. Start with `get_board` to read world coordinates, object IDs, the selection, lock owners, and drawing defaults. Page, table row, table column and camera stop indices are zero-based. The world x-axis points right and the y-axis points down.
 
 | Task | Tools |
 | --- | --- |

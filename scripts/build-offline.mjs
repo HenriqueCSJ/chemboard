@@ -1,14 +1,15 @@
 import { readFile, writeFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
 import { build } from 'esbuild';
+import { appVersion, checkNotes, stampVersion } from './app-version.mjs';
 
-const index = new URL('../index.html', import.meta.url);
-const packageFile = new URL('../package.json', import.meta.url);
-const { version } = JSON.parse(await readFile(packageFile, 'utf8'));
-if (typeof version !== 'string' || !/^\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?(?:\+[0-9A-Za-z.-]+)?$/.test(version)) {
-  throw new Error('Set a valid app version in package.json.');
-}
-const versionTag = /(<meta name="chemboard-version" content=")[^"]*(">)/;
+const root = new URL('../', import.meta.url);
+const read = file => readFile(new URL(file, root), 'utf8');
+const version = appVersion(JSON.parse(await read('package.json')), JSON.parse(await read('package-lock.json')));
+const check = process.argv.includes('--check');
+if (check) checkNotes(await read('CHANGELOG.md'), version);
+
+const versionedDocs = ['README.md', 'docs/README.pt-BR.md', 'docs/scenes.md', 'docs/roteiros.pt-BR.md', 'connectors/README.md'];
 const sections = [
   {
     name: 'classroom clicker',
@@ -42,13 +43,12 @@ const sections = [
   },
 ];
 
-const html = await readFile(index, 'utf8');
+const html = await read('index.html');
 const exampleMarker = /(\/\* BEGIN GENERATED EXAMPLE LESSON \*\/)(\r?\n)[\s\S]*?(\/\* END GENERATED EXAMPLE LESSON \*\/)/;
 if (!exampleMarker.test(html)) throw new Error('Missing example lesson markers in index.html.');
 const exampleFile = new URL('../examples/quimica-em-movimento.chemboard', import.meta.url);
 const exampleSource = (await readFile(exampleFile, 'utf8')).replace(/\r\n?/g, '\n');
 const exampleLiteral = JSON.stringify(exampleSource).replaceAll('<', '\\u003c');
-if (!versionTag.test(html)) throw new Error('Missing ChemBoard version tag in index.html.');
 const bundles = await Promise.all(sections.map(async ({ name, source, globalName, marker }) => {
   if (!marker.test(html)) throw new Error('Missing ' + name + ' markers in index.html.');
   const { outputFiles: [output] } = await build({
@@ -66,13 +66,15 @@ const bundles = await Promise.all(sections.map(async ({ name, source, globalName
 bundles.push({ marker: exampleMarker, content: 'const EXAMPLE_LESSON = ' + exampleLiteral + ';' });
 
 const built = bundles.reduce((current, { marker, content }) =>
-  current.replace(marker, (_, start, newline, end) => start + newline + content + newline + end), html)
-  .replace(versionTag, (_, start, end) => start + version + end);
-if (process.argv.includes('--check')) {
-  if (built !== html) {
-    console.error('The embedded modules, example lesson or app version are stale. Run npm run build.');
-    process.exitCode = 1;
-  }
-} else if (built !== html) {
-  await writeFile(index, built);
+  current.replace(marker, (_, start, newline, end) => start + newline + content + newline + end), html);
+
+const updates = new Map();
+for (const file of ['index.html', ...versionedDocs]) {
+  const original = file === 'index.html' ? html : await read(file);
+  const stamped = stampVersion(file, file === 'index.html' ? built : original, version);
+  if (stamped !== original) updates.set(file, stamped);
 }
+if (check && updates.size) {
+  throw new Error(`Stale generated content in ${[...updates.keys()].join(', ')}. Run npm run build.`);
+}
+for (const [file, content] of updates) await writeFile(new URL(file, root), content);

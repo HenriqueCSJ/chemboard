@@ -1,6 +1,6 @@
-# Roteiros do ChemBoard 0.1.0
+# Roteiros do ChemBoard
 
-[Guia do ChemBoard](README.pt-BR.md) · [Tablet e passador de slides](aula.pt-BR.md) · [Referência bilíngue de comandos](scenes.md)
+[v0.2.0-rc.1](../CHANGELOG.md) · [Guia do ChemBoard](README.pt-BR.md) · [Tablet e passador de slides](aula.pt-BR.md) · [Referência bilíngue de comandos](scenes.md)
 
 Comece pelo [primeiro roteiro](#primeiro-roteiro-de-página) para testar uma animação em dois passos. Depois experimente [controles deslizantes](#repetições-e-parâmetros), [reações e modelos 3D](#reações-e-modelos-3d) ou uma [aula com transições](#aula-com-transição-entre-páginas).
 

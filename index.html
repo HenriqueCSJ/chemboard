@@ -7,7 +7,7 @@
 <title>ChemBoard</title>
 <meta name="description" content="ChemBoard, an interactive whiteboard for teaching chemistry.">
 <!-- App version generated from package.json by npm run build. -->
-<meta name="chemboard-version" content="0.1.0">
+<meta name="chemboard-version" content="0.2.0-rc.1">
 <link rel="icon" href="./favicon.png" type="image/png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -12675,9 +12675,12 @@ function promptDialog(title, value, fn){
 
 function openAbout(){
   const version = $('meta[name="chemboard-version"]').content;
+  const channel = version.includes('-rc.') ? stepsText('Candidata a lançamento','Release candidate') :
+    version.includes('-') ? stepsText('Pré-lançamento','Pre-release') : stepsText('Lançamento','Release');
   const email = 'henriquecsj@ufrrjj.br';
   const details = h('dl',{class:'about-details'},
     h('dt',{},'Versão'),h('dd',{},version),
+    h('dt',{},stepsText('Canal','Channel')),h('dd',{},channel),
     h('dt',{},'Criado por'),h('dd',{},'Henrique C. S. Junior'),
     h('dt',{},'Contato'),h('dd',{},h('a',{href:'mailto:'+email},email)));
   const dialog = modal('Sobre o ChemBoard',h('div',{},

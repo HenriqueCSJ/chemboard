@@ -1,6 +1,6 @@
 # ChemBoard script reference
 
-ChemBoard 0.1.0 · [Guia em português](roteiros.pt-BR.md) · [App guide](../README.md) · [Tablet and presenter controls](classroom.md)
+ChemBoard [v0.2.0-rc.1](../CHANGELOG.md) · [Guia em português](roteiros.pt-BR.md) · [App guide](../README.md) · [Tablet and presenter controls](classroom.md)
 
 Choose an editor by what you want to keep. **Page script** changes one existing page. **Animation script** inserts a new sequence of pages. **Steps** lets you build or rehearse a sequence visually.
 
@@ -168,7 +168,7 @@ In Portuguese, use `defina`, `atribua`, `para i = 1 até 3 [passo valor]`, `enqu
 
 ### Compilation limits
 
-| Scope | Limits in 0.1.0 |
+| Scope | Limits in this version |
 | --- | --- |
 | Page script | Up to 1,000,000 characters, 12,000 instructions, 1,024 steps and camera stops combined. |
 | Loop expansion | Up to 4,096 iterations across all loops, 24 nested levels, 12,000 executed instructions and 1,000,000 characters of expanded instructions. |

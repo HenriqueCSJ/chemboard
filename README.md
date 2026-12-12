@@ -11,6 +11,8 @@
   <a href="docs/README.pt-BR.md">Português do Brasil</a>
 </p>
 
+**Version in this checkout** · [v0.2.0-rc.1](CHANGELOG.md) · [Release guide](docs/releases.md)
+
 ChemBoard is a chemistry whiteboard that runs in a browser. Sketch a Lewis structure with a stylus, turn the same atoms into a rotatable 3D model, then use a slide clicker to advance a reaction one step at a time. Your pages, animations and local media travel together in an editable JSON file. No account or installation is required.
 
 <picture>
@@ -90,7 +92,7 @@ npm --prefix connectors test
 npm run test:browser
 ```
 
-Browser tests open the local HTML with networking disabled. They use Edge on Windows outside CI. For Chromium, run `npx playwright install chromium` once. To change the version, run `npm version <version> --no-git-tag-version`, rebuild and test, then tag the checked commit with `v<version>`. [Pages verification](https://github.com/HenriqueCSJ/chemboard/actions/workflows/verify-pages.yml) checks the public HTML, downloads and media after pushes to `main` and daily.
+Browser tests open the local HTML with networking disabled. They use Edge on Windows outside CI. For Chromium, run `npx playwright install chromium` once. Run `npm run package:offline` for a versioned HTML file in `dist/`. Follow the [release guide](docs/releases.md) to prepare a candidate or a stable version. [Pages verification](https://github.com/HenriqueCSJ/chemboard/actions/workflows/verify-pages.yml) checks the public HTML, downloads and media after pushes to `main` and daily.
 
 ## License
 

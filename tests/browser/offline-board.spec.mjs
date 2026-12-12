@@ -4,11 +4,13 @@ import { join, resolve } from 'node:path';
 import { tmpdir } from 'node:os';
 import { copyFile, mkdtemp, readFile, rmdir, unlink } from 'node:fs/promises';
 
+const { version } = JSON.parse(await readFile(new URL('../../package.json', import.meta.url), 'utf8'));
 let standaloneDirectory, standaloneHtml;
 test.beforeAll(async () => {
   standaloneDirectory = await mkdtemp(join(tmpdir(), 'chemboard-standalone-'));
   standaloneHtml = join(standaloneDirectory, 'ChemBoard.html');
-  await copyFile(resolve('index.html'), standaloneHtml);
+  const source = process.env.CHEMBOARD_TEST_PACKAGE === '1' ? `dist/ChemBoard-v${version}.html` : 'index.html';
+  await copyFile(resolve(source), standaloneHtml);
 });
 test.afterAll(async () => {
   if (standaloneHtml) await unlink(standaloneHtml);
@@ -232,18 +234,18 @@ test('opens locally offline, imports and exports a board through the browser UI'
 });
 
 test('shows the app version, author, and contact in the offline About dialog', async ({ page }) => {
-  const { version } = JSON.parse(await readFile(new URL('../../package.json', import.meta.url), 'utf8'));
   expect(version).toMatch(/^\d+\.\d+\.\d+/);
   await expect(page.locator('meta[name="chemboard-version"]')).toHaveAttribute('content', version);
   const email = 'henriquecsj@ufrrjj.br';
   const brandMenu = page.locator('#brandBtn');
-  const expectAbout = async (title, closeLabel) => {
+  const expectAbout = async (title, closeLabel, channel) => {
     await brandMenu.click();
     await page.getByRole('menuitem', { name: title + '…', exact: true }).click();
     const about = page.getByRole('dialog', { name: title, exact: true });
     await expect(about).toBeVisible();
     await expect(about.getByRole('button', { name: closeLabel, exact: true })).toBeFocused();
-    await expect(about).toContainText(version);
+    await expect(about.getByText(version, {exact:true})).toBeVisible();
+    await expect(about.getByText(channel, {exact:true})).toBeVisible();
     await expect(about.getByText('Henrique C. S. Junior', { exact: true })).toBeVisible();
     const contact = about.getByRole('link', { name: email, exact: true });
     await expect(contact).toBeVisible();
@@ -251,11 +253,13 @@ test('shows the app version, author, and contact in the offline About dialog', a
     await page.keyboard.press('Escape');
     await expect(about).toBeHidden();
   };
-  await expectAbout('Sobre o ChemBoard', 'Fechar');
+  const rc = /-rc\.\d+$/.test(version);
+  const preview = version.includes('-');
+  await expectAbout('Sobre o ChemBoard', 'Fechar', rc ? 'Candidata a lançamento' : preview ? 'Pré-lançamento' : 'Lançamento');
 
   await brandMenu.click();
   await page.getByRole('menuitem', { name: 'English', exact: true }).click();
-  await expectAbout('About ChemBoard', 'Close');
+  await expectAbout('About ChemBoard', 'Close', rc ? 'Release candidate' : preview ? 'Pre-release' : 'Release');
 });
 
 test('Carregar exemplo opens the offline showcase and reuses it without replacing board work', async ({ page }) => {
