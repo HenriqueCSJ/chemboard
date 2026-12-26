@@ -2,6 +2,16 @@
 
 [English guide](README.md) · [Guia em português](docs/README.pt-BR.md) · [Versioning / Versionamento](docs/releases.md)
 
+## 0.2.0-rc.5 - 2026-12-26
+
+### English
+
+- **Menu → About ChemBoard…** now links to the GitHub repository in a new tab, keeping the board open.
+
+### Português
+
+- Em **Menu → Sobre o ChemBoard…**, o link para o repositório no GitHub abre em outra aba e mantém o quadro aberto.
+
 ## 0.2.0-rc.4 - 2026-12-26
 
 ### English

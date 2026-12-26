@@ -11,7 +11,7 @@
   <a href="docs/README.pt-BR.md">Português do Brasil</a>
 </p>
 
-**Version in this checkout** · [v0.2.0-rc.4](CHANGELOG.md) · [Release guide](docs/releases.md)
+**Version in this checkout** · [v0.2.0-rc.5](CHANGELOG.md) · [Release guide](docs/releases.md)
 
 ChemBoard is a chemistry whiteboard that runs in a browser. Sketch a Lewis structure with a stylus, turn the same atoms into a rotatable 3D model, then use a slide clicker to advance a reaction one step at a time. Your pages, animations and local media travel together in an editable JSON file. No account or installation is required.
 

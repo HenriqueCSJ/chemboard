@@ -233,12 +233,14 @@ test('opens locally offline, imports and exports a board through the browser UI'
   expect((await docState(page)).pages).toEqual(saved.doc.pages);
 });
 
-test('shows the app version, author, and contact in the offline About dialog', async ({ page }) => {
+test('shows version, author and contact and opens GitHub in a new tab from the offline About dialog', async ({ page, context }) => {
   expect(version).toMatch(/^\d+\.\d+\.\d+/);
   await expect(page.locator('meta[name="chemboard-version"]')).toHaveAttribute('content', version);
   const email = 'henriquecsj@ufrrjj.br';
   const brandMenu = page.locator('#brandBtn');
-  const expectAbout = async (title, closeLabel, channel) => {
+  const repo = 'https://github.com/HenriqueCSJ/chemboard';
+  await context.route(repo, route => route.fulfill({contentType:'text/html',body:'<title>Repository</title>'}));
+  const expectAbout = async (title, closeLabel, channel, repoLabel) => {
     await brandMenu.click();
     await page.getByRole('menuitem', { name: title + '…', exact: true }).click();
     const about = page.getByRole('dialog', { name: title, exact: true });
@@ -250,16 +252,26 @@ test('shows the app version, author, and contact in the offline About dialog', a
     const contact = about.getByRole('link', { name: email, exact: true });
     await expect(contact).toBeVisible();
     await expect(contact).toHaveAttribute('href', 'mailto:' + email);
+    const link = about.getByRole('link', { name: repoLabel, exact: true });
+    await expect(link).toHaveAttribute('href', repo);
+    await expect(link).toHaveAttribute('rel', 'noopener noreferrer');
+    const popup = page.waitForEvent('popup');
+    await link.click();
+    const tab = await popup;
+    await expect(tab).toHaveURL(repo);
+    expect(await tab.evaluate(() => window.opener === null)).toBe(true);
+    await tab.close();
+    await expect(about).toBeVisible();
     await page.keyboard.press('Escape');
     await expect(about).toBeHidden();
   };
   const rc = /-rc\.\d+$/.test(version);
   const preview = version.includes('-');
-  await expectAbout('Sobre o ChemBoard', 'Fechar', rc ? 'Candidata a lançamento' : preview ? 'Pré-lançamento' : 'Lançamento');
+  await expectAbout('Sobre o ChemBoard', 'Fechar', rc ? 'Candidata a lançamento' : preview ? 'Pré-lançamento' : 'Lançamento', 'ChemBoard no GitHub');
 
   await brandMenu.click();
   await page.getByRole('menuitem', { name: 'English', exact: true }).click();
-  await expectAbout('About ChemBoard', 'Close', rc ? 'Release candidate' : preview ? 'Pre-release' : 'Release');
+  await expectAbout('About ChemBoard', 'Close', rc ? 'Release candidate' : preview ? 'Pre-release' : 'Release', 'ChemBoard on GitHub');
 });
 
 test('Carregar exemplo opens the offline showcase and reuses it without replacing board work', async ({ page }) => {

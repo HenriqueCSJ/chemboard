@@ -7,7 +7,7 @@
 <title>ChemBoard</title>
 <meta name="description" content="ChemBoard, an interactive whiteboard for teaching chemistry.">
 <!-- App version generated from package.json by npm run build. -->
-<meta name="chemboard-version" content="0.2.0-rc.4">
+<meta name="chemboard-version" content="0.2.0-rc.5">
 <link rel="icon" href="./favicon.png" type="image/png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -12731,6 +12731,7 @@ function promptDialog(title, value, fn){
   setTimeout(() => { inp.focus(); inp.select(); }, 30);
 }
 
+const CHEMBOARD_REPO = 'https://github.com/HenriqueCSJ/chemboard';
 function openAbout(){
   const version = $('meta[name="chemboard-version"]').content;
   const channel = version.includes('-rc.') ? stepsText('Candidata a lançamento','Release candidate') :
@@ -12740,7 +12741,10 @@ function openAbout(){
     h('dt',{},'Versão'),h('dd',{},version),
     h('dt',{},stepsText('Canal','Channel')),h('dd',{},channel),
     h('dt',{},'Criado por'),h('dd',{},'Henrique C. S. Junior'),
-    h('dt',{},'Contato'),h('dd',{},h('a',{href:'mailto:'+email},email)));
+    h('dt',{},'Contato'),h('dd',{},h('a',{href:'mailto:'+email},email)),
+    h('dt',{},stepsText('Repositório','Repository')),
+    h('dd',{},h('a',{href:CHEMBOARD_REPO,target:'_blank',rel:'noopener noreferrer'},
+      stepsText('ChemBoard no GitHub','ChemBoard on GitHub'))));
   const dialog = modal('Sobre o ChemBoard',h('div',{},
     h('p',{class:'mtext'},'Lousa interativa para o ensino de química.'),details));
   dialog.querySelector('.close').focus({preventScroll:true});
@@ -21995,7 +21999,7 @@ async function registerWebMCP(){
 }
 
 /* ---------- conector local ---------- */
-const CONNECTOR_GUIDE = 'https://github.com/HenriqueCSJ/chemboard/blob/main/connectors/README.md';
+const CONNECTOR_GUIDE = CHEMBOARD_REPO + '/blob/main/connectors/README.md';
 const BRIDGE = {ws: null, token: '', port: null, status: 'off', timer: 0, providers: [], pending: new Map()};
 const BRIDGE_STATUS = {get status(){ return BRIDGE.status; }};
 const BRIDGE_LABELS = {off: 'desligado', connecting: 'conectando…', waiting: 'aguardando o conector local', connected: 'conectado', rejected: 'conexão recusada'};
