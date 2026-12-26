@@ -59,6 +59,10 @@ The presentation starts with the **Hand**. Drag to pan or rotate a live 3D model
 
 Ink belongs to the current page and position while the board is open. Go back to that position to see it again. The eraser on this bar clears ink at the current position. **Ctrl+Z** undoes and **Ctrl+Y** redoes. For a comment you want saved in the JSON, exit and write in the editor. Exiting restores the editing page, selection, tool and framing.
 
+## Hand out a question and share the solution later
+
+Keep the question visible at the start and reveal the answer on the next click. In **Menu → Export PDF…**, choose **Opening only** and **A4 with note lines**. Check the preview and download the exercise. After class, use **Step by step** and **One screen per page** to share the worked solution. The filenames end in `-Opening-A4.pdf` and `-Steps.pdf` to distinguish the two versions. [PDF options](guide.md#share-a-pdf-with-students)
+
 ## Move a lesson between devices
 
 Choose **Menu → Save board (.json)**. Include editable scripts if you plan to revise them. On the second device open ChemBoard and use **Menu → Open board…**. Autosave stays in the original browser. Before teaching offline, open the HTML in a browser that can execute local files, load the JSON and try airplane mode. Replace remote media with local files.

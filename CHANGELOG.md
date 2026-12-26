@@ -2,6 +2,16 @@
 
 [English guide](README.md) · [Guia em português](docs/README.pt-BR.md) · [Versioning / Versionamento](docs/releases.md)
 
+## 0.2.0-rc.2 - 2026-12-26
+
+### English
+
+- Export a student PDF offline. Preview the last visible state of each camera stop, follow the steps or show just the opening. Choose pages and download individual screens or an A4 handout with room for notes.
+
+### Português
+
+- Exporte um PDF para os estudantes sem sair do navegador. Confira o último estado visível de cada parada, acompanhe os passos ou mostre apenas o início. Escolha as páginas e baixe uma tela por folha ou duas em A4 com espaço para anotações.
+
 ## 0.2.0-rc.1 - 2026-12-11
 
 ### English

@@ -2,7 +2,7 @@
 
 The ChemBoard companion connects the open board to MCP clients and to the in-board assistant. Use your chat client to read, draw, and control presentations, or press **J** in ChemBoard and choose a model configured on the companion.
 
-This guide covers ChemBoard [v0.2.0-rc.1](../CHANGELOG.md) and companion **1.0.0**. The board supplies its own tool catalog at pairing, so a different app build can expose different tools through the same companion.
+This guide covers ChemBoard [v0.2.0-rc.2](../CHANGELOG.md) and companion **1.0.0**. The board supplies its own tool catalog at pairing, so a different app build can expose different tools through the same companion.
 
 [Application guide](../README.md) · [Configuração em português](#resumo-em-português) · [Script reference](../docs/scenes.md) · [Tool catalog](#board-capabilities) · [Example calls](#example-calls)
 

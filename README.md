@@ -11,7 +11,7 @@
   <a href="docs/README.pt-BR.md">Português do Brasil</a>
 </p>
 
-**Version in this checkout** · [v0.2.0-rc.1](CHANGELOG.md) · [Release guide](docs/releases.md)
+**Version in this checkout** · [v0.2.0-rc.2](CHANGELOG.md) · [Release guide](docs/releases.md)
 
 ChemBoard is a chemistry whiteboard that runs in a browser. Sketch a Lewis structure with a stylus, turn the same atoms into a rotatable 3D model, then use a slide clicker to advance a reaction one step at a time. Your pages, animations and local media travel together in an editable JSON file. No account or installation is required.
 
@@ -60,6 +60,7 @@ Choose **Menu → Ready-made lectures…** to insert a lesson after the current 
 | File | Open it with | What it contains |
 | --- | --- | --- |
 | [`index.html`](index.html) | A browser | The app, built-in lessons and example. Save the actual file for offline use. |
+| [`.pdf`](docs/guide.md#share-a-pdf-with-students) | Any PDF reader | **Menu → Export PDF…** offers a summary, completed steps or just the opening of each stop. Choose A4 with note lines for print. |
 | [`.json`](examples/) | **Menu → Open board…** | Pages, editable objects, steps and local media. Include editable scripts when saving if you want to change the source later. |
 | [`.chemboard`](examples/bohr-rydberg.chemboard) | **Menu → Animation script… → Open file…** | Lesson source. Choose **Compile into new pages** to rehearse an editable copy. |
 

@@ -153,6 +153,20 @@ Em **Passo de destino**, escolha um passo existente para acrescentar uma ação 
 
 Use o ícone de configuração ao lado de um passo para editar os tempos das ações já criadas. **Ensaiar com PgDn / PgUp** percorre a mesma sequência nos dois sentidos. Salve o quadro em JSON para manter os efeitos e tempos editáveis.
 
+### Compartilhe um PDF com a turma
+
+Abra **Menu → Exportar PDF…**. Escolha todas as páginas, a página atual ou uma lista como `1, 3–5`. A ordem original é mantida e cada página entra uma vez. Para compartilhar um detalhe, ajuste o zoom e escolha **Tela atual com zoom**. Essa opção aparece em páginas estáticas e durante o ensaio de um passo.
+
+- **Resumo** guarda o último passo visível de cada parada de câmera. Se o encerramento apagar tudo, o PDF recupera a última tela com conteúdo. Sem paradas, o enquadramento inclui o conteúdo mesmo fora da janela.
+- **Passo a passo** mostra o resultado de cada avanço. Mantém o enquadramento durante a sequência e pula telas vazias ou visualmente repetidas em sequência na mesma parada.
+- **Só o início** usa a posição inicial de cada parada e pula inícios vazios. Para uma lista de exercícios, deixe o enunciado visível no início e revele a resposta depois. Confira as setas da prévia antes de distribuir. O programa não identifica automaticamente o que é uma resposta.
+
+Escolha **Uma tela por página** para leitura digital ou **A4 com anotações** para imprimir duas telas por folha, com linhas para escrever. Confira a prévia e toque em **Baixar PDF**. Os nomes das páginas aparecem nos marcadores do PDF. Cartões de links HTTP e HTTPS podem ser abertos em leitores compatíveis.
+
+O navegador gera o PDF localmente. As telas são imagens estáticas de alta resolução, com o fundo e as cores da aula. O texto desenhado não pode ser pesquisado. Ferramentas, grade de edição, anotações temporárias da apresentação e código dos roteiros ficam de fora. Guarde o JSON para editar ou reproduzir as animações.
+
+Se houver vídeo incorporado visível, use uma imagem do vídeo ou escolha outras páginas. Para imagens bloqueadas ou ausentes, insira uma cópia local. O limite é de 200 telas e 64 MiB por PDF. A análise também limita passos e objetos para preservar a memória. Em aulas grandes, exporte intervalos menores.
+
 ### Exporte um vídeo
 
 Escolha **Menu → Exportar vídeo (WebM)…** e selecione a página atual ou todas as páginas. Defina a resolução (720p a 30 FPS ou 480p a 24 FPS) e a pausa entre passos. O navegador grava a apresentação automaticamente e precisa ficar com a guia visível. O vídeo é silencioso, com até três minutos, e requer um navegador com codificador VP8 via WebCodecs. Páginas com vídeos inseridos ou imagens externas bloqueadas podem precisar ser exportadas separadamente, após ajustar a mídia.

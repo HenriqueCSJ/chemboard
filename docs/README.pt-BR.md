@@ -11,7 +11,7 @@
   <a href="../README.md">English</a>
 </p>
 
-**Versão desta cópia** · [v0.2.0-rc.1](../CHANGELOG.md) · [Como preparar uma versão](releases.md#português)
+**Versão desta cópia** · [v0.2.0-rc.2](../CHANGELOG.md) · [Como preparar uma versão](releases.md#português)
 
 O ChemBoard é uma lousa de química que roda no navegador. Desenhe uma estrutura de Lewis com a caneta do tablet, leve os mesmos átomos a um modelo 3D que você pode girar e use o passador para conduzir uma reação no ritmo da turma. Páginas, animações e mídias locais ficam juntas em um arquivo JSON editável. O uso dispensa conta e instalação.
 
@@ -60,6 +60,7 @@ Escolha **Menu → Aulas prontas…** para inserir uma aula depois da página at
 | Arquivo | Como abrir | Conteúdo |
 | --- | --- | --- |
 | [`index.html`](../index.html) | Em um navegador | O aplicativo, as aulas incluídas e o exemplo. Guarde o arquivo para dar aula sem internet. |
+| [`.pdf`](guia.pt-BR.md#compartilhe-um-pdf-com-a-turma) | Qualquer leitor de PDF | Em **Menu → Exportar PDF…**, escolha um resumo, os passos ou só o início de cada parada. Para imprimir, use A4 com linhas para anotações. |
 | [`.json`](../examples/) | **Menu → Abrir quadro…** | Páginas, objetos editáveis, passos e mídias locais. Ao salvar, inclua os roteiros editáveis se quiser alterar o texto depois. |
 | [`.chemboard`](../examples/bohr-rydberg.chemboard) | **Menu → Roteiro de animação… → Abrir arquivo…** | Código da aula. Escolha **Compilar em novas páginas** para ensaiar uma cópia editável. |
 

@@ -7,7 +7,7 @@
 <title>ChemBoard</title>
 <meta name="description" content="ChemBoard, an interactive whiteboard for teaching chemistry.">
 <!-- App version generated from package.json by npm run build. -->
-<meta name="chemboard-version" content="0.2.0-rc.1">
+<meta name="chemboard-version" content="0.2.0-rc.2">
 <link rel="icon" href="./favicon.png" type="image/png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -212,6 +212,30 @@ body.dropping #dropHint{ display: grid; }
 .modal-back{ position: fixed; inset: 0; background: rgba(10,14,20,.38); z-index: 80; display: grid; grid-template-columns: minmax(0, 1fr); place-items: center; padding: 20px; }
 .modal{ width: min(460px, 100%); max-height: calc(100vh - 40px); overflow: auto; background: var(--ui-solid); color: var(--ui-fg); border-radius: 16px; box-shadow: 0 20px 60px rgba(0,0,0,.3); padding: 18px 20px 16px; }
 .modal.wide{ width: min(860px, 100%); }
+.modal.pdf-dialog{ width:min(820px,100%); }
+.pdf-body{ display:grid; grid-template-columns:minmax(230px, .85fr) minmax(0,1.35fr); gap:20px; }
+.pdf-fields,.pdf-field{ display:grid; align-content:start; gap:12px; min-width:0; }
+.pdf-field{ font-size:13px; font-weight:600; gap:6px; }
+.pdf-field select{ font-weight:400; min-width:0; }
+.pdf-field option{ background:var(--ui-solid); color:var(--ui-fg); }
+.pdf-fields .mtext{ margin:-5px 0 0; font-size:13px; line-height:1.42; }
+.pdf-fields [hidden]{ display:none; }
+.pdf-fields progress{ width:100%; accent-color:var(--accent); }
+.pdf-preview{ background:var(--ui-hover); border:1px solid var(--ui-line); border-radius:12px; padding:12px 12px 5px; display:flex; flex-direction:column; }
+.pdf-caption{ margin:0 0 10px; font-size:13px; font-weight:600; line-height:1.35; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+.pdf-sheet{ flex:1; display:grid; place-items:center; min-height:0; }
+.pdf-sheet canvas{ width:auto; max-width:100%; max-height:min(42dvh,340px); box-shadow:0 2px 9px #10182824; }
+.pdf-pager{ display:flex; align-items:center; justify-content:center; gap:8px; padding-top:6px; }
+.pdf-pager .ibtn{ width:44px; height:42px; }
+.pdf-pager span{ min-width:6em; font-size:14px; font-variant-numeric:tabular-nums; text-align:center; }
+.pdf-status{ font-size:13px; font-weight:600; line-height:1.4; overflow-wrap:anywhere; }
+@media(max-width:650px){
+  .pdf-body{ grid-template-columns:minmax(0,1fr); gap:10px; }
+  .pdf-fields{ gap:9px; }
+  .pdf-field{ grid-template-columns:26% minmax(0,1fr); align-items:center; }
+  .pdf-sheet canvas{ max-height:25dvh; }
+  .pdf-preview{ padding:8px 8px 0; }
+}
 .modal.motion-dialog{ width: min(800px, 100%); }
 .motion-script-editor{ display: grid; gap: 12px; }
 .motion-script-editor textarea{ width: 100%; min-height: min(47vh, 350px); resize: vertical; font: 13px/1.6 var(--mono); tab-size: 2; }
@@ -4674,6 +4698,29 @@ three/build/three.module.js:
 
 </script>
 <script>
+/* BEGIN GENERATED PDF EXPORT */
+var BoardPDF=(()=>{var ee=Object.defineProperty;var be=Object.getOwnPropertyDescriptor;var xe=Object.getOwnPropertyNames;var ye=Object.prototype.hasOwnProperty;var we=(t,o)=>{for(var e in o)ee(t,e,{get:o[e],enumerable:!0})},ve=(t,o,e,n)=>{if(o&&typeof o=="object"||typeof o=="function")for(let a of xe(o))!ye.call(t,a)&&a!==e&&ee(t,a,{get:()=>o[a],enumerable:!(n=be(o,a))||n.enumerable});return t};var Pe=t=>ve(ee({},"__esModule",{value:!0}),t);var Ee={};we(Ee,{open:()=>De,pageNumbers:()=>le,positions:()=>de,sheets:()=>pe});var te=new TextEncoder,ae=t=>Array.from(t,o=>o.toString(16).padStart(2,"0")).join(""),j=t=>t+" 0 R",oe=t=>String(Math.round(t*1e3)/1e3);function Se(t){let o=new Uint8Array(2+t.length*2),e=new DataView(o.buffer);e.setUint16(0,65279);for(let n=0;n<t.length;n++)e.setUint16(2+n*2,t.charCodeAt(n));return"<"+ae(o)+">"}function Ce(t){if(typeof t!="string"||t.length>2048)return null;try{let o=new URL(t);return!["http:","https:"].includes(o.protocol)||o.username||o.password?null:o.href}catch{return null}}async function se(t){let{width:o,height:e}=t;if(typeof CompressionStream=="function"){let a=t.getContext("2d").getImageData(0,0,o,e).data,r=0;for(let p=0;p<a.length;p+=4)a[r++]=a[p],a[r++]=a[p+1],a[r++]=a[p+2];let i=new Blob([a.subarray(0,r)]).stream().pipeThrough(new CompressionStream("deflate")),d=await new Response(i).blob();if(d.size<o*e*.42)return{data:d,filter:"FlateDecode"}}let n=await new Promise(a=>t.toBlob(a,"image/jpeg",.95));if(n?.type!=="image/jpeg")throw new Error("JPEG");return{data:n,filter:"DCTDecode"}}function re(t=64*1024*1024){let o=[],e=[0],n=[],a=[],r=0;function i(s){let u=typeof s=="string"?te.encode(s):s;if(r+=u.size??u.byteLength,r>t)throw new RangeError("PDF");o.push(u)}function d(){return e.push(null)-1}function p(s,u,c){e[s]=r,i(s+` 0 obj
+<< `+u),c?(i(" /Length "+(c.size??c.byteLength)+` >>
+stream
+`),i(c),i(`
+endstream`)):i(" >>"),i(`
+endobj
+`)}let m=d(),w=d(),b=d();return i(`%PDF-1.4
+%\xE2\xE3\xCF\xD3
+`),{add({width:s,height:u,points:c,label:N,links:f=[],data:x,filter:v}){let[O,h]=c.map(oe),P=d(),D=d(),F=d();p(P,"/Type /XObject /Subtype /Image /Width "+s+" /Height "+u+" /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /"+v,x),p(D,"",te.encode(`q
+`+O+" 0 0 "+h+` 0 0 cm
+/Screen Do
+Q`));let g=[];for(let{url:R,x1:S,y1:U,x2:T,y2:I}of f){let q=Ce(R);if(!q||!(0<=S&&S<T&&T<=s&&0<=U&&U<I&&I<=u))continue;let K=d(),z=[S*O/s,h-I*h/u,T*O/s,h-U*h/u].map(oe);p(K,"/Type /Annot /Subtype /Link /Rect ["+z.join(" ")+"] /Border [0 0 0] /A << /S /URI /URI <"+ae(te.encode(q))+"> >>"),g.push(j(K))}p(F,"/Type /Page /Parent "+j(w)+" /MediaBox [0 0 "+O+" "+h+"] /Resources << /XObject << /Screen "+j(P)+" >> >> /Contents "+j(D)+(g.length?" /Annots ["+g.join(" ")+"]":"")),n.push(j(F)),a.push({id:d(),page:F,label:N})},finish(){if(!n.length)throw new Error("Empty PDF");p(m,"/Type /Catalog /Pages "+j(w)+" /Outlines "+j(b)),p(w,"/Type /Pages /Count "+n.length+" /Kids ["+n.join(" ")+"]"),p(b,"/Type /Outlines /Count "+a.length+" /First "+j(a[0].id)+" /Last "+j(a.at(-1).id)),a.forEach(({id:u,page:c,label:N},f)=>{p(u,"/Title "+Se(N)+" /Parent "+j(b)+" /Dest ["+j(c)+" /Fit]"+(f?" /Prev "+j(a[f-1].id):"")+(f+1<a.length?" /Next "+j(a[f+1].id):""))});let s=r;i(`xref
+0 `+e.length+`
+0000000000 65535 f\r
+`);for(let u of e.slice(1))i(String(u).padStart(10,"0")+` 00000 n\r
+`);return i(`trailer
+<< /Size `+e.length+" /Root "+j(m)+` >>
+startxref
+`+s+`
+%%EOF
+`),new Blob(o,{type:"application/pdf"})}}}function le(t,o){let e=new Set;if(t.length>800)return null;for(let n of t.split(",")){let a=/^\s*(\d+)(?:\s*[-–]\s*(\d+))?\s*$/.exec(n);if(!a)return null;let r=Number(a[1]),i=Number(a[2]??r);if(r<1||r>i||i>o)return null;for(let d=r;d<=i;d++)e.add(d-1)}return[...e].sort((n,a)=>n-a)}function de(t,o,e){let n=t.base[o],a=t.kmax[o]+1;if(e==="start")return[n];let r=Array.from({length:a},(i,d)=>n+d);return e==="summary"?r.reverse():r}function ie(t){let{x1:o,y1:e,x2:n,y2:a}=t,r=Math.max(16,Math.max(n-o,a-e)*.04);return[o-r,e-r,n+r,a+r]}var ne=()=>new Promise(t=>setTimeout(t,0));async function Fe(t,o){if(!t)return!1;let e,n;try{return await Promise.race([t.decode().catch(()=>{}),new Promise(a=>{n=a,e=setTimeout(a,12e3),o.addEventListener("abort",n,{once:!0})})]),o.throwIfAborted(),t.complete&&t.naturalWidth&&!t._failed}finally{clearTimeout(e),o.removeEventListener("abort",n)}}async function Me({doc:t,screen:o,t:e,assetImage:n,timeline:a,uid:r,frame:i},d,p,m,w){let b=[],s=new Set,u=document.createElement("canvas"),c=u.getContext("2d",{willReadFrequently:!0}),N=0,f=0,x=0,v=()=>new RangeError("PDF");if(d.length>200)throw v();await document.fonts?.ready;try{for(let[O,h]of d.entries()){m.throwIfAborted();let P=t.pages[h];if(!P.objects.length)continue;if(P.objects.length>1e4)throw v();let D=JSON.stringify(P.objects);if(N+=D.length*2,N>24*1024*1024)throw v();let F={...P,id:r(),objects:JSON.parse(D)};for(let S of F.objects)S.t==="link"&&(S._pdf=!0);let g=a(F),R=p==="screen"?o:null;for(let S=0;S<g.NS;S++){let K=function(z,k){let[C,B,M,l]=k;if(!Number.isFinite((M-C)/(l-B))||!(M>C&&l>B))throw v();let A=Math.max(.625,Math.min(2,(M-C)/(l-B))),_=Math.round(512*Math.min(1,A)),H=Math.round(_/A);u.width=_,u.height=H,i(z,c,k,{x:0,y:0,w:_,h:H});let G=new Uint32Array(c.getImageData(0,0,_,H).data.buffer);if(G.every(Q=>Q===G[0])||q&&G.every((Q,y)=>Q===q[y]))return!1;q=G;let X=z.timeline.pos[z.p][1],J=[String(F.name||e("P\xE1gina ","Page ")+(h+1)).slice(0,120)];if(g.NS>1&&J.push(e("Parada ","Stop ")+(S+1)),g.kmax[S]&&J.push(e("Passo ","Step ")+(X+1)),b.push({...z,rect:k,aspect:A,label:J.join(" \xB7 ")}),b.length>200)throw v();return!0};if(R&&g.pos[R.p][0]!==S)continue;let U=R?.rect||F.stops?.[S],T=[],I=null,q=null;for(let z of R?[R.p]:de(g,S,p)){if(f+=F.objects.length,++x>600||f>35e4)throw v();(x===1||x%4===0)&&(w(O+1,d.length),await ne()),m.throwIfAborted();let k={pg:F,timeline:g,p:z,index:h,stop:S},{bounds:C,images:B,video:M}=i(k,null,U);if(C){if(M)throw new Error(e("A p\xE1gina ","Page ")+(h+1)+e(" cont\xE9m v\xEDdeo. Selecione outras p\xE1ginas ou use uma imagem do v\xEDdeo."," contains a video. Select other pages or use a still image."));for(let l of B)if(!s.has(l)){if(!await Fe(n(l),m))throw new Error(e("Falta uma imagem na p\xE1gina ","Missing image on page ")+(h+1)+e(". Insira uma c\xF3pia local e tente novamente.",". Insert a local copy and try again."));s.add(l)}if(I=I?{x1:Math.min(I.x1,C.x1),y1:Math.min(I.y1,C.y1),x2:Math.max(I.x2,C.x2),y2:Math.max(I.y2,C.y2)}:C,p==="summary"){if(K(k,U||ie(C)))break}else T.push(k)}}if(T.length){let z=U||ie(I);for(let k of T)k.p%4===0&&await ne(),m.throwIfAborted(),K(k,z)}}}if(!b.length)throw new Error(p==="start"?e("O in\xEDcio est\xE1 vazio. Escolha Resumo ou Passo a passo.","The opening is blank. Choose Summary or Step by step."):e("N\xE3o h\xE1 conte\xFAdo vis\xEDvel nas p\xE1ginas escolhidas.","No visible content on the selected pages."));return b}finally{u.width=u.height=0}}function pe(t,o){let e=[],n=o?2:1;for(let a=0;a<t.length;a+=n){let r=t.slice(a,a+n),i=r[0].aspect,d=o?[595.276,841.89]:[960*Math.min(1,i),960*Math.min(1,1/i)];e.push({items:r,points:d,paper:o,label:r.map(p=>p.label).join(" / ")})}return e}function ce(t,o,e,n,a,r){let{points:i,items:d,paper:p}=o,m=(r?940:p?2339:2304)/Math.max(...i),w=t.width=Math.round(i[0]*m),b=t.height=Math.round(i[1]*m),s=t.getContext("2d",{alpha:!1,willReadFrequently:!r}),u=[];if(p){s.fillStyle="#fff",s.fillRect(0,0,w,b);let c=Math.round(w*.057),N=w-c*2;s.lineWidth=Math.max(1,m*.65),s.textBaseline="middle";for(let f=0;f<d.length;f++){let x=d[f],v=Math.round(b*(.046+f*.474));s.fillStyle="#245c77",s.font="bold "+Math.round(m*11)+"px sans-serif",s.fillText(String(e*2+f+1).padStart(2,"0"),c,v),s.fillStyle="#15263d",s.font="600 "+Math.round(m*11)+"px sans-serif",s.fillText(x.label,c+m*25,v,N-m*25);let O=Math.round(b*.338),h=Math.min(N,Math.round(O*x.aspect)),P=Math.round(h/x.aspect),D=Math.round((w-h)/2),F=Math.round(v+b*.018+(O-P)/2);u.push(...a(x,s,x.rect,{x:D,y:F,w:h,h:P})),s.strokeStyle="#d7dfe7",s.strokeRect(D,F,h,P),s.beginPath();for(let g=0;g<3;g++){let R=Math.round(v+b*(.384+g*.027));s.moveTo(c,R),s.lineTo(w-c,R)}s.stroke()}s.fillStyle="#51667b",s.font=Math.round(m*9)+"px sans-serif",s.textAlign="right",s.fillText(e+1+" / "+n,w-c,b*.978)}else{let c=d[0];u.push(...a(c,s,c.rect,{x:0,y:0,w,h:b}))}return{width:w,height:b,points:i,label:o.label,links:u}}function De(t){let{doc:o,t:e,h:n,icon:a,modal:r,closeModal:i,saveFile:d,frame:p}=t,m=(y,L)=>n("select",{class:"tinput","aria-label":y},...L.map(([W,E])=>n("option",{value:W},E))),w=(y,L)=>n("label",{class:"pdf-field"},y,L),b=e("P\xE1ginas","Pages"),s=e("Conte\xFAdo","Content"),u=e("Formato","Layout"),c=m(b,[["all",e("Todas as p\xE1ginas","All pages")],["current",e("P\xE1gina atual","Current page")+" ("+(o.cur+1)+")"],...t.screen?[["screen",e("Tela atual com zoom","Current screen at this zoom")]]:[],["range",e("Escolher p\xE1ginas\u2026","Choose pages\u2026")]]),N=o.pages.length>=5?"1, 3\u20135":o.pages.length>1?"1\u2013"+o.pages.length:"1",f=n("input",{class:"tinput",type:"text",placeholder:N,maxlength:800,hidden:!0,"aria-label":e("N\xFAmeros das p\xE1ginas","Page numbers")}),x=m(s,[["summary",e("Resumo","Summary")],["steps",e("Passo a passo","Step by step")],["start",e("S\xF3 o in\xEDcio","Opening only")]]),v=m(u,[["screen",e("Uma tela por p\xE1gina","One screen per page")],["paper",e("A4 com anota\xE7\xF5es","A4 with note lines")]]),O=n("p",{class:"mtext"}),h=n("div",{class:"pdf-status",role:"status"}),P=n("progress",{hidden:!0,"aria-label":e("Gerando PDF","Creating PDF")}),D=n("canvas",{"aria-label":e("Pr\xE9via do PDF","PDF preview"),hidden:!0}),F=n("span",{"aria-live":"polite"}),g=n("div",{class:"pdf-caption",dir:"auto"}),R=n("button",{class:"ibtn",html:a("left"),"aria-label":e("P\xE1gina anterior do PDF","Previous PDF page"),onclick:()=>X(-1)}),S=n("button",{class:"ibtn",html:a("right"),"aria-label":e("Pr\xF3xima p\xE1gina do PDF","Next PDF page"),onclick:()=>X(1)}),U=n("div",{class:"pdf-pager"},R,F,S),T=n("button",{class:"btn",onclick:Q,disabled:!0},e("Baixar PDF","Download PDF")),I=n("button",{class:"btn ghost",onclick:i},e("Cancelar","Cancel")),q=w(s,x),K=n("div",{class:"pdf-fields"},w(b,c),f,q,O,w(u,v),P,h),z=n("div",{class:"pdf-preview"},g,n("div",{class:"pdf-sheet"},D),U),k=r(e("Exportar PDF","Export PDF"),n("div",{class:"pdf-body"},K,z),[I,T],"pdf-dialog"),C,B,M=[],l=[],A=0,_=!1,H=new MutationObserver(()=>{k.isConnected||(H.disconnect(),clearTimeout(B),C?.abort(),D.width=D.height=0)});H.observe(document.body,{childList:!0});function G(y){return y.name==="SecurityError"?e("Uma imagem externa bloqueou a exporta\xE7\xE3o. Insira uma c\xF3pia local.","An external image blocked export. Insert a local copy."):y instanceof RangeError?e("O PDF ficou grande demais. Escolha menos p\xE1ginas ou use Resumo.","This PDF is too large. Select fewer pages or use Summary."):y.message||e("N\xE3o foi poss\xEDvel criar o PDF.","Could not create the PDF.")}function X(y){if(A=Math.max(0,Math.min(l.length-1,A+y)),R.disabled=!A,S.disabled=A+1>=l.length,F.textContent=l.length?A+1+" / "+l.length:"\u2014",D.hidden=!l.length,g.hidden=!l.length||l[A].paper,g.textContent=g.hidden?"":l[A].label,g.title=g.textContent,l.length)try{ce(D,l[A],A,l.length,p,!0)}catch(L){D.hidden=!0,h.textContent=G(L),T.disabled=!0}}function $(){M.length&&(l=pe(M,v.value==="paper"),A=0,T.disabled=!1,h.textContent=M.length+(M.length===1?e(" tela"," screen"):e(" telas"," screens"))+" \xB7 "+l.length+(l.length===1?e(" p\xE1gina de PDF"," PDF page"):e(" p\xE1ginas de PDF"," PDF pages")),X(0))}async function J(){clearTimeout(B),C?.abort(),C=new AbortController;let{signal:y}=C;M=[],l=[],X(0),T.disabled=!0;let L=c.value==="screen";q.hidden=L,O.textContent=L?e("Mant\xE9m o zoom e o passo atual, sem as ferramentas.","Keeps this zoom and step without the toolbars."):x.value==="steps"?e("Mostra cada passo conclu\xEDdo. Pula telas vazias e repeti\xE7\xF5es seguidas na mesma parada.","Shows each completed step. Skips blank screens and consecutive repeats within a stop."):x.value==="start"?e("Apenas a primeira posi\xE7\xE3o de cada parada. Confira a pr\xE9via antes de distribuir exerc\xEDcios.","Only the first position at each stop. Check the preview before sharing exercises."):e("Usa o \xFAltimo passo vis\xEDvel de cada parada. Sem paradas, enquadra o conte\xFAdo da p\xE1gina.","Uses the last visible step at each stop. Without stops, it fits the page content.");let W=c.value==="range"?le(f.value,o.pages.length):L||c.value==="current"?[o.cur]:o.pages.map((E,V)=>V);if(!W){h.textContent=e("Indique p\xE1ginas de 1 a ","Enter pages from 1 to ")+o.pages.length+e(", por exemplo ",", e.g. ")+N+".";return}h.textContent=e("Preparando a pr\xE9via\u2026","Preparing preview\u2026");try{let E=await Me(t,W,L?"screen":x.value,y,(V,Y)=>{h.textContent=e("Preparando p\xE1gina ","Preparing page ")+V+" / "+Y});if(y.aborted)return;M=E,$()}catch(E){y.aborted||(h.textContent=G(E))}}async function Q(){if(_||!l.length)return;_=!0;let{signal:y}=C,L=[c,f,x,v,T];L.forEach(E=>{E.disabled=!0}),P.max=l.length,P.value=0,P.hidden=!1;let W=document.createElement("canvas");try{let E=re();for(let[Z,fe]of l.entries()){h.textContent=e("Gerando PDF\u2026 ","Creating PDF\u2026 ")+(Z+1)+" / "+l.length,await ne(),y.throwIfAborted();let ge=ce(W,fe,Z,l.length,p,!1),me=await se(W);y.throwIfAborted(),E.add({...ge,...me}),P.value=Z+1}let V=M[0].index===M.at(-1).index?M[0].pg.name:"ChemBoard",Y=String(V||"").replace(/[^\p{L}\p{N} _-]/gu,"").trim().slice(0,100)||"ChemBoard",ue=c.value==="screen"?e("Tela","Screen"):x.value==="start"?e("Inicio","Opening"):x.value==="steps"?e("Passos","Steps"):e("Resumo","Summary"),he=Y+"-"+ue+(l[0].paper?"-A4":"")+".pdf";await d(he,E.finish())&&k.isConnected?i():k.isConnected&&$()}catch(E){y.aborted||(h.textContent=G(E))}finally{W.width=W.height=0,P.hidden=!0,L.forEach(E=>{E.disabled=!1}),_=!1}}c.onchange=()=>{f.hidden=c.value!=="range",f.hidden||f.focus(),J()},f.oninput=()=>{clearTimeout(B),C?.abort(),M=[],l=[],X(0),T.disabled=!0,B=setTimeout(J,220)},x.onchange=J,v.onchange=$,J(),c.focus({preventScroll:!0})}return Pe(Ee);})();
+/* END GENERATED PDF EXPORT */
 /* BEGIN GENERATED CLICKER */
 var Clicker=(()=>{var o=Object.defineProperty;var u=Object.getOwnPropertyDescriptor;var l=Object.getOwnPropertyNames;var c=Object.prototype.hasOwnProperty;var f=(t,r)=>{for(var n in r)o(t,n,{get:r[n],enumerable:!0})},p=(t,r,n,s)=>{if(r&&typeof r=="object"||typeof r=="function")for(let e of l(r))!c.call(t,e)&&e!==n&&o(t,e,{get:()=>r[e],enumerable:!(s=u(r,e))||s.enumerable});return t};var m=t=>p(o({},"__esModule",{value:!0}),t);var d={};f(d,{assignable:()=>a,command:()=>x,keyName:()=>w});var i=new Map([...["PageDown","ArrowRight","ArrowDown"," ","Enter","n"].map(t=>[t,"next"]),...["PageUp","ArrowLeft","ArrowUp","Backspace","p"].map(t=>[t,"previous"]),["Home","first"],["End","last"],["F5","first"],["b","blank"],[".","blank"],["Escape","exit"],["f","fullscreen"]]);function w(t){let{key:r}=t;return!r||t.isComposing||t.ctrlKey||t.metaKey||t.altKey||["Shift","Tab","Control","Alt","Meta","CapsLock","Dead","Unidentified","Process"].includes(r)?null:r.length===1?r.toLowerCase():r}function a(t){if(!t)return!1;let r=i.get(t);return r?["next","previous"].includes(r):!/^F\d+$/.test(t)}function x(t,r){if(!t)return null;if(a(t)){if(r?.next===t)return"next";if(r?.previous===t)return"previous"}return i.get(t)||null}return m(d);})();
 /* END GENERATED CLICKER */
@@ -11437,6 +11484,7 @@ const ICONS = {
   check: '<path d="M4 12.5l5 5L20 6.5"/>',
   style: '<circle cx="12" cy="12" r="9"/><circle cx="8" cy="10" r="1.3" fill="currentColor"/><circle cx="12" cy="7.5" r="1.3" fill="currentColor"/><circle cx="16" cy="10" r="1.3" fill="currentColor"/><path d="M12 21a2 2 0 01-2-2c0-1.5 1.5-2 3-2h2a4 4 0 004-4"/>',
   pm: '<path d="M7 5v6M4 8h6M14 16h6"/><circle cx="12" cy="12" r="10" stroke-opacity=".35"/>',
+  pdf: '<path d="M6 2h8l5 5v15H5V2zM14 2v6h5M9 12h6M9 16h6"/>',
   save: '<path d="M12 4v11M7 10.5l5 5 5-5M5 20h14"/>',
   open: '<path d="M4 7a2 2 0 012-2h4l2 2h6a2 2 0 012 2v8a2 2 0 01-2 2H6a2 2 0 01-2-2z"/>',
   paste: '<rect x="6" y="4" width="12" height="17" rx="2"/><path d="M9 4.5V3h6v1.5M9 10h6M9 14h6"/>',
@@ -12364,6 +12412,7 @@ function openMainMenu(anchor){
     {label: 'Abrir quadro…', icon: 'open', key: 'Ctrl+O', fn: () => $('#openInput').click()},
     {label: 'Salvar quadro (.json)', icon: 'save', key: 'Ctrl+S', fn: saveBoard},
     '-',
+    {label: stepsText('Exportar PDF…', 'Export PDF…'), icon: 'pdf', fn: openPDFExport},
     {label: 'Exportar imagem (PNG)', icon: 'image', key: 'Ctrl+E', fn: () => exportPNG()},
     {label: stepsText('Exportar vídeo (WebM)…', 'Export video (WebM)…'), icon: 'play', fn: openVideoExport},
     {label: 'Copiar imagem da página', icon: 'copy', fn: () => copyImage(false)},
@@ -13756,6 +13805,72 @@ async function exportPNG(){
   saveFile(`${page().name.replace(/[^\wÀ-ú -]/g, '') || 'quadro'}.png`, b);
 }
 
+// PDF pages use settled presentation frames, including scripted moves and
+// exits. Keep sprite caches, playback and the teacher's selection private.
+function openPDFExport(){
+  if (S.editing) commitTextEdit();
+  if (S.cellEdit) tableCommitEdit();
+  const v = visibleWorld(view(),innerWidth,innerHeight,0);
+  const screen = stepActive() || !stepTimeline().has
+    ? {p:stepActive() ? STEP.p : 0, rect:[v.x1,v.y1,v.x2,v.y2]} : null;
+  BoardPDF.open({doc:S.doc, screen, t:stepsText, h, icon, modal, closeModal, saveFile, assetImage,
+    timeline:buildTimeline, uid, frame:pdfFrame});
+}
+function pdfFrame({pg, timeline, p}, c, rect, slot){
+  const copy = {...pg, view:{...pg.view}};
+  return withExportPage(copy,exportRenderState(),() => {
+    Object.assign(STEP,{pg:copy.id,p,from:p,t0:0,dur:0,popped:new Set(),motion:null,bridge:null});
+    const frame = animationFrame(copy,timeline,STEP,0,[],true);
+    S.index = frame.index;
+    const {list} = frame;
+    syncArrowAnchors(list);
+    const links = [], images = new Set();
+    let bounds = null, video = false;
+    function include(o, box, matrix){
+      if (!box) return;
+      if (matrix){
+        const {x1,y1,x2,y2} = box;
+        const points = [[x1,y1],[x2,y1],[x2,y2],[x1,y2]].map(([x,y]) => fxPt(matrix,x,y));
+        const xs = points.map(pt => pt[0]), ys = points.map(pt => pt[1]);
+        box = {x1:Math.min(...xs), y1:Math.min(...ys), x2:Math.max(...xs), y2:Math.max(...ys)};
+      }
+      if (rect && (box.x2 < rect[0] || box.y2 < rect[1] || box.x1 > rect[2] || box.y1 > rect[3])) return;
+      bounds = bboxUnion(bounds,box);
+      if (o?.t === 'img') images.add(o.asset);
+      if (o?.t === 'video') video = true;
+      if (o?.t === 'link') links.push({...box,url:o.url});
+    }
+    for (const o of list){
+      if (o.t === 'fxg' && o.items){
+        for (const item of o.items) include(item,objBBox(item),o.plan.M);
+        include(null,boardChargeLayout(o.items)?.bounds,o.plan.M);
+      } else include(o,objBBox(o));
+    }
+    const chargePlan = boardChargeLayout(list);
+    include(null,chargePlan?.bounds);
+    if (!c) return {bounds,images,video};
+    const {x,y,w,h} = slot;
+    const v = videoCamera(rect,w,h);
+    v.ox += x; v.oy += y;
+    copy.view = v;
+    c.save();
+    try {
+      const clip = {x1:rect[0],y1:rect[1],x2:rect[2],y2:rect[3]};
+      c.beginPath(); c.rect(x,y,w,h); c.clip();
+      c.translate(x,y);
+      drawBackground(c,w,h,v,false);
+      c.translate(-x,-y);
+      c.setTransform(v.s,0,0,v.s,v.ox,v.oy);
+      c.beginPath(); c.rect(clip.x1,clip.y1,clip.x2-clip.x1,clip.y2-clip.y1); c.clip();
+      drawScene(c,{list, export:true, chargePlan, cull:clip});
+      for (const post of frame.post) post(c);
+    } finally { c.restore(); }
+    return links.map(b => ({url:b.url,
+      x1:Math.max(x,b.x1*v.s+v.ox), y1:Math.max(y,b.y1*v.s+v.oy),
+      x2:Math.min(x+w,b.x2*v.s+v.ox),y2:Math.min(y+h,b.y2*v.s+v.oy)}));
+  });
+}
+
 const VIDEO_LIMIT = {ms: 180000, phases: 180, pages: 24, objects: 6000, sourceBytes: 12 * 1024 * 1024, bytes: 96 * 1024 * 1024};
 let videoRecording = null;
 function openVideoExport(){
@@ -13804,8 +13919,7 @@ function openVideoExport(){
       const [width,height,fps] = quality.value === '480' ? [854,480,24] : [1280,720,30];
       const pages = scope.value === 'board' ? S.doc.pages : [page()];
       const filename = (pages.length === 1 ? pages[0].name : 'ChemBoard').replace(/[^\wÀ-ú -]/g,'').trim() || 'ChemBoard';
-      const state = {time:0, fx:{...FX, hand:new Map(), shown:new Map(), moved:new Map(), cache:new Map(), morph:new Map()},
-        timeline:{key:'',T:null}, charge:new Map(), bond:new Map()};
+      const state = exportRenderState();
       const plan = planVideoExport(pages, width, height, Number(hold.value), state);
       const blob = await recordVideoExport(plan, state, width, height, fps, controller.signal, (fraction, n) => {
         progress.value = fraction;
@@ -13829,7 +13943,11 @@ function openVideoExport(){
     }
   }
 }
-function withVideoPage(pg, state, run){
+function exportRenderState(){
+  return {time:0, fx:{...FX, hand:new Map(), shown:new Map(), moved:new Map(), cache:new Map(), morph:new Map()},
+    timeline:{key:'',T:null}, charge:new Map(), bond:new Map()};
+}
+function withExportPage(pg, state, run){
   // Synchronous swap: the visible board, authoring state and autosave keep their original objects.
   const live = {step:{...STEP}, fx:{...FX}, time:ACLK.t, timeline:_tlCache, dpr:DPR,
     charge:S.qAnim, bond:S.bAnim, sea:S._seaAtoms, skel:S._skel, rings:S._rings};
@@ -13872,7 +13990,7 @@ function planVideoExport(sources,width,height,hold,state){
     const pg = {...source, id:uid(), objects:JSON.parse(objects), view:{...source.view}};
     const visible = visibleWorld(pg.view,innerWidth,innerHeight,0);
     const defaultView = videoCamera([visible.x1,visible.y1,visible.x2,visible.y2],width,height);
-    withVideoPage(pg,state,() => {
+    withExportPage(pg,state,() => {
       const timeline = stepTimeline(pg);
       if (phases.length + timeline.n > VIDEO_LIMIT.phases) throw tooLarge();
       for (let p = 0; p < timeline.n; p++){
@@ -13897,7 +14015,7 @@ function planVideoExport(sources,width,height,hold,state){
 }
 function drawVideoFrame(c,phase,state,time){
   state.time = time;
-  withVideoPage(phase.pg,state,() => {
+  withExportPage(phase.pg,state,() => {
     const {pg,p,dur,motion,bridge,view,fromView,cameraDur,start,popped} = phase;
     Object.assign(STEP,{pg:pg.id,p,from:dur ? p-1 : p,t0:start,dur,popped,motion,
       bridge:bridge && time-start < dur ? bridge : null});
@@ -22869,8 +22987,8 @@ function drawLinkObj(c, o){
   if (o.yt){
     const ih = o.w * 9 / 16;
     c.save(); rr(c, o.x, o.y, o.w, ih + r, r); c.clip();
-    const im = getImage(`https://i.ytimg.com/vi/${o.yt}/hqdefault.jpg`);
-    if (im.complete && im.naturalWidth && !im._failed){
+    const im = o._pdf ? null : getImage(`https://i.ytimg.com/vi/${o.yt}/hqdefault.jpg`);
+    if (im?.complete && im.naturalWidth && !im._failed){
       const s2 = Math.max(o.w / im.naturalWidth, ih / im.naturalHeight), dw = im.naturalWidth * s2, dh = im.naturalHeight * s2;
       c.drawImage(im, o.x + (o.w - dw) / 2, o.y + (ih - dh) / 2, dw, dh);
     } else { c.fillStyle = '#20232a'; c.fillRect(o.x, o.y, o.w, ih + r); }
@@ -27609,7 +27727,7 @@ function animDisplay(){
   }
   return animationFrame(pg,T,STEP,el,runs);
 }
-function animationFrame(pg,T,state,el,runs){
+function animationFrame(pg,T,state,el,runs,snapshot = false){
   const step = !!T, p = step ? state.p : 0;
   const inTrans = step && state.dur > 0 && el < state.dur;
   const pf = inTrans ? state.from : null;
@@ -27693,7 +27811,7 @@ function animationFrame(pg,T,state,el,runs){
     }
     list.push(o);
   }
-  return sceneFx({list, index: new Map(list.map(o => [o.id, o])), post}, pg, T, p, pf, el, runs);
+  return sceneFx({list, index: new Map(list.map(o => [o.id, o])), post}, pg, T, p, pf, el, runs, snapshot);
 }
 function anOwnViews(o, T, p, pf, el, runs, post){
   if (o.t === 'mo'){

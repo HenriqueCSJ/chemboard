@@ -59,6 +59,10 @@ A apresentação começa com a **Mão**. Arraste para deslocar a página ou gire
 
 A caneta temporária guarda os traços por página e posição enquanto o quadro está aberto. Ao voltar ao passo, suas anotações reaparecem. A borracha da barra limpa as anotações daquela posição. **Ctrl+Z** desfaz e **Ctrl+Y** refaz. Para conservar um comentário no JSON, saia da apresentação e escreva no editor. Ao sair, o ChemBoard recupera a página, a seleção, a ferramenta e o enquadramento de edição.
 
+## Entregue um exercício e depois a resolução
+
+Mostre a pergunta no primeiro passo e deixe a resposta para o próximo clique. Em **Menu → Exportar PDF…**, escolha **Só o início** e **A4 com anotações**. Confira as folhas e baixe o exercício. Ao fim da aula, escolha **Passo a passo** e **Uma tela por página** para distribuir a resolução comentada. Os nomes terminam em `-Inicio-A4.pdf` e `-Passos.pdf` para diferenciar as duas versões. [Opções de exportação](guia.pt-BR.md#compartilhe-um-pdf-com-a-turma)
+
 ## Leve a aula a outro aparelho
 
 Use **Menu → Salvar quadro (.json)**. Inclua os roteiros editáveis se quiser modificá-los depois. No outro aparelho, abra o ChemBoard e escolha **Menu → Abrir quadro…**. O salvamento automático fica no navegador de origem. Para uma sala sem internet, abra o HTML local em um navegador que execute arquivos locais, carregue o JSON e teste em modo avião. Troque mídias remotas por arquivos locais antes de sair.

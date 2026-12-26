@@ -12,6 +12,12 @@ if (check) checkNotes(await read('CHANGELOG.md'), version);
 const versionedDocs = ['README.md', 'docs/README.pt-BR.md', 'docs/scenes.md', 'docs/roteiros.pt-BR.md', 'connectors/README.md'];
 const sections = [
   {
+    name: 'PDF export',
+    source: new URL('../src/pdf-export.mjs', import.meta.url),
+    globalName: 'BoardPDF',
+    marker: /(\/\* BEGIN GENERATED PDF EXPORT \*\/)(\r?\n)[\s\S]*?(\/\* END GENERATED PDF EXPORT \*\/)/,
+  },
+  {
     name: 'classroom clicker',
     source: new URL('../src/clicker.mjs', import.meta.url),
     globalName: 'Clicker',

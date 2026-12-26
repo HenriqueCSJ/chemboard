@@ -160,6 +160,20 @@ Choose an existing step under **Destination step** to add another action to the 
 
 The settings icon beside a step edits the timing for that step’s authored actions. **Rehearse with PgDn / PgUp** plays the same cue forward and backward. Save the board as JSON to keep the effects and timing editable.
 
+### Share a PDF with students
+
+Choose **Menu → Export PDF…**. Select the whole board, the current page or a range such as `1, 3–5`. The export preserves board order and removes overlapping selections. For a detail, zoom in and choose **Current screen at this zoom** on a static page or while rehearsing a step.
+
+- **Summary** keeps the last visible step at each camera stop. If the closing step clears the board, the PDF uses the last screen with content. Without camera stops, the export fits the content even when it extends beyond the window.
+- **Step by step** keeps a stable frame as the sequence unfolds. It shows each completed step, skipping empty screens and consecutive visual duplicates within a stop.
+- **Opening only** keeps the initial position of each stop and skips empty openings. For worksheets, leave the question visible at the start and reveal the solution later. Check the preview before sharing. ChemBoard cannot identify answers automatically.
+
+Choose **One screen per page** for reading on a device or **A4 with note lines** for two screens per printed sheet with space to write. Browse the preview and select **Download PDF**. Page names appear in PDF bookmarks. HTTP and HTTPS link cards open in compatible readers.
+
+The browser generates the file locally. Each screen is a high-resolution still image in the lesson colors. Text inside the image is not searchable. The PDF omits editing tools, the grid, temporary presentation ink and script source. Save the JSON for editing or animation playback.
+
+For visible embedded videos, substitute a still image or select other pages. For blocked or missing images, insert a local copy. A PDF can contain up to 200 screens and 64 MiB. Planning also limits steps and objects to protect memory. Use smaller page ranges for large lessons.
+
 ### Export a video
 
 Choose **Menu → Export video (WebM)…** for the current page or the whole board. Choose 720p at 30 FPS or 480p at 24 FPS and set how long each step stays on screen. The browser records the existing presentation automatically. Keep its tab visible. The file is silent. Export supports up to three minutes and requires a browser with a WebCodecs VP8 encoder. Boards with inserted video or blocked cross-origin media may require exporting another page or using local images.

@@ -1,6 +1,6 @@
 # Roteiros do ChemBoard
 
-[v0.2.0-rc.1](../CHANGELOG.md) · [Guia do ChemBoard](README.pt-BR.md) · [Tablet e passador de slides](aula.pt-BR.md) · [Referência bilíngue de comandos](scenes.md)
+[v0.2.0-rc.2](../CHANGELOG.md) · [Guia do ChemBoard](README.pt-BR.md) · [Tablet e passador de slides](aula.pt-BR.md) · [Referência bilíngue de comandos](scenes.md)
 
 Comece pelo [primeiro roteiro](#primeiro-roteiro-de-página) para testar uma animação em dois passos. Depois experimente [controles deslizantes](#repetições-e-parâmetros), [reações e modelos 3D](#reações-e-modelos-3d) ou uma [aula com transições](#aula-com-transição-entre-páginas).
 
@@ -153,8 +153,9 @@ Nesse formato, ações de um passo começam juntas. Use `depois 250` para atrasa
 
 1. Baixe o [roteiro Química em movimento](../examples/quimica-em-movimento.chemboard) e use **Menu → Roteiro de animação… → Abrir arquivo…**. Compile em novas páginas. Você também pode [abrir o quadro JSON da demonstração](../examples/quimica-em-movimento.json) diretamente.
 2. Use **PgDn** e **PgUp** para avançar e voltar pelos passos e pelas transições. O roteiro tem sete cenas e 22 passos, com reações, simetria, dispersão de London, gráficos e estado sólido. Se você iniciou o ensaio pelo painel **Passos…**, **Esc** recupera a página, a vista, a seleção e o painel de origem, mesmo após uma página sem animações. [Guia de apresentação](aula.pt-BR.md)
-3. Use **Salvar roteiro** para levar o arquivo `.chemboard`. Use **Salvar quadro (.json)** para compartilhar as páginas prontas. Marque **Incluir roteiros editáveis** para que o destinatário possa abrir o código nos editores. Os passos compilados são preservados no JSON mesmo sem essa opção.
-4. Veja outros roteiros completos em [Bohr–Rydberg](../examples/bohr-rydberg.chemboard), [simetria da água](../examples/ic677-simetria-agua.chemboard) e [células cúbicas](../examples/ic677-celulas-cubicas.chemboard).
+3. Para distribuir uma cópia estática, use **Menu → Exportar PDF…**. O PDF registra as posições, as cores e os valores ao fim de cada passo. Escolha **Resumo** para guardar o último estado visível de cada parada ou **Passo a passo** para a sequência. [PDF para os alunos](guia.pt-BR.md#compartilhe-um-pdf-com-a-turma)
+4. Use **Salvar roteiro** para levar o arquivo `.chemboard`. Use **Salvar quadro (.json)** para compartilhar as páginas prontas. Marque **Incluir roteiros editáveis** para que o destinatário possa abrir o código nos editores. Os passos compilados são preservados no JSON mesmo sem essa opção.
+5. Veja outros roteiros completos em [Bohr–Rydberg](../examples/bohr-rydberg.chemboard), [simetria da água](../examples/ic677-simetria-agua.chemboard) e [células cúbicas](../examples/ic677-celulas-cubicas.chemboard).
 
 Para a aula, teste os botões em **Menu → Configurar passador…** e escolha **Menu → Apresentar**. A apresentação começa na página atual e mantém o passo em andamento, se houver. Também percorre páginas sem animações. **Esc** restaura a sessão anterior, inclusive um ensaio aberto.
 
