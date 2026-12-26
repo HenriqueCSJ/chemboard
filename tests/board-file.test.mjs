@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import test from 'node:test';
-import { MAX_BOARD_CUES, normalizeBoardDocument, readBoardFile, writeBoardFile } from '../src/board-file.mjs';
+import { MAX_BOARD_CUES, normalizeBoardDocument, readBoardFile, restoreSnapshot, snapshotDocument, writeBoardFile } from '../src/board-file.mjs';
 
 const example = name => readFile(new URL(`../examples/${name}.json`, import.meta.url), 'utf8');
 
@@ -33,6 +33,28 @@ test('packs a shared lesson source once and preserves page scripts, assets and i
   assert.equal(Object.hasOwn(packed.doc.pages[1].motionLesson, 'source'), false);
   assert.deepEqual(readBoardFile(encoded), { kind: 'board', doc, assets });
   assert.deepEqual(doc, before);
+});
+
+test('autosave shares lesson text without mutating pages or losing per-page edits', () => {
+  const doc = { cur: 1, pages: ['first', 'second', 'first'].map((source, i) => ({
+    objects: [{ t: 'text', text: String(i) }], script: 'page ' + i, motionLesson: { source, sceneIndex: i }
+  })) };
+  const before = structuredClone(doc);
+  const saved = snapshotDocument(doc);
+  assert.deepEqual(saved.lessonSources, ['first', 'second']);
+  assert.deepEqual(saved.pages.map(p => p.motionLesson.sourceIndex), [0, 1, 0]);
+  assert.ok(saved.pages.every(p => !Object.hasOwn(p.motionLesson, 'source')));
+  assert.equal(saved.pages[1].objects, doc.pages[1].objects); // touch rollback uses list identity
+  assert.deepEqual(doc, before);
+  assert.deepEqual(restoreSnapshot(JSON.parse(JSON.stringify(saved))), before);
+});
+
+test('autosave accepts inline scripts from previous versions and rejects dangling references', () => {
+  const legacy = { pages: [{ objects: [], motionLesson: { source: 'scene "Legacy"' } }] };
+  assert.deepEqual(restoreSnapshot(structuredClone(legacy)), legacy);
+  const plain = { pages: [{ objects: [] }] };
+  assert.equal(snapshotDocument(plain), plain);
+  assert.equal(restoreSnapshot({ pages: [{ objects: [], motionLesson: { sourceIndex: 0 } }] }), null);
 });
 
 test('omits editable sources while keeping compiled cues and shared lesson identity', () => {

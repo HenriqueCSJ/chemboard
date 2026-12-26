@@ -1,6 +1,6 @@
 # ChemBoard script reference
 
-ChemBoard [v0.2.0-rc.2](../CHANGELOG.md) · [Guia em português](roteiros.pt-BR.md) · [App guide](../README.md) · [Tablet and presenter controls](classroom.md)
+ChemBoard [v0.2.0-rc.3](../CHANGELOG.md) · [Guia em português](roteiros.pt-BR.md) · [App guide](../README.md) · [Tablet and presenter controls](classroom.md)
 
 Choose an editor by what you want to keep. **Page script** changes one existing page. **Animation script** inserts a new sequence of pages. **Steps** lets you build or rehearse a sequence visually.
 

@@ -93,11 +93,7 @@ export function readBoardFile(text) {
   return { kind: 'board', doc, assets: data.assets };
 }
 
-export function writeBoardFile(doc, assets, { includeScripts = true, makeId } = {}) {
-  const pageIndex = doc.pages.findIndex(page => !pageTimelineInBudget(page));
-  if (pageIndex >= 0) {
-    throw Object.assign(new RangeError('Too many steps on one page'), { reason: 'timeline', pageIndex });
-  }
+function packLessonSources(doc, { includeScripts = true, makeId } = {}) {
   const lessonSources = [];
   const sourceIndices = new Map();
   const sequenceIds = new Map();
@@ -128,8 +124,32 @@ export function writeBoardFile(doc, assets, { includeScripts = true, makeId } = 
     }
     return copy;
   });
+  return { doc: { ...doc, pages }, lessonSources };
+}
+
+// Keep autosave's bare-document shape. As in a v2 file, a shared script
+// occupies one string even when a lesson spans many pages.
+export function snapshotDocument(doc) {
+  if (!doc.pages.some(page => page.motionLesson?.source)) return doc;
+  const packed = packLessonSources(doc);
+  return { ...packed.doc, lessonSources: packed.lessonSources };
+}
+
+// Only called on a freshly parsed snapshot. Legacy snapshots have inline sources.
+export function restoreSnapshot(doc) {
+  if (!isBoardDocument(doc) || !restoreLessonSources(doc, doc.lessonSources)) return null;
+  delete doc.lessonSources;
+  return doc;
+}
+
+export function writeBoardFile(doc, assets, options) {
+  const pageIndex = doc.pages.findIndex(page => !pageTimelineInBudget(page));
+  if (pageIndex >= 0) {
+    throw Object.assign(new RangeError('Too many steps on one page'), { reason: 'timeline', pageIndex });
+  }
+  const { doc: packed, lessonSources } = packLessonSources(doc, options);
   const text = JSON.stringify({
-    app: 'lousa-quimica', v: 2, doc: { ...doc, pages }, assets,
+    app: 'lousa-quimica', v: 2, doc: packed, assets,
     ...(lessonSources.length ? { lessonSources } : {})
   });
   // Check the packed envelope, including assets, without parsing a second copy.

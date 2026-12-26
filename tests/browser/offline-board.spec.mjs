@@ -2722,6 +2722,45 @@ test('rejects memory-heavy Page script objects and keeps the last applied board'
   expect(await docState(page)).toEqual(before);
 });
 
+test('compiles the long IC677 symmetry lesson and restores its editable scenes offline', async ({ page }) => {
+  const file = resolve('examples/ic677-simetria-molecular.chemboard');
+  const source = (await readFile(file, 'utf8')).replace(/\r\n?/g, '\n');
+  await page.locator('#brandBtn').click();
+  await page.getByRole('menuitem', { name: 'Roteiro de animação…', exact: true }).click();
+  const editor = page.getByRole('dialog', { name: 'Roteiro de animação', exact: true });
+  await editor.locator('input[type=file]').setInputFiles(file);
+  await expect(editor.getByRole('textbox', { name: 'Código do roteiro' })).toHaveValue(source);
+  await editor.getByRole('button', { name: 'Compilar em novas páginas' }).click();
+  await expect(editor).toHaveCount(0);
+
+  // The empty starting page stays in place. Every appended scene must remain editable.
+  const lesson = () => page.evaluate(source => {
+    const scenes = window.lousaAnim.S.doc.pages.slice(1);
+    return {
+      count: scenes.length,
+      objects: scenes.reduce((n, pg) => n + pg.objects.length, 0),
+      cues: scenes.reduce((n, pg) => n + pg.scriptCues.length, 0),
+      editable: scenes.every((pg, i) => pg.motionLesson.source === source && pg.motionLesson.sceneIndex === i)
+    };
+  }, source);
+  const expected = { count: 48, objects: 748, cues: 225, editable: true };
+  expect(await lesson()).toEqual(expected);
+  await page.keyboard.press('PageDown');
+  await expect(page.locator('#stepBar .sblab')).toHaveText('1 / 5');
+  await page.keyboard.press('PageUp');
+  await expect(page.locator('#stepBar .sblab')).toHaveText('0 / 5');
+
+  await page.reload();
+  await page.waitForFunction(() => !!window.lousaAnim?.S.doc);
+  expect(await lesson()).toEqual(expected);
+  const pending = page.waitForEvent('download');
+  await page.keyboard.press('Control+s');
+  await page.getByRole('dialog').getByRole('button', { name: 'Salvar', exact: true }).click();
+  const saved = JSON.parse(await readFile(await (await pending).path(), 'utf8'));
+  expect(saved.lessonSources).toEqual([source]);
+  expect(saved.doc.pages.slice(1).every(pg => pg.motionLesson.sourceIndex === 0)).toBe(true);
+});
+
 test('rejects the aggregate size of reused Animation scenes before adding any pages', async ({ page }) => {
   const before = await docState(page);
   await page.locator('#brandBtn').click();
