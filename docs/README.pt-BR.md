@@ -11,7 +11,7 @@
   <a href="../README.md">English</a>
 </p>
 
-**Versão desta cópia** · [v0.2.0-rc.3](../CHANGELOG.md) · [Como preparar uma versão](releases.md#português)
+**Versão desta cópia** · [v0.2.0-rc.4](../CHANGELOG.md) · [Como preparar uma versão](releases.md#português)
 
 O ChemBoard é uma lousa de química que roda no navegador. Desenhe uma estrutura de Lewis com a caneta do tablet, leve os mesmos átomos a um modelo 3D que você pode girar e use o passador para conduzir uma reação no ritmo da turma. Páginas, animações e mídias locais ficam juntas em um arquivo JSON editável. O uso dispensa conta e instalação.
 

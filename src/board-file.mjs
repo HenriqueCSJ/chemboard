@@ -191,7 +191,45 @@ function restoreScriptedBondColors(objects) {
   }
 }
 
+// A lesson instance is independent of animation sequence IDs. Copies of the
+// same script must stay separate, including after appending a saved board.
+export function groupInsertedPages(pages, makeId) {
+  const groups = new Map();
+  for (const page of pages) {
+    const key = page.lessonGroup;
+    if (!groups.has(key)) groups.set(key, makeId());
+    page.lessonGroup = groups.get(key);
+  }
+}
+
+// Older boards have no insertion IDs. Only infer boundaries from recorded
+// lecture IDs or ordered scenes, never from titles or drawing styles.
+function restoreLessonGroups(pages, makeId) {
+  let previous;
+  for (const page of pages) {
+    if (typeof page.lessonGroup === 'string' && page.lessonGroup) {
+      previous = undefined;
+      continue;
+    }
+    delete page.lessonGroup;
+    const a = previous?.motionLesson, b = page.motionLesson;
+    const lecture = typeof page.lec === 'string' && page.lec;
+    const sequence = b?.sequenceId || b?.source;
+    const scene = b?.kind === 'scene' && Number.isSafeInteger(b.sceneIndex) &&
+      typeof sequence === 'string' && sequence.length > 0;
+    if (lecture || scene) {
+      const continues = scene
+        ? a?.kind === 'scene' && a.sceneIndex + 1 === b.sceneIndex && previous.lec === page.lec &&
+          (b.sequenceId || a.sequenceId ? a.sequenceId === b.sequenceId : a.source === b.source)
+        : previous?.lec === lecture && a?.kind !== 'scene';
+      page.lessonGroup = continues && previous.lessonGroup ? previous.lessonGroup : makeId();
+    }
+    previous = page;
+  }
+}
+
 export function normalizeBoardDocument(doc, { defaultView, minScale, maxScale, defaultName, makeId, fitStop }) {
+  restoreLessonGroups(doc.pages, makeId);
   doc.cur = Number.isSafeInteger(doc.cur) ? clamp(doc.cur, 0, doc.pages.length - 1) : 0;
   const pageIds = new Set();
   for (const page of doc.pages) {

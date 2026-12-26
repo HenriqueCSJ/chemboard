@@ -146,6 +146,149 @@ test('PDF protects exercise openings and allows recovery from oversize step sequ
   await expect(status).toHaveText('1 tela · 1 página de PDF');
 });
 
+function bookmarks(raw) {
+  return Array.from(raw.matchAll(/\/Title <feff([0-9a-f]+)>/g), m =>
+    Buffer.from(m[1],'hex').swap16().toString('utf16le'));
+}
+
+async function openFile(page,data,choice) {
+  await page.locator('#openInput').setInputFiles({
+    name:'lesson.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(data)),
+  });
+  if (choice) await page.getByRole('button',{name:choice,exact:true}).click();
+}
+
+test('appended JSON exports only the active lesson by default, even after saving and reopening',async ({page}) => {
+  await importPages(page,{name:'Old 1',objects:[rect('a')]},{name:'Old 2',objects:[rect('b')]});
+  const pages = ['New 1','New 2'].map((name,i) => ({
+    id:'fixture-'+i,name,objects:[rect('c'+i,300,{c:'#1468ab'})],
+  }));
+  await openFile(page,{doc:{v:1,cur:0,pages}},'Adicionar ao quadro atual');
+  await expect(page.locator('#pgLabel')).toHaveText('2 / 4');
+  const pending = page.waitForEvent('download');
+  await page.keyboard.press('Control+s');
+  const saved = JSON.parse(await readFile(await (await pending).path(),'utf8'));
+  await openFile(page,saved,'Substituir o quadro atual');
+  let dialog = await openPDF(page);
+  await expect(dialog.getByLabel('Páginas',{exact:true})).toHaveValue('lesson');
+  await expect(dialog.getByRole('status')).toHaveText('2 telas · 2 páginas de PDF');
+  await expect(dialog.locator('.pdf-caption')).toHaveText('New 1');
+  const pdf = await downloadPDF(page,dialog);
+  expect(bookmarks(pdf)).toEqual(['New 1','New 2']);
+  expect(sample(pdf,.5,.5)).toBe('1468ab');
+
+  await page.locator('#pgPrev').click();
+  dialog = await openPDF(page);
+  expect(bookmarks(await downloadPDF(page,dialog))).toEqual(['Old 1','Old 2']);
+  dialog = await openPDF(page);
+  await dialog.getByLabel('Páginas',{exact:true}).selectOption('all');
+  await expect(dialog.getByRole('status')).toContainText('4 telas');
+  expect(bookmarks(await downloadPDF(page,dialog))).toEqual(['Old 1','New 1','New 2','Old 2']);
+  await expect(page.locator('#pgLabel')).toHaveText('1 / 4');
+});
+
+test('ready-made lecture and Load example stay separate when revisiting the lecture or an older save',async ({page}) => {
+  test.setTimeout(60000);
+  const choose = async label => {
+    await page.locator('#brandBtn').click();
+    await page.getByRole('menuitem',{name:label,exact:true}).click();
+  };
+  const insertSolid = async () => {
+    await choose('Aulas prontas…');
+    const item = page.locator('div.lecture').filter({has:page.getByRole('heading',{name:/^Estado sólido/})});
+    await item.getByRole('button',{name:'Inserir no quadro',exact:true}).click();
+  };
+  const check = async (expected,all = false) => {
+    const dialog = await openPDF(page);
+    const scope = dialog.getByLabel('Páginas',{exact:true});
+    await expect(scope).toHaveValue('lesson');
+    const status = dialog.getByRole('status');
+    await expect(status).toHaveText(expected+' telas · '+expected+' páginas de PDF',{timeout:15000});
+    if (all) {
+      await scope.selectOption('all');
+      await expect(status).toHaveText('22 telas · 22 páginas de PDF',{timeout:15000});
+    }
+    await dialog.getByRole('button',{name:'Cancelar'}).click();
+  };
+  await insertSolid();
+  await expect(page.locator('#pgLabel')).toHaveText('2 / 16');
+  await choose('Carregar exemplo');
+  await expect(page.locator('#pgLabel')).toHaveText('17 / 23');
+  await check(7,true);
+  await insertSolid();
+  await page.getByRole('button',{name:'Ir para a aula'}).click();
+  await expect(page.locator('#pgLabel')).toHaveText('2 / 23');
+  await check(15);
+  // Simulate reopening an rc.3 board without explicit insertion IDs.
+  await page.evaluate(async () => {
+    const app = window.lousaAnim;
+    const doc = JSON.parse(app.saveJSON());
+    for (const pg of doc.pages) delete pg.lessonGroup;
+    doc.cur = 18;
+    await app.openBoardFile(JSON.stringify({doc}), 'replace');
+  });
+  await expect(page.locator('#pgLabel')).toHaveText('19 / 23');
+  await check(7);
+});
+
+test('another copy of a script stays separate from the first copy and from an inserted example after reload',async ({page}) => {
+  await page.locator('#brandBtn').click();
+  await page.getByRole('menuitem',{name:'Carregar exemplo',exact:true}).click();
+  await expect(page.locator('#pgLabel')).toHaveText('2 / 8');
+  let dialog = await openPDF(page);
+  await expect(dialog.getByRole('status')).toHaveText('7 telas · 7 páginas de PDF');
+  await dialog.getByRole('button',{name:'Cancelar'}).click();
+  const source = ['scene "First"','page script','rect one at 200 200 size 140 filled','scene "Last" from "First"'].join('\n');
+  for (let copy = 0; copy < 2; copy++) {
+    await page.locator('#brandBtn').click();
+    await page.getByRole('menuitem',{name:'Roteiro de animação…',exact:true}).click();
+    await page.locator('.motion-script-editor textarea').fill(source);
+    await page.getByRole('button',{name:'Compilar em novas páginas'}).click();
+    await expect(page.locator('.motion-script-editor')).toHaveCount(0);
+  }
+  await page.reload();
+  await expect(page.locator('#pgLabel')).toHaveText('4 / 12');
+  dialog = await openPDF(page);
+  await expect(dialog.getByLabel('Páginas',{exact:true})).toHaveValue('lesson');
+  await dialog.getByLabel('Formato').selectOption('paper');
+  await expect(dialog.getByRole('status')).toHaveText('2 telas · 1 página de PDF');
+  const raw = await downloadPDF(page,dialog,'-A4.pdf');
+  expect(bookmarks(raw)).toEqual(['First / Last']);
+});
+
+test('switching boards invalidates the old PDF preview and cannot reuse its image by ID',async ({page}) => {
+  const makeBoard = async (name,color) => ({
+    doc:{v:1,cur:0,pages:[{id:'reused',name,stops:[[0,0,1000,500]],
+      objects:[{id:'img',t:'img',asset:'photo',x:150,y:110,w:700,h:280}]}]},
+    assets:color ? {photo:{kind:'image',mime:'image/png',data:await page.evaluate(color=>{
+      const canvas = document.createElement('canvas');
+      const c = canvas.getContext('2d');
+      c.fillStyle = color; c.fillRect(0,0,canvas.width,canvas.height);
+      return canvas.toDataURL();
+    },color)}} : {},
+  });
+  await openFile(page,await makeBoard('Red','#ff0000'));
+  await expect.poll(async () => (await currentPage(page)).name).toBe('Red');
+  const old = await openPDF(page);
+  await expect(old.getByRole('status')).toContainText('1 tela');
+  await page.evaluate(data=>window.lousaAnim.openBoardFile(JSON.stringify(data),'replace'),await makeBoard('Blue','#0000ff'));
+  await expect(old).toBeHidden();
+  const pdf = await downloadPDF(page,await openPDF(page));
+  expect(bookmarks(pdf)).toEqual(['Blue']);
+  expect(sample(pdf,.5,.5)).toBe('0000ff');
+
+  await openFile(page,await makeBoard('Red again','#ff0000'),'Adicionar ao quadro atual');
+  await expect(page.locator('#pgLabel')).toHaveText('2 / 2');
+  expect(sample(await downloadPDF(page,await openPDF(page)),.5,.5)).toBe('ff0000');
+  await page.locator('#pgPrev').click();
+  expect(sample(await downloadPDF(page,await openPDF(page)),.5,.5)).toBe('0000ff');
+  await openFile(page,await makeBoard('Missing',null),'Substituir o quadro atual');
+  await expect.poll(async () => (await currentPage(page)).name).toBe('Missing');
+  const dialog = await openPDF(page);
+  await expect(dialog.getByRole('status')).toContainText('Falta uma imagem');
+  await expect(dialog.getByRole('button',{name:'Baixar PDF'})).toBeDisabled();
+});
+
 test('closing the PDF preview cancels a download and blank pages have no file',async ({page}) => {
   await importPages(page,{},...Array.from({length:10},(_,i) => ({objects:[rect('copy'+i)]})));
   const downloads = [];

@@ -162,7 +162,9 @@ The settings icon beside a step edits the timing for that step’s authored acti
 
 ### Share a PDF with students
 
-Choose **Menu → Export PDF…**. Select the whole board, the current page or a range such as `1, 3–5`. The export preserves board order and removes overlapping selections. For a detail, zoom in and choose **Current screen at this zoom** on a static page or while rehearsing a step.
+Open **Menu → Export PDF…** on a page of the lesson you want to share. When a board contains several lessons, **Current lesson** is selected by default. Each inserted lecture, compiled animation script or appended JSON stays separate. Pages you add within a lesson belong to that lesson. Select **All pages** to combine them.
+
+On older boards, ChemBoard recognizes bundled lectures and ordered scenes when that information is available. Check the preview. For unmarked pages, select **Current page** or enter a range such as `1, 3–5` in **Choose pages…**. The export preserves board order and removes overlapping selections. For a detail, zoom in and choose **Current screen at this zoom** on a static page or while rehearsing a step.
 
 - **Summary** keeps the last visible step at each camera stop. If the closing step clears the board, the PDF uses the last screen with content. Without camera stops, the export fits the content even when it extends beyond the window.
 - **Step by step** keeps a stable frame as the sequence unfolds. It shows each completed step, skipping empty screens and consecutive visual duplicates within a stop.

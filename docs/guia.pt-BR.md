@@ -155,7 +155,9 @@ Use o ícone de configuração ao lado de um passo para editar os tempos das aç
 
 ### Compartilhe um PDF com a turma
 
-Abra **Menu → Exportar PDF…**. Escolha todas as páginas, a página atual ou uma lista como `1, 3–5`. A ordem original é mantida e cada página entra uma vez. Para compartilhar um detalhe, ajuste o zoom e escolha **Tela atual com zoom**. Essa opção aparece em páginas estáticas e durante o ensaio de um passo.
+Abra **Menu → Exportar PDF…** em uma página da aula que você quer compartilhar. Quando há várias aulas no quadro, **Aula atual** vem selecionada. Cada aula pronta inserida, roteiro de animação compilado ou JSON adicionado fica separado. Uma página criada dentro da aula faz parte dela. Para juntar tudo, escolha **Todas as páginas**.
+
+Em quadros antigos, o ChemBoard reconhece aulas prontas e sequências de cenas quando os dados permitem. Confira a prévia. Para exportar uma única página, escolha **Página atual**. Para indicar um intervalo ou uma lista como `1, 3–5`, use **Escolher páginas…**. A ordem original é mantida e cada página entra uma vez. Para compartilhar um detalhe, ajuste o zoom e escolha **Tela atual com zoom**. Essa opção aparece em páginas estáticas e durante o ensaio de um passo.
 
 - **Resumo** guarda o último passo visível de cada parada de câmera. Se o encerramento apagar tudo, o PDF recupera a última tela com conteúdo. Sem paradas, o enquadramento inclui o conteúdo mesmo fora da janela.
 - **Passo a passo** mostra o resultado de cada avanço. Mantém o enquadramento durante a sequência e pula telas vazias ou visualmente repetidas em sequência na mesma parada.

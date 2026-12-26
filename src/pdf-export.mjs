@@ -14,6 +14,17 @@ export function pageNumbers(text, total) {
   return [...selected].sort((a,b) => a-b);
 }
 
+// A second lesson can be inserted in the middle of the first one. Select by
+// membership, in board order, rather than spanning the first and last index.
+export function lessonPages(doc) {
+  const group = doc.pages[doc.cur].lessonGroup;
+  const indices = [];
+  doc.pages.forEach((page, i) => {
+    if (page.lessonGroup === group) indices.push(i);
+  });
+  return indices;
+}
+
 export function positions(timeline, stop, mode) {
   const base = timeline.base[stop], count = timeline.kmax[stop] + 1;
   if (mode === 'start') return [base];
@@ -204,7 +215,12 @@ export function open(api) {
     ...values.map(([value,label]) => h('option',{value},label)));
   const field = (name,control) => h('label',{class:'pdf-field'},name,control);
   const pagesLabel = t('Páginas','Pages'), modeLabel = t('Conteúdo','Content'), layoutLabel = t('Formato','Layout');
+  const lesson = lessonPages(doc);
+  const first = lesson[0] + 1, last = lesson.at(-1) + 1;
+  const span = first === last ? first : last - first + 1 === lesson.length
+    ? first + '–' + last : lesson.length + t(' páginas',' pages');
   const scope = options(pagesLabel,[
+    ...(lesson.length < doc.pages.length ? [['lesson',t('Aula atual','Current lesson') + ' (' + span + ')']] : []),
     ['all',t('Todas as páginas','All pages')],
     ['current',t('Página atual','Current page') + ' (' + (doc.cur+1) + ')'],
     ...(api.screen ? [['screen',t('Tela atual com zoom','Current screen at this zoom')]] : []),
@@ -297,6 +313,7 @@ export function open(api) {
       : t('Usa o último passo visível de cada parada. Sem paradas, enquadra o conteúdo da página.',
           'Uses the last visible step at each stop. Without stops, it fits the page content.');
     const indices = scope.value === 'range' ? pageNumbers(range.value,doc.pages.length)
+      : scope.value === 'lesson' ? lesson
       : current || scope.value === 'current' ? [doc.cur] : doc.pages.map((_,i) => i);
     if (!indices) {
       status.textContent = t('Indique páginas de 1 a ','Enter pages from 1 to ') + doc.pages.length + t(', por exemplo ',', e.g. ') + example + '.';
@@ -334,7 +351,7 @@ export function open(api) {
         pdf.add({...info,...encoded});
         progress.value = i+1;
       }
-      const name = frames[0].index === frames.at(-1).index ? frames[0].pg.name : 'ChemBoard';
+      const name = scope.value === 'lesson' || frames[0].index === frames.at(-1).index ? frames[0].pg.name : 'ChemBoard';
       const file = String(name || '').replace(/[^\p{L}\p{N} _-]/gu,'').trim().slice(0,100) || 'ChemBoard';
       const variant = scope.value === 'screen' ? t('Tela','Screen')
         : mode.value === 'start' ? t('Inicio','Opening')

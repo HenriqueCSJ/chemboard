@@ -1,13 +1,49 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {deflateSync} from 'node:zlib';
-import {pageNumbers,positions,sheets} from '../src/pdf-export.mjs';
+import {pageNumbers,positions,sheets,lessonPages} from '../src/pdf-export.mjs';
+import {groupInsertedPages,normalizeBoardDocument,readBoardFile,writeBoardFile} from '../src/board-file.mjs';
 import {pdfWriter,webLink} from '../src/pdf-file.mjs';
 
 test('PDF page ranges are one-based, validated, unique and in board order', () => {
   assert.deepEqual(pageNumbers('5, 1, 3–5, 2-3',5), [0,1,2,3,4]);
   for (const bad of ['', '0', '-1', '1.5', '3-1', '1-7', '1,', '1–', '1 2', 'a', '1'.repeat(850)]) {
     assert.equal(pageNumbers(bad,5),null);
+  }
+});
+
+test('a nested JSON import gives each copy its own lessons and keeps split groups in board order', () => {
+  let n = 0;
+  const makeId = () => 'group-' + ++n;
+  const part = [{objects:[]},{objects:[],lessonGroup:'same'},{objects:[]},{objects:[],lessonGroup:'same'}];
+  const doc = {cur:0,pages:structuredClone(part)};
+  for (let i = 0; i < 2; i++) {
+    const copy = structuredClone(part);
+    groupInsertedPages(copy,makeId);
+    doc.pages.push(...copy);
+  }
+  const saved = readBoardFile(writeBoardFile(doc,{})).doc;
+  for (const i of [0,1,4,5,8,9]) {
+    saved.cur = i;
+    assert.deepEqual(lessonPages(saved),[i,i+2]);
+  }
+});
+
+test('old boards group adjacent lecture pages and ordered scenes without trusting a title or merging copies', () => {
+  let n = 0;
+  const makeId = () => 'id-' + ++n;
+  const scene = (sceneIndex,identity={source:'a'}) => ({motionLesson:{kind:'scene',sceneIndex,...identity}});
+  const doc = {pages:[{}, {lec:'one'}, {lec:'one'}, {lec:'two'}, scene(0),scene(1),scene(0),scene(1),
+    scene(0,{sequenceId:'b'}),scene(1,{sequenceId:'b'}),{},scene(0,{}),scene(1,{})]
+    .map(pg => ({objects:[],name:'Same title',...pg}))};
+  const opts = {makeId,defaultView:()=>({ox:0,oy:0,s:1}),minScale:.1,maxScale:2};
+  normalizeBoardDocument(doc,opts);
+  const once = structuredClone(doc);
+  normalizeBoardDocument(doc,opts);
+  assert.deepEqual(doc,once);
+  for (const indices of [[0,10,11,12],[1,2],[3],[4,5],[6,7],[8,9]]) {
+    doc.cur = indices.at(-1);
+    assert.deepEqual(lessonPages(doc),indices);
   }
 });
 

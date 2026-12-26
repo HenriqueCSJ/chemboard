@@ -2,6 +2,18 @@
 
 [English guide](README.md) · [Guia em português](docs/README.pt-BR.md) · [Versioning / Versionamento](docs/releases.md)
 
+## 0.2.0-rc.4 - 2026-12-26
+
+### English
+
+- PDF export starts with **Current lesson** on boards that contain several lessons. Select **All pages** to include the entire board. Appended boards, inserted lectures and compiled scripts keep their page groups after saving and reopening.
+- Opening another board closes the previous PDF preview. Images with the same identifier in different files keep their own content.
+
+### Português
+
+- A exportação de PDF começa em **Aula atual** quando o quadro reúne várias aulas. Escolha **Todas as páginas** para incluir o quadro inteiro. Quadros adicionados, aulas prontas e roteiros compilados mantêm seus grupos de páginas após salvar e reabrir.
+- Abrir outro quadro fecha a prévia anterior do PDF. Imagens com o mesmo identificador em arquivos diferentes mantêm o conteúdo de cada arquivo.
+
 ## 0.2.0-rc.3 - 2026-12-26
 
 ### English

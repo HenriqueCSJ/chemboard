@@ -1,10 +1,14 @@
 import {expect} from '@playwright/test';
 import {pathToFileURL} from 'node:url';
 import {resolve} from 'node:path';
+import {readFile} from 'node:fs/promises';
+
+const {version} = JSON.parse(await readFile(new URL('../../package.json',import.meta.url),'utf8'));
+const html = process.env.CHEMBOARD_TEST_PACKAGE === '1' ? `dist/ChemBoard-v${version}.html` : 'index.html';
 
 export async function openOfflineBoard({page, context}) {
   await context.route(/^https?:\/\//, route => route.abort('internetdisconnected'));
-  await page.goto(pathToFileURL(resolve('index.html')).href);
+  await page.goto(pathToFileURL(resolve(html)).href);
   await page.waitForFunction(() => !!window.lousaAnim?.S.doc);
   const welcome = page.locator('.welcome-modal');
   if (await welcome.count()) {
